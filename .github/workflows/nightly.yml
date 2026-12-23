@@ -1,0 +1,37 @@
+name: nightly
+
+# Những việc có kết quả thay đổi theo ngày hoặc theo may rủi. Không chặn merge.
+# Khi fuzz ở đây tìm ra lỗi: chép ca lỗi thành test cố định trong gate rồi mới sửa code.
+on:
+  schedule:
+    - cron: "0 19 * * *" # 2 giờ sáng Việt Nam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  night:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: explore
+            run: scripts/nightly.sh explore
+          - name: repeatable
+            run: scripts/check_repeatable.sh
+          - name: mutation
+            run: scripts/nightly.sh mutation
+          - name: audit
+            run: scripts/nightly.sh audit
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
+      - run: ${{ matrix.run }}

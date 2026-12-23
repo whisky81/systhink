@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.db
+*.db-wal
+*.db-shm
+data/
+.coverage
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.import_linter_cache/
+mutants/
+test-results/

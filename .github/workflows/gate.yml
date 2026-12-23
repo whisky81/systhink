@@ -1,0 +1,59 @@
+name: gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  layer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        layer: [static, unit, integration, fuzz, e2e]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
+      - if: matrix.layer == 'e2e'
+        run: uv run --locked --group e2e playwright install --with-deps chromium
+      - run: scripts/gate.sh ${{ matrix.layer }}
+
+  prove:
+    # Cấy lỗi vào bản sao và đòi gate phải đỏ. Chặn PR làm gate yếu đi.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
+      - run: uv run --locked --group e2e playwright install --with-deps chromium
+      - run: uv run --locked python scripts/prove_gate.py
+
+  gate:
+    # Ruleset chỉ cần đòi đúng một check tên "gate".
+    if: always()
+    needs: [layer, prove]
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          LAYERS: ${{ needs.layer.result }}
+          PROVE: ${{ needs.prove.result }}
+        run: |
+          echo "layer=$LAYERS prove=$PROVE"
+          test "$LAYERS" = success && test "$PROVE" = success
