@@ -12,3 +12,4 @@ data/
 .import_linter_cache/
 mutants/
 test-results/
+.env

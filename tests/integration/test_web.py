@@ -324,10 +324,10 @@ def test_real_wiring_keeps_data_between_restarts(
     build_test_app(db)
     monkeypatch.setattr(main, "make_engine", tracked_engine)
     monkeypatch.setenv("SYSTHINK_DB", str(db))
-    monkeypatch.setenv("SYSTHINK_HOSTS", "testserver")
-    with TestClient(main.build()) as first:
+    monkeypatch.setenv("SYSTHINK_HOSTS", "localhost")
+    with TestClient(main.build(), base_url="http://localhost") as first:
         created = first.post("/api/problems", json={"title": "còn đây"}).json()
-    with TestClient(main.build()) as second:
+    with TestClient(main.build(), base_url="http://localhost") as second:
         assert second.get("/healthz").json() == {"status": "ok"}
         assert [view["problem"] for view in second.get("/api/problems").json()] == [created]
 

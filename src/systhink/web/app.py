@@ -10,11 +10,14 @@ from markupsafe import escape
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from systhink.domain.errors import RuleViolationError
+from systhink.domain.problem import Problem
+from systhink.services.access import Access
 from systhink.services.journal import Journal
 from systhink.services.lookup import NotFoundError
 from systhink.services.maps import Maps
 from systhink.web.api import make_api
-from systhink.web.pages import make_pages
+from systhink.web.login import COOKIE, is_open, make_login, turn_away
+from systhink.web.pages import make_pages, make_templates
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 SECURITY_HEADERS = {
@@ -51,8 +54,25 @@ def _error_page(message: str, status: int) -> HTMLResponse:
     )
 
 
-def create_app(journal: Journal, allowed_hosts: list[str]) -> FastAPI:
+def create_app(
+    journal: Journal, allowed_hosts: list[str], access: Access | None = None, *, https: bool = False
+) -> FastAPI:
+    """Không có access thì app không đòi đăng nhập, chỉ hợp khi chạy trên máy của bạn."""
     app = FastAPI(title="systhink", version="0.1.0")
+    templates = make_templates(journal, sign_out=access is not None)
+    if access is not None:
+        keeper = access
+
+        @app.middleware("http")
+        async def require_login(
+            request: Request, call_next: Callable[[Request], Awaitable[Response]]
+        ) -> Response:
+            if is_open(request.url.path) or keeper.is_signed_in(request.cookies, COOKIE):
+                return await call_next(request)
+            return turn_away(request)
+
+        app.include_router(make_login(access, templates, secure=https))
+    # Thêm sau nên nằm ngoài: trang đăng nhập cũng được bảo vệ khỏi form của trang khác.
     app.middleware("http")(guard)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
@@ -81,9 +101,12 @@ def create_app(journal: Journal, allowed_hosts: list[str]) -> FastAPI:
 
     @app.get("/healthz")
     def health() -> dict[str, str]:
+        # Đọc thử database: tiến trình còn sống mà không đọc được dữ liệu thì vẫn là hỏng.
+        with journal.store.transaction() as tx:
+            tx.get(Problem, "")
         return {"status": "ok"}
 
     maps = Maps(journal.store, journal.ids)
     app.include_router(make_api(journal, maps))
-    app.include_router(make_pages(journal, maps))
+    app.include_router(make_pages(journal, maps, templates))
     return app

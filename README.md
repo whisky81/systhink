@@ -10,7 +10,21 @@ Hiện tại ghi được vấn đề và sự kiện, thử một thay đổi r
 docker compose up --build
 ```
 
-Mở http://127.0.0.1:8000. Dữ liệu nằm trong volume `systhink-data`, không nằm trong repo. Trang Dữ liệu cho tải bản JSON để sao lưu, và nhập lại vào một app đang trống. Ngày "hôm nay" tính theo `SYSTHINK_TZ`, mặc định `Asia/Ho_Chi_Minh`. App chưa có đăng nhập, nên đừng mở cổng ra ngoài máy của bạn.
+Mở http://127.0.0.1:8000. Dữ liệu nằm trong volume `systhink-data`, không nằm trong repo. Trang Dữ liệu cho tải bản JSON để sao lưu, và nhập lại vào một app đang trống. Ngày "hôm nay" tính theo `SYSTHINK_TZ`, mặc định `Asia/Ho_Chi_Minh`.
+
+Trên máy của bạn, app không đòi đăng nhập và chỉ nghe ở 127.0.0.1. Muốn mở từ điện thoại hoặc nơi khác thì làm theo [docs/deploy.md](docs/deploy.md): có HTTPS và mật khẩu. App từ chối khởi động nếu có tên miền ngoài mà chưa đặt mật khẩu.
+
+## Sao lưu và khôi phục
+
+Service `backup` tự sao lưu mỗi 24 giờ vào volume `systhink-backups`, tự kiểm tra bản vừa ghi, và giữ 14 bản theo ngày cùng 12 bản theo tháng.
+
+```sh
+docker compose exec backup python -m systhink.tools backup              # sao lưu ngay, in ra tên file
+docker compose cp backup:/backups ./backups                             # chép ra ngoài
+docker compose exec backup python -m systhink.tools restore /backups/TÊN_FILE --replace
+```
+
+Khôi phục được khi app đang chạy. Dữ liệu ngay trước đó được giữ lại thành file `before-restore-…` trong cùng thư mục.
 
 ## Gate
 
@@ -27,7 +41,7 @@ Cần [uv](https://docs.astral.sh/uv/) và Docker. Lớp fuzz cần Linux x86_64
 | unit | Sai luật trong `domain`, nhánh không có test |
 | integration | Sai SQL, migration lệch với code, route sai |
 | fuzz | Request lạ làm app lỗi 500 hoặc trả về thứ không có trong mô tả API, chuỗi thao tác lách luật, file nhập hỏng, ghi chú chèn được script |
-| e2e | Image không chạy được, trang hỏng trên trình duyệt thật |
+| e2e | Image không chạy được, trang hỏng trên trình duyệt thật, bản máy chủ (Caddy, HTTPS, đăng nhập) hỏng, không khôi phục được trên máy sạch |
 
 Quy tắc của gate: cùng một commit thì luôn cùng kết quả. Vì vậy không có retry, và fuzz dừng theo số ca chứ không theo thời gian. Việc phụ thuộc vào ngày hoặc may rủi (seed mới, mutation test, quét lỗ hổng) nằm ở `scripts/nightly.sh`.
 

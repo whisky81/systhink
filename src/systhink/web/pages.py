@@ -63,8 +63,7 @@ MAX_STEPS_TEXT = 4_000
 _SNAPSHOT = TypeAdapter(Snapshot)
 
 
-def make_pages(journal: Journal, maps: Maps) -> APIRouter:  # noqa: PLR0915
-    pages = APIRouter(include_in_schema=False)
+def make_templates(journal: Journal, *, sign_out: bool) -> Jinja2Templates:
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
     def local_time(moment: datetime) -> str:
@@ -88,7 +87,13 @@ def make_pages(journal: Journal, maps: Maps) -> APIRouter:  # noqa: PLR0915
         "SAMPLES": SAMPLES,
         "MAX_NAME": MAX_NAME,
         "MAX_MONEY": MAX_MONEY,
+        "SIGN_OUT": sign_out,
     }
+    return templates
+
+
+def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIRouter:  # noqa: PLR0915
+    pages = APIRouter(include_in_schema=False)
 
     def show(request: Request, name: str, status: int = 200, **values: Any) -> Response:
         context = {"today": journal.today(), "error": None, "form": {}, **values}

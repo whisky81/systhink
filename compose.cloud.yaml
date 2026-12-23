@@ -1,0 +1,27 @@
+# Chồng lên compose.yaml khi chạy trên máy chủ. Xem docs/deploy.md.
+services:
+  app:
+    # Không mở cổng nào của app. Mọi thứ đi qua Caddy.
+    ports: !reset []
+    environment:
+      SYSTHINK_HOSTS: 127.0.0.1,${SYSTHINK_DOMAIN:?chưa đặt trong .env}
+      SYSTHINK_PASSWORD_HASH: ${SYSTHINK_PASSWORD_HASH:?chưa đặt trong .env}
+      # Chỉ Caddy gọi được tới app, nên tin địa chỉ người dùng mà Caddy báo.
+      FORWARDED_ALLOW_IPS: "*"
+
+  web:
+    image: caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    depends_on: { app: { condition: service_healthy } }
+    environment: { SYSTHINK_DOMAIN: "${SYSTHINK_DOMAIN}" }
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Chứng chỉ nằm ở đây. Mất volume này thì phải xin lại, và Let's Encrypt có giới hạn số lần.
+      - caddy-data:/data
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+volumes:
+  caddy-data:

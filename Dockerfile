@@ -15,9 +15,9 @@ WORKDIR /app
 COPY --from=build /app/.venv ./.venv
 COPY alembic.ini ./
 COPY migrations ./migrations
-RUN useradd --uid 1000 app && mkdir /data && chown app /data
+RUN useradd --uid 1000 app && mkdir /data /backups && chown app /data /backups
 USER app
-ENV PATH=/app/.venv/bin:$PATH SYSTHINK_DB=/data/systhink.db PYTHONUNBUFFERED=1
+ENV PATH=/app/.venv/bin:$PATH SYSTHINK_DB=/data/systhink.db SYSTHINK_BACKUPS=/backups PYTHONUNBUFFERED=1
 VOLUME /data
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s CMD ["python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/healthz')"]

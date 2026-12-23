@@ -97,7 +97,8 @@ e2e() {
     return 1
   fi
   # shellcheck disable=SC2086
-  run --group e2e pytest tests/e2e --base-url "http://127.0.0.1:$port" ${E2E_ARGS:-} || status=$?
+  # Bản chạy trên máy chủ dùng đúng image vừa build.
+  SYSTHINK_IMAGE="$image" run --group e2e pytest tests/e2e --base-url "http://127.0.0.1:$port" ${E2E_ARGS:-} || status=$?
   return "$status"
 }
 
