@@ -1,0 +1,170 @@
+"""Chứng minh gate bắt được lỗi: cấy từng lỗi vào một bản sao rồi đòi đúng lớp đó phải đỏ.
+
+Một gate luôn xanh trông giống hệt một gate tốt. File này phân biệt hai trường hợp đó.
+    python scripts/prove_gate.py            mọi lỗi
+    python scripts/prove_gate.py --no-e2e   bỏ qua lỗi cần Docker
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+SRC = "src/systhink"
+IGNORED = shutil.ignore_patterns(".git", ".venv", "data", "mutants", "*_cache", "__pycache__")
+
+
+@dataclass(frozen=True)
+class Fault:
+    name: str
+    layer: str
+    file: str
+    old: str
+    new: str
+    # Chữ phải có trong kết quả, để chắc lớp đó đỏ vì đúng lý do.
+    evidence: str
+
+
+FAULTS = [
+    Fault(
+        "sai kiểu dữ liệu",
+        "static",
+        f"{SRC}/domain/text.py",
+        "    return title\n",
+        "    return len(title)\n",
+        "Incompatible return value type",
+    ),
+    Fault(
+        "lõi import database",
+        "static",
+        f"{SRC}/domain/problem.py",
+        "from dataclasses import dataclass\nfrom datetime import datetime\n",
+        "from dataclasses import dataclass\nfrom datetime import datetime\n\n"
+        "import sqlalchemy  # noqa: F401\n",
+        "BROKEN",
+    ),
+    Fault(
+        "lệch một ở giới hạn độ dài",
+        "unit",
+        f"{SRC}/domain/text.py",
+        "len(title) > MAX",
+        "len(title) >= MAX",
+        "test_clean_title_length_boundary",
+    ),
+    Fault(
+        "quên đổi chữ đ",
+        "unit",
+        f"{SRC}/domain/text.py",
+        'base.replace("đ", "d")',
+        "base",
+        "test_fold",
+    ),
+    Fault(
+        # Hypothesis tự lấy hằng số trong code làm đầu vào, nên hằng số ở đây phải là chuỗi ghép.
+        "nhánh không có test",
+        "unit",
+        f"{SRC}/domain/text.py",
+        "    return title\n",
+        '    if title == "a" + "bc" * 9:\n        return "y"\n    return title\n',
+        "Required test coverage of 100% not reached",
+    ),
+    Fault(
+        "sai thứ tự danh sách",
+        "integration",
+        f"{SRC}/adapters/database.py",
+        ".seq.desc()",
+        ".seq",
+        "test_list_is_newest_first",
+    ),
+    Fault(
+        "sửa bảng mà quên migration",
+        "integration",
+        f"{SRC}/adapters/database.py",
+        "    title: Mapped[str] = mapped_column(String(200))\n",
+        "    title: Mapped[str] = mapped_column(String(200))\n"
+        "    extra: Mapped[str | None] = mapped_column(String(9))\n",
+        "test_models_match_migrations",
+    ),
+    Fault(
+        "mã lỗi không có trong mô tả API",
+        "fuzz",
+        f"{SRC}/web/app.py",
+        '            400: {"description": "Nội dung gửi lên không phải JSON hợp lệ"},\n',
+        "",
+        "Undocumented status code",
+    ),
+    Fault(
+        "tạo xong không đọc lại được",
+        "fuzz",
+        f"{SRC}/web/app.py",
+        "return cls(id=problem.id,",
+        'return cls(id=problem.id + "x",',
+        "TestSequences",
+    ),
+    Fault(
+        "tên còn thừa khoảng trắng",
+        "fuzz",
+        f"{SRC}/domain/text.py",
+        '" ".join(visible.split())',
+        "raw",
+        "clean_title trả về tên không hợp lệ",
+    ),
+    Fault(
+        "form trỏ sai chỗ trên trang",
+        "e2e",
+        f"{SRC}/web/templates/home.html",
+        'hx-target="#problems"',
+        'hx-target="#nowhere"',
+        "test_record_a_problem",
+    ),
+]
+
+
+def plant_and_run(fault: Fault) -> str | None:
+    """Trả về None nếu gate bắt được, ngược lại trả về lý do."""
+    with tempfile.TemporaryDirectory(prefix="systhink-prove-") as folder:
+        copy = Path(folder) / "repo"
+        shutil.copytree(ROOT, copy, ignore=IGNORED)
+        target = copy / fault.file
+        source = target.read_text(encoding="utf-8")
+        if source.count(fault.old) != 1:
+            return "không còn tìm thấy đoạn code để cấy lỗi, cần cập nhật prove_gate.py"
+        target.write_text(source.replace(fault.old, fault.new), encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+        env["SYSTHINK_IMAGE"] = "systhink:prove"
+        result = subprocess.run(
+            ["scripts/gate.sh", fault.layer],
+            cwd=copy,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    if result.returncode == 0:
+        return "gate vẫn xanh"
+    output = result.stdout + result.stderr
+    if fault.evidence not in output:
+        return f"đỏ nhưng không vì lỗi đã cấy:\n{output[-3000:]}"
+    return None
+
+
+def main() -> int:
+    faults = [f for f in FAULTS if f.layer != "e2e" or "--no-e2e" not in sys.argv]
+    missed = 0
+    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+        for fault, problem in zip(faults, pool.map(plant_and_run, faults), strict=True):
+            missed += problem is not None
+            print(f"{'BẮT ĐƯỢC' if problem is None else 'LỌT'}  {fault.layer:<12}{fault.name}")
+            if problem:
+                print(f"    {problem}")
+    print(f"{len(faults) - missed}/{len(faults)} lỗi bị chặn")
+    return int(missed > 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
