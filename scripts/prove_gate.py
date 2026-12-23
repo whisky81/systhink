@@ -117,8 +117,8 @@ FAULTS = [
         "file nhập trỏ tới vấn đề không có",
         "fuzz",
         f"{SRC}/domain/snapshot.py",
-        "        _require(child.problem_id in problems,",
-        "        _require(bool(child.problem_id),",
+        "        *snapshot.events,\n        *snapshot.interventions,\n",
+        "        *snapshot.interventions,\n",
         "lọt sự kiện mồ côi",
     ),
     Fault(
