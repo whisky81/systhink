@@ -10,7 +10,9 @@ PATTERN_FROM = 2
 @dataclass(frozen=True, slots=True)
 class Event:
     id: str
+    problem_id: str
     occurred_at: datetime
+    what: str = ""
     just_before: str = ""
 
 

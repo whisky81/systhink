@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 from hashlib import sha256
 from pathlib import Path
@@ -6,13 +7,26 @@ import pytest
 from fastapi.testclient import TestClient
 
 from systhink.web import main
-from tests.support import ROOT, build_test_app
+from systhink.web.markdown import render
+from tests.support import ROOT, FakeClock, build_test_app, tracked_engine
 
 
 @pytest.fixture
-def client(tmp_path: Path) -> Iterator[TestClient]:
-    with TestClient(build_test_app(tmp_path / "app.db")) as client:
+def clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture
+def client(tmp_path: Path, clock: FakeClock) -> Iterator[TestClient]:
+    with TestClient(build_test_app(tmp_path / "app.db", clock)) as client:
         yield client
+
+
+def problem(client: TestClient, title: str = "Hết tiền") -> str:
+    return str(client.post("/api/problems", json={"title": title}).json()["id"])
+
+
+# API
 
 
 def test_create_then_read(client: TestClient) -> None:
@@ -21,19 +35,18 @@ def test_create_then_read(client: TestClient) -> None:
     assert created.json() == {
         "id": "id-1",
         "title": "Hết tiền",
-        "created_at": "2026-01-01T00:00:01Z",
+        "created_at": "2026-01-01T05:00:01Z",
+        "purpose": "",
+        "closed_at": None,
     }
-    assert client.get("/api/problems/id-1").json() == created.json()
+    assert client.get("/api/problems/id-1").json()["problem"] == created.json()
 
 
 def test_list_is_newest_first(client: TestClient) -> None:
     for title in ("một", "hai", "ba"):
-        client.post("/api/problems", json={"title": title})
-    assert [p["title"] for p in client.get("/api/problems").json()] == ["ba", "hai", "một"]
-
-
-def test_missing_problem(client: TestClient) -> None:
-    assert client.get("/api/problems/khong-co").status_code == 404
+        problem(client, title)
+    titles = [view["problem"]["title"] for view in client.get("/api/problems").json()]
+    assert titles == ["ba", "hai", "một"]
 
 
 @pytest.mark.parametrize("title", ["   ", "\x00", "\x85"])  # hai ca sau do fuzz tìm ra
@@ -44,12 +57,252 @@ def test_blank_title_is_rejected_and_not_stored(client: TestClient, title: str) 
     assert client.get("/api/problems").json() == []
 
 
-def test_home_page_and_form(client: TestClient) -> None:
-    assert "Chưa có vấn đề nào" in client.get("/").text
-    page = client.post("/problems", data={"title": "<script>alert(1)</script>"}).text
-    assert "<script>" not in page
-    assert "&lt;script&gt;" in page
-    assert 'role="alert"' in client.post("/problems", data={"title": " "}).text
+def test_errors_say_why(client: TestClient) -> None:
+    missing = client.get("/api/problems/khong-co")
+    assert missing.status_code == 404
+    assert missing.json() == {"detail": "Không tìm thấy. Có thể nó đã bị xóa."}
+    url = f"/api/problems/{problem(client)}/close"
+    assert client.post(url).status_code == 200
+    again = client.post(url)
+    assert again.status_code == 409
+    assert again.json() == {"detail": "Vấn đề này đã đóng rồi."}
+
+
+@pytest.mark.parametrize(
+    "bad", [{"level": "3"}, {"level": True}, {"level": 5}, {"review_after_days": 0}, {"la": 1}]
+)
+def test_api_is_strict_about_types(client: TestClient, bad: dict[str, object]) -> None:
+    body = {"action": "x", "level": 3, "review_after_days": 5}
+    url = f"/api/problems/{problem(client)}/changes"
+    assert client.post(url, json=body | bad).status_code == 422
+    assert client.post(url, json=body).status_code == 201
+
+
+def test_api_covers_every_step(client: TestClient, clock: FakeClock) -> None:
+    pid = problem(client)
+    base = f"/api/problems/{pid}"
+    assert client.put(f"{base}/purpose", json={"purpose": "a"}).json()["purpose"] == "a"
+    when = "2025-12-31T23:00:00+07:00"
+    event = client.post(f"{base}/events", json={"occurred_at": when}).json()
+    assert event["occurred_at"] == when
+    text = {"what": "a", "just_before": "b"}
+    assert client.put(f"/api/events/{event['id']}", json=text).json().items() >= text.items()
+    assert client.delete(f"/api/events/{event['id']}").status_code == 204
+    assert client.delete(f"/api/events/{event['id']}").status_code == 404
+
+    plan = {"action": "x", "level": 1, "review_after_days": 1}
+    change = client.post(f"{base}/changes", json=plan).json()
+    url = f"/api/changes/{change['id']}"
+    assert client.put(f"{url}/check-ins/2026-01-01", json={"done": True}).json()["done"] is True
+    clock.skip(1)
+    judged = client.post(f"{url}/review", json={"outcome": "failed"}).json()
+    assert judged["outcome"] == "failed"
+
+    use = client.post(f"{base}/quick-fixes", json={"used_on": "2026-01-01"}).json()
+    assert client.delete(f"/api/quick-fixes/{use['id']}").status_code == 204
+
+    note = client.post("/api/notes", json={"body": "a"}).json()
+    url = f"/api/notes/{note['id']}"
+    assert client.put(url, json={"body": "b", "lesson": 2}).json()["body"] == "b"
+    assert client.get(url).json()["lesson"] == 2
+    assert [n["id"] for n in client.get("/api/notes?q=B&lesson=2").json()] == [note["id"]]
+    assert client.post("/api/import", json=client.get("/api/export").json()).status_code == 409
+    assert client.delete(url).status_code == 204
+    assert client.post("/api/import", json={}).status_code == 409
+
+
+def test_docs_page_still_works(client: TestClient) -> None:
+    assert "content-security-policy" not in client.get("/docs").headers
+
+
+# Trang
+
+
+def test_every_page_of_a_full_round(client: TestClient, clock: FakeClock) -> None:
+    home = client.post("/problems", data={"title": "Hết tiền"})
+    assert "Đã xảy ra 1 lần" in home.text
+    page = "/problems/id-1"
+    assert "đã lặp lại 2 lần" in client.post(f"{page}/again").text
+    old = {"occurred_at": "2025-12-01T08:30", "just_before": "nhận lương"}
+    text = client.post(f"{page}/events", data=old).text
+    assert "08:30, 01/12/2025" in text
+    assert "đã lặp lại 3 lần" in text
+    for event in re.findall(rf'action="{page}/events/([\w-]+)"', text):
+        text = client.post(f"{page}/events/{event}", data={"just_before": "nhận lương"}).text
+    assert "đã lặp lại" not in text
+
+    plan = {"action": "Chuyển tự động", "level": "3", "review_after_days": "10", "one_time": "true"}
+    text = client.post(f"{page}/changes", data=plan).text
+    assert "Từ 11/01/2026 mới chấm kết quả" in text
+    assert "Có tác dụng" not in text
+    change = re.search(r"changes/([\w-]+)/check-in", text)
+    assert change is not None
+    url = f"{page}/changes/{change[1]}"
+    checked = client.post(
+        f"{url}/check-in", data={"day": "2026-01-01", "done": "true", "back": "home"}
+    )
+    assert checked.url.path == "/"
+    assert 'value="true" aria-pressed="true"' in checked.text
+    clock.skip(10)
+    assert "Đã hết độ trễ" in client.get("/").text
+    text = client.post(f"{url}/review", data={"outcome": "worked", "learned": "tốt"}).text
+    assert "Có tác dụng" in text
+    assert "làm 1 ngày" in text
+
+    for day, amount in (("2025-11-01", "1000"), ("2025-12-20", "2000"), ("2026-01-05", "3000")):
+        text = client.post(f"{page}/quick-fixes", data={"used_on": day, "amount": amount}).text
+    assert "ngày càng dày và ngày càng nhiều" in text
+    assert "3.000" in text
+    use = re.search(r"quick-fixes/([\w-]+)/delete", text)
+    assert use is not None
+    assert "3.000" not in client.post(f"{page}/quick-fixes/{use[1]}/delete").text
+
+    note = {"body": "**đậm**", "lesson": "6", "problem_id": "id-1"}
+    text = client.post("/notes", data=note).text
+    assert "<strong>đậm</strong>" in text
+    assert "Bài 6: Độ trễ" in text
+    text = client.post(f"{page}/purpose", data={"purpose": "Ngủ ngon"}).text
+    assert "Ngủ ngon" in text
+    assert "Đã đóng" in client.post(f"{page}/close").text
+    assert "Đã đóng (1)" in client.get("/").text
+
+    markdown = client.get("/data/systhink.md").text
+    for part in (
+        "## Hết tiền (đã đóng)",
+        "Mục đích: Ngủ ngon",
+        "- 01/12/2025 08:30: xảy ra. Ngay trước đó: nhận lương",
+        "Thay đổi ở cấp quy tắc, từ 01/01/2026 tới 11/01/2026: Chuyển tự động. "
+        "Làm 1 ngày, có tác dụng. Học được: tốt",
+        "Bài 6: Độ trễ, Hết tiền\n\n**đậm**",
+    ):
+        assert part in markdown
+
+
+def test_event_can_be_deleted_from_its_page(client: TestClient) -> None:
+    pid = problem(client)
+    event = client.post(f"/api/problems/{pid}/events", json={"what": "nhầm"}).json()["id"]
+    page = f"/problems/{pid}"
+    assert ">nhầm</textarea>" in client.get(page).text
+    assert "nhầm" not in client.post(f"{page}/events/{event}/delete").text
+
+
+def test_notes_pages(client: TestClient) -> None:
+    client.post("/notes", data={"body": "Độ trễ", "lesson": ""})
+    client.post("/notes", data={"body": "Nút thắt", "lesson": "8"})
+    assert "Nút thắt" not in client.get("/notes?q=do+tre&lesson=").text.split("</form>")[-1]
+    assert "Độ trễ" not in client.get("/notes?lesson=8").text.split("</form>")[-1]
+    assert "Không có ghi chú nào khớp" in client.get("/notes?q=zzz").text
+    assert client.get("/notes?lesson=abc").status_code == 200
+    assert ">Độ trễ</textarea>" in client.get("/notes/id-1").text
+    assert "Đã sửa" in client.post("/notes/id-1", data={"body": "Đã sửa", "lesson": "1"}).text
+    assert "Đã sửa" not in client.post("/notes/id-1/delete").text
+
+
+def test_page_errors_are_readable(client: TestClient) -> None:
+    blank = client.post("/problems", data={"title": " "})
+    assert blank.status_code == 409
+    assert 'role="alert">Tên không được để trống.' in blank.text
+    pid = problem(client)
+    plan = {"action": "Giữ chữ này", "level": "1", "review_after_days": "5"}
+    client.post(f"/problems/{pid}/changes", data=plan)
+    second = client.post(f"/problems/{problem(client)}/close")
+    assert second.status_code == 200
+    again = client.post(f"/problems/{pid}/changes", data=plan)
+    assert again.status_code == 409
+    assert "đang có một thay đổi chạy dở" in again.text
+    missing = client.get("/problems/%3Cb%3E")
+    assert missing.status_code == 404
+    assert "Không tìm thấy" in missing.text
+    invalid = client.post(f"/problems/{pid}/changes", data={"action": "x"})
+    assert invalid.status_code == 422
+    assert "Có ô chưa điền" in invalid.text
+    assert client.post("/notes", data={"body": "x", "problem_id": "zz"}).status_code == 404
+
+
+def test_typed_plan_is_kept_when_a_rule_blocks_it(client: TestClient) -> None:
+    for number in range(3):
+        url = f"/api/problems/{problem(client, str(number))}/changes"
+        client.post(url, json={"action": "x", "level": 1, "review_after_days": 5})
+    plan = {"action": "Giữ chữ này", "level": "1", "review_after_days": "5", "when": "sáng"}
+    page = client.post(f"/problems/{problem(client)}/changes", data=plan)
+    assert "Đang có 3 thay đổi" in page.text
+    assert 'value="Giữ chữ này"' in page.text
+    assert 'value="sáng"' in page.text
+
+
+# Xuất và nhập
+
+
+def test_file_round_trip(client: TestClient, tmp_path: Path) -> None:
+    pid = problem(client)
+    client.post(f"/api/problems/{pid}/events", json={"what": "a"})
+    client.post(
+        f"/api/problems/{pid}/changes", json={"action": "x", "level": 2, "review_after_days": 5}
+    )
+    download = client.get("/data/systhink.json")
+    assert 'filename="systhink-2026-01-01.json"' in download.headers["content-disposition"]
+    assert "Chỉ nhập được khi app đang trống" in client.get("/data").text
+    with TestClient(build_test_app(tmp_path / "new.db")) as fresh:
+        result = fresh.post("/data/import", files={"file": download.content})
+        assert result.url.path == "/"
+        assert fresh.get("/data/systhink.json").content == download.content
+        assert fresh.post("/data/import", files={"file": download.content}).status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        (b"", "lỗi ở đầu file"),
+        (b"\xff", "lỗi ở đầu file"),
+        (b'{"problems": [{"id": "a"}]}', "lỗi ở problems.0.title"),
+        (
+            b'{"notes": [{"id": "a", "body": "", "created_at": "2026-01-01T00:00:00Z", '
+            b'"updated_at": "2026-01-01T00:00:00Z"}]}',
+            "Ghi chú không được để trống",
+        ),
+        (
+            b'{"problems": [{"id": "a", "title": "x", "created_at": "2026-01-01T00:00:00"}]}',
+            "Có thời điểm thiếu múi giờ",
+        ),
+    ],
+)
+def test_bad_import_files(client: TestClient, content: bytes, reason: str) -> None:
+    page = client.post("/data/import", files={"file": content})
+    assert page.status_code == 409
+    assert reason in page.text
+
+
+def test_import_size_limit(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("systhink.web.pages.MAX_IMPORT_BYTES", 2)
+    assert client.post("/data/import", files={"file": b"{}"}).url.path == "/"
+    assert "File quá lớn" in client.post("/data/import", files={"file": b"{} "}).text
+
+
+# An toàn
+
+
+def test_text_cannot_become_html(client: TestClient) -> None:
+    attack = "<script>alert(1)</script>"
+    pid = problem(client, attack)
+    client.post(f"/api/problems/{pid}/events", json={"just_before": attack, "what": attack})
+    client.post("/api/notes", json={"body": attack, "problem_id": pid})
+    for url in ("/", f"/problems/{pid}", "/notes"):
+        page = client.get(url)
+        assert "<script>alert" not in page.text
+        assert "default-src 'self'" in page.headers["content-security-policy"]
+
+
+@pytest.mark.parametrize(
+    ("source", "html"),
+    [
+        ("[a](https://x.vn)", '<p><a href="https://x.vn" rel="noopener noreferrer">a</a></p>\n'),
+        ("[a](javascript:alert)", "<p>[a](javascript:alert)</p>\n"),
+        ("![a](https://x.vn/a.png)", "<p></p>\n"),
+        ("~~a~~ `b`", "<p><s>a</s> <code>b</code></p>\n"),
+    ],
+)
+def test_markdown(source: str, html: str) -> None:
+    assert render(source) == html
 
 
 @pytest.mark.parametrize("site", ["cross-site", "same-site"])
@@ -69,18 +322,17 @@ def test_real_wiring_keeps_data_between_restarts(
 ) -> None:
     db = tmp_path / "app.db"
     build_test_app(db)
+    monkeypatch.setattr(main, "make_engine", tracked_engine)
     monkeypatch.setenv("SYSTHINK_DB", str(db))
     monkeypatch.setenv("SYSTHINK_HOSTS", "testserver")
     with TestClient(main.build()) as first:
         created = first.post("/api/problems", json={"title": "còn đây"}).json()
     with TestClient(main.build()) as second:
         assert second.get("/healthz").json() == {"status": "ok"}
-        assert second.get("/api/problems").json() == [created]
+        assert [view["problem"] for view in second.get("/api/problems").json()] == [created]
 
 
 def test_vendored_htmx_is_unchanged() -> None:
     script = ROOT / "src/systhink/web/static/htmx-2.0.11.min.js"
-    assert (
-        sha256(script.read_bytes()).hexdigest()
-        == "d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717"
-    )
+    expected = "d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717"
+    assert sha256(script.read_bytes()).hexdigest() == expected

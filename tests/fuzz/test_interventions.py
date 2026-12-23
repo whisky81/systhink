@@ -10,6 +10,8 @@ from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import Intervention, Level, Outcome, review, start
 
 PROBLEMS = ["p1", "p2", "p3", "p4", "p5"]
+# Luật lên cấp chỉ bật sau hai lần thất bại ở cùng một cấp, nên thất bại phải hay gặp hơn.
+OUTCOMES = [Outcome.FAILED, Outcome.FAILED, Outcome.FAILED, Outcome.WORKED, Outcome.ABANDONED]
 
 
 class Changes(RuleBasedStateMachine):
@@ -42,17 +44,19 @@ class Changes(RuleBasedStateMachine):
             assert not blocked, "luật để lọt một thay đổi không hợp lệ"
 
     @precondition(lambda self: self.all)
-    @rule(data=st.data(), outcome=st.sampled_from(Outcome))
+    @rule(data=st.data(), outcome=st.sampled_from(OUTCOMES))
     def judge(self, data: st.DataObject, outcome: Outcome) -> None:
         index = data.draw(st.integers(0, len(self.all) - 1))
         before = self.all[index]
         try:
             self.all[index] = review(before, outcome, self.today)
         except RuleViolationError:
-            assert before.outcome is not None or self.today < before.review_on
+            too_early = self.today < before.review_on and outcome is not Outcome.ABANDONED
+            assert before.outcome is not None or too_early
         else:
             assert before.outcome is None, "chấm được hai lần"
-            assert self.today >= before.review_on, "chấm được trước khi hết độ trễ"
+            dropped = outcome is Outcome.ABANDONED
+            assert dropped or self.today >= before.review_on, "chấm được trước khi hết độ trễ"
 
     @rule(days=st.integers(1, 20))
     def wait(self, days: int) -> None:

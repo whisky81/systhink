@@ -1,0 +1,33 @@
+{% macro check_in(change, today, back="") %}
+{% set i = change.intervention %}
+<form class="inline" method="post" action="/problems/{{ i.problem_id }}/changes/{{ i.id }}/check-in">
+  <input type="hidden" name="day" value="{{ today }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <span>Hôm nay có làm không?</span>
+  <button class="quiet" name="done" value="true" {% if change.done_today is true %}aria-pressed="true"{% endif %}>Có</button>
+  <button class="quiet" name="done" value="false" {% if change.done_today is false %}aria-pressed="true"{% endif %}>Không</button>
+</form>
+{% endmacro %}
+
+{% macro lesson_select(chosen, empty) %}
+<label>Bài học
+  <select name="lesson">
+    <option value="">{{ empty }}</option>
+    {% for number, name in LESSONS.items() %}
+    <option value="{{ number }}" {% if number == chosen %}selected{% endif %}>{{ number }}. {{ name }}</option>
+    {% endfor %}
+  </select>
+</label>
+{% endmacro %}
+
+{% macro note_card(note, title=None) %}
+<article class="note">
+  <p class="meta">
+    {{ note.updated_at | luc }}
+    {% if note.lesson %}<span class="tag">Bài {{ note.lesson }}: {{ LESSONS[note.lesson] }}</span>{% endif %}
+    {% if title %}<a class="tag" href="/problems/{{ note.problem_id }}">{{ title }}</a>{% endif %}
+  </p>
+  <div class="prose">{{ note.body | markdown }}</div>
+  <a href="/notes/{{ note.id }}">Sửa</a>
+</article>
+{% endmacro %}

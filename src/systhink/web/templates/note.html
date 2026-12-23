@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% set tab = "notes" %}
+{% import "_parts.html" as parts with context %}
+{% block title %}Sửa ghi chú · systhink{% endblock %}
+{% block main %}
+<h1>Sửa ghi chú</h1>
+<form class="card" method="post" action="/notes/{{ note.id }}">
+  <label>Viết bằng Markdown <textarea name="body" rows="14" maxlength="{{ MAX_NOTE }}" required>{{ note.body }}</textarea></label>
+  {{ parts.lesson_select(note.lesson, "Không gắn bài nào") }}
+  <div class="row end">
+    <button class="quiet" formaction="/notes/{{ note.id }}/delete" formnovalidate>Xóa</button>
+    <button>Lưu</button>
+  </div>
+</form>
+{% endblock %}

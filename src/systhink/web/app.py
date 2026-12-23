@@ -1,105 +1,86 @@
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Annotated
 
-from fastapi import FastAPI, Form, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Request, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
-from pydantic import AwareDatetime, BaseModel, Field
+from markupsafe import escape
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from systhink.domain.problem import Problem
-from systhink.domain.text import MAX_TITLE_LENGTH, NOT_BLANK_PATTERN, InvalidTitleError
-from systhink.services.problems import ProblemService
+from systhink.domain.errors import RuleViolationError
+from systhink.services.journal import Journal, NotFoundError
+from systhink.web.api import make_api
+from systhink.web.pages import make_pages
 
-HERE = Path(__file__).parent
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+SECURITY_HEADERS = {
+    # Lớp chặn cuối: dù một đoạn script lọt được vào trang thì trình duyệt cũng không chạy nó.
+    "content-security-policy": "default-src 'self'; object-src 'none'; base-uri 'none'; "
+    "form-action 'self'; frame-ancestors 'none'",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "same-origin",
+}
 
 
-class ProblemIn(BaseModel):
-    title: str = Field(min_length=1, max_length=MAX_TITLE_LENGTH, pattern=NOT_BLANK_PATTERN)
-
-
-class ProblemOut(BaseModel):
-    id: str
-    title: str
-    created_at: AwareDatetime
-
-    @classmethod
-    def of(cls, problem: Problem) -> "ProblemOut":
-        return cls(id=problem.id, title=problem.title, created_at=problem.created_at)
-
-
-async def reject_cross_site_writes(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-) -> Response:
+async def guard(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     """Chặn trang web khác gửi form ghi dữ liệu vào app đang chạy trên máy người dùng."""
     site = request.headers.get("sec-fetch-site", "none")
     if request.method not in SAFE_METHODS and site not in {"same-origin", "none"}:
         return Response("Yêu cầu từ trang khác bị từ chối.", status_code=403)
-    return await call_next(request)
+    response = await call_next(request)
+    if not request.url.path.startswith("/docs"):
+        response.headers.update(SECURITY_HEADERS)
+    return response
 
 
-def create_app(problems: ProblemService, allowed_hosts: list[str]) -> FastAPI:
-    app = FastAPI(title="systhink", version="0.0.1")
-    app.middleware("http")(reject_cross_site_writes)
+def _wants_json(request: Request) -> bool:
+    return request.url.path.startswith("/api/")
+
+
+def _error_page(message: str, status: int) -> HTMLResponse:
+    return HTMLResponse(
+        '<!doctype html><html lang="vi"><meta charset="utf-8"><title>systhink</title>'
+        '<link rel="stylesheet" href="/static/app.css">'
+        f'<main class="card"><p role="alert">{escape(message)}</p>'
+        '<p><a href="/">Về trang chính</a></p></main></html>',
+        status_code=status,
+    )
+
+
+def create_app(journal: Journal, allowed_hosts: list[str]) -> FastAPI:
+    app = FastAPI(title="systhink", version="0.1.0")
+    app.middleware("http")(guard)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
-    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-    templates = Jinja2Templates(directory=HERE / "templates")
+    app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
+
+    @app.exception_handler(NotFoundError)
+    async def not_found(request: Request, error: NotFoundError) -> Response:
+        if _wants_json(request):
+            return JSONResponse({"detail": str(error)}, 404)
+        return _error_page(str(error), 404)
+
+    @app.exception_handler(RuleViolationError)
+    async def rule_violation(request: Request, error: RuleViolationError) -> Response:
+        if _wants_json(request):
+            return JSONResponse({"detail": str(error)}, 409)
+        return _error_page(str(error), 409)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, error: RequestValidationError) -> Response:
+        for problem in error.errors():
+            # Dữ liệu đúng kiểu nhưng trái luật, ví dụ ngày đánh giá trước ngày bắt đầu.
+            if isinstance(reason := problem.get("ctx", {}).get("error"), RuleViolationError):
+                return await rule_violation(request, reason)
+        if _wants_json(request):
+            return await request_validation_exception_handler(request, error)
+        return _error_page("Có ô chưa điền hoặc điền chưa đúng. Hãy quay lại và kiểm tra.", 422)
 
     @app.get("/healthz")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.post(
-        "/api/problems",
-        status_code=201,
-        responses={
-            400: {"description": "Nội dung gửi lên không phải JSON hợp lệ"},
-            201: {
-                "links": {
-                    "GetProblem": {
-                        "operationId": "get_problem",
-                        "parameters": {"problem_id": "$response.body#/id"},
-                    }
-                }
-            },
-        },
-    )
-    def create_problem(body: ProblemIn) -> ProblemOut:
-        return ProblemOut.of(problems.create(body.title))
-
-    @app.get("/api/problems")
-    def list_problems() -> list[ProblemOut]:
-        return [ProblemOut.of(p) for p in problems.list_all()]
-
-    @app.get(
-        "/api/problems/{problem_id}",
-        operation_id="get_problem",
-        responses={404: {"description": "Không có vấn đề này"}},
-    )
-    def get_problem(problem_id: str) -> ProblemOut:
-        problem = problems.get(problem_id)
-        if problem is None:
-            raise HTTPException(404, "Không có vấn đề này.")
-        return ProblemOut.of(problem)
-
-    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-    def home(request: Request) -> HTMLResponse:
-        return templates.TemplateResponse(
-            request, "home.html", {"problems": problems.list_all(), "error": None}
-        )
-
-    @app.post("/problems", response_class=HTMLResponse, include_in_schema=False)
-    def add_problem(request: Request, title: Annotated[str, Form()] = "") -> HTMLResponse:
-        error = None
-        try:
-            problems.create(title)
-        except InvalidTitleError as invalid:
-            error = str(invalid)
-        return templates.TemplateResponse(
-            request, "_problems.html", {"problems": problems.list_all(), "error": error}
-        )
-
+    app.include_router(make_api(journal))
+    app.include_router(make_pages(journal))
     return app

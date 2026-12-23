@@ -8,16 +8,18 @@ from hypothesis import strategies as st
 from systhink.domain.bottleneck import Step, find_bottleneck
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import (
+    CheckIn,
     Intervention,
     Level,
     LevelAdvice,
     Outcome,
     advise_level,
+    check_in,
     review,
     start,
 )
 from systhink.domain.pattern import Event, PatternCheck, check_pattern
-from systhink.domain.quick_fix import QuickFixAlarm, QuickFixUse, check_quick_fix
+from systhink.domain.quick_fix import MAX_AMOUNT, QuickFixAlarm, QuickFixUse, check_quick_fix
 from systhink.domain.stock import levels
 
 DAY = date(2026, 1, 1)
@@ -34,13 +36,16 @@ def change(
 
 
 def test_one_event_is_not_a_pattern() -> None:
-    check = check_pattern([Event("e1", NOON)])
+    check = check_pattern([Event("e1", "p1", NOON)])
     assert check == PatternCheck(is_pattern=False, missing_just_before=())
     assert check.can_close
 
 
 def test_second_event_asks_what_came_before_both() -> None:
-    events = [Event("mới", NOON), Event("cũ", NOON - timedelta(days=30), "  ")]
+    events = [
+        Event("mới", "p1", NOON),
+        Event("cũ", "p1", NOON - timedelta(days=30), just_before="  "),
+    ]
     check = check_pattern(events)
     assert check.is_pattern
     assert check.missing_just_before == ("cũ", "mới")
@@ -48,7 +53,12 @@ def test_second_event_asks_what_came_before_both() -> None:
 
 
 def test_pattern_can_close_when_every_event_is_explained() -> None:
-    check = check_pattern([Event("a", NOON, "lương về"), Event("b", NOON, "lương về")])
+    check = check_pattern(
+        [
+            Event("a", "p1", NOON, just_before="lương về"),
+            Event("b", "p1", NOON, just_before="lương về"),
+        ]
+    )
     assert check.is_pattern
     assert check.can_close
 
@@ -74,6 +84,25 @@ def test_review_happens_once() -> None:
 def test_review_date_must_be_after_start() -> None:
     with pytest.raises(RuleViolationError, match=r"^Ngày đánh giá phải sau ngày bắt đầu\.$"):
         Intervention("i", "p1", Level.HABIT, DAY, DAY)
+
+
+def test_abandoning_is_always_allowed_but_is_not_a_failure() -> None:
+    dropped = review(change(), Outcome.ABANDONED, DAY, "không hợp")
+    assert dropped.outcome is Outcome.ABANDONED
+    assert dropped.learned == "không hợp"
+    assert not dropped.running
+    assert advise_level([dropped, dropped]).minimum is Level.AMOUNT
+
+
+def test_check_in_only_on_days_that_happened() -> None:
+    today = DAY + timedelta(days=3)
+    assert check_in("c", change(), DAY, True, today) == CheckIn("c", "i", DAY, True)
+    assert check_in("c", change(), today, False, today) == CheckIn("c", "i", today, False)
+    for day in (DAY - timedelta(days=1), today + timedelta(days=1)):
+        with pytest.raises(RuleViolationError, match=r"^Chỉ ghi được cho những ngày từ lúc"):
+            check_in("c", change(), day, True, today)
+    with pytest.raises(RuleViolationError, match=r"^Thay đổi này đã kết thúc\.$"):
+        check_in("c", change(outcome=Outcome.WORKED), DAY, True, today)
 
 
 # R4
@@ -151,9 +180,19 @@ def test_new_change_has_no_outcome() -> None:
     ],
 )
 def test_quick_fix(uses: list[tuple[int, int | None]], more_often: bool, larger: bool) -> None:
-    alarm = check_quick_fix([QuickFixUse(DAY + timedelta(days=d), a) for d, a in uses])
+    alarm = check_quick_fix(
+        [QuickFixUse(f"u{n}", "p1", DAY + timedelta(days=d), a) for n, (d, a) in enumerate(uses)]
+    )
     assert alarm == QuickFixAlarm(more_often, larger)
     assert alarm.ringing is (more_often or larger)
+
+
+@pytest.mark.parametrize("amount", [-1, MAX_AMOUNT + 1])
+def test_quick_fix_amount_limits(amount: int) -> None:
+    assert QuickFixUse("u", "p1", DAY, 0)
+    assert QuickFixUse("u", "p1", DAY, MAX_AMOUNT)
+    with pytest.raises(RuleViolationError, match=r"^Lượng phải từ 0 tới một triệu tỷ\.$"):
+        QuickFixUse("u", "p1", DAY, amount)
 
 
 # R6

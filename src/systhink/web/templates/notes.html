@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% set tab = "notes" %}
+{% import "_parts.html" as parts with context %}
+{% block title %}Ghi chú · systhink{% endblock %}
+{% block main %}
+<h1>Ghi chú</h1>
+<form class="card" method="post" action="/notes">
+  <label>Viết bằng Markdown <textarea name="body" rows="4" maxlength="{{ MAX_NOTE }}" required></textarea></label>
+  {{ parts.lesson_select(lesson, "Không gắn bài nào") }}
+  <button>Lưu ghi chú</button>
+</form>
+<form class="inline" method="get" action="/notes" role="search">
+  <label>Tìm, gõ không dấu cũng được <input type="search" name="q" maxlength="200" value="{{ q }}"></label>
+  {{ parts.lesson_select(lesson, "Mọi bài") }}
+  <button class="quiet">Tìm</button>
+</form>
+{% for note in notes %}{{ parts.note_card(note, titles.get(note.problem_id)) }}
+{% else %}
+<p>{% if q or lesson %}Không có ghi chú nào khớp.{% else %}Chưa có ghi chú nào.{% endif %}</p>
+{% endfor %}
+{% endblock %}

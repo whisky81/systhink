@@ -24,6 +24,8 @@ class Level(IntEnum):
 class Outcome(StrEnum):
     WORKED = "worked"
     FAILED = "failed"
+    # Bỏ giữa chừng. Không nói lên điều gì về cấp độ đó, nên không tính là thất bại.
+    ABANDONED = "abandoned"
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +36,17 @@ class Intervention:
     started_on: date
     review_on: date
     outcome: Outcome | None = None
+    action: str = ""
+    # Bốn câu hỏi của bài 09, 10, 11 và 13.
+    one_time: bool = False
+    when: str = ""
+    easier: str = ""
+    slack: str = ""
+    learned: str = ""
+
+    @property
+    def running(self) -> bool:
+        return self.outcome is None
 
     def __post_init__(self) -> None:
         if self.review_on <= self.started_on:
@@ -59,9 +72,9 @@ def advise_level(history: Sequence[Intervention]) -> LevelAdvice:
 
 def start(new: Intervention, existing: Sequence[Intervention]) -> Intervention:
     """R4 và R7. existing là mọi thay đổi trong app."""
-    if new.outcome is not None:
+    if not new.running:
         raise RuleViolationError("Thay đổi mới chưa thể có kết quả.")
-    active = [i for i in existing if i.outcome is None]
+    active = [i for i in existing if i.running]
     if any(i.problem_id == new.problem_id for i in active):
         raise RuleViolationError(
             "Vấn đề này đang có một thay đổi chạy dở. "
@@ -77,13 +90,35 @@ def start(new: Intervention, existing: Sequence[Intervention]) -> Intervention:
     return new
 
 
-def review(intervention: Intervention, outcome: Outcome, today: date) -> Intervention:
-    """R3: chưa tới ngày đánh giá thì chưa được chấm kết quả."""
-    if intervention.outcome is not None:
+def review(
+    intervention: Intervention, outcome: Outcome, today: date, learned: str = ""
+) -> Intervention:
+    """R3: chưa tới ngày đánh giá thì chưa được chấm kết quả, nhưng bỏ thì lúc nào cũng được."""
+    if not intervention.running:
         raise RuleViolationError("Thay đổi này đã được đánh giá.")
-    if today < intervention.review_on:
+    if today < intervention.review_on and outcome is not Outcome.ABANDONED:
         raise RuleViolationError(
             f"Chưa hết độ trễ. Đến {intervention.review_on:%d/%m/%Y} mới đánh giá được, "
             "giờ chỉ ghi là có làm hay không."
         )
-    return replace(intervention, outcome=outcome)
+    return replace(intervention, outcome=outcome, learned=learned)
+
+
+@dataclass(frozen=True, slots=True)
+class CheckIn:
+    """Hôm đó có làm hay không. Đây là thứ duy nhất được ghi khi chưa hết độ trễ."""
+
+    id: str
+    intervention_id: str
+    day: date
+    done: bool
+
+
+def check_in(
+    check_in_id: str, intervention: Intervention, day: date, done: bool, today: date
+) -> CheckIn:
+    if not intervention.running:
+        raise RuleViolationError("Thay đổi này đã kết thúc.")
+    if not intervention.started_on <= day <= today:
+        raise RuleViolationError("Chỉ ghi được cho những ngày từ lúc bắt đầu tới hôm nay.")
+    return CheckIn(check_in_id, intervention.id, day, done)

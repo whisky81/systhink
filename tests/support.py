@@ -4,13 +4,15 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
+from sqlalchemy import Engine
 
-from systhink.adapters.database import SqlProblemRepository, make_engine
-from systhink.services.problems import ProblemService
+from systhink.adapters.database import SqlStore, make_engine
+from systhink.services.journal import Journal
 from systhink.web.app import create_app
 
 ROOT = Path(__file__).parent.parent
@@ -18,7 +20,7 @@ ROOT = Path(__file__).parent.parent
 REQUESTS = sha256()
 REQUESTS_EMPTY = REQUESTS.hexdigest()
 
-START = datetime(2026, 1, 1, tzinfo=UTC)
+START = datetime(2026, 1, 1, 5, tzinfo=UTC)
 
 
 @dataclass
@@ -28,6 +30,9 @@ class FakeClock:
     def now(self) -> datetime:
         self.current += timedelta(seconds=1)
         return self.current
+
+    def skip(self, days: int) -> None:
+        self.current += timedelta(days=days)
 
 
 @dataclass
@@ -39,15 +44,26 @@ class SequentialIds:
         return self.issued[-1]
 
 
+ENGINES: list[Engine] = []
+
+
+def tracked_engine(db: Path) -> Engine:
+    """Mọi engine được đóng sau mỗi test (xem conftest.py), để không còn kết nối treo."""
+    ENGINES.append(make_engine(db))
+    return ENGINES[-1]
+
+
 def alembic_config(db: Path) -> Config:
     config = Config(ROOT / "alembic.ini")
     config.attributes["db_path"] = db
     return config
 
 
-def build_test_app(db: Path) -> FastAPI:
+def build_journal(db: Path, clock: FakeClock | None = None) -> Journal:
     command.upgrade(alembic_config(db), "head")
-    repository = SqlProblemRepository(make_engine(db))
-    return create_app(
-        ProblemService(repository, FakeClock(), SequentialIds()), ["testserver", "localhost"]
-    )
+    store = SqlStore(tracked_engine(db))
+    return Journal(store, clock or FakeClock(), SequentialIds(), ZoneInfo("Asia/Ho_Chi_Minh"))
+
+
+def build_test_app(db: Path, clock: FakeClock | None = None) -> FastAPI:
+    return create_app(build_journal(db, clock), ["testserver", "localhost"])

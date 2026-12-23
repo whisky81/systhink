@@ -2,7 +2,7 @@
 
 Web app cá nhân để thực hành systems thinking trên vấn đề thật: ghi sự kiện, vẽ hệ thống, chọn một thay đổi, chờ hết độ trễ rồi mới đánh giá.
 
-Hiện tại có khung app, gate và phần lõi gồm bảy quy tắc R1 đến R7 trong `src/systhink/domain`. Giao diện mới chỉ ghi được tên vấn đề, chưa nối với các quy tắc.
+Hiện tại ghi được vấn đề và sự kiện, thử một thay đổi rồi chấm nó, theo dõi cách sửa nhanh, viết ghi chú, tìm không dấu, xuất và nhập dữ liệu. Bản đồ hệ thống chưa có trên giao diện, dù quy tắc đọc vòng lặp đã nằm trong `src/systhink/domain`.
 
 ## Chạy
 
@@ -10,7 +10,7 @@ Hiện tại có khung app, gate và phần lõi gồm bảy quy tắc R1 đến
 docker compose up --build
 ```
 
-Mở http://127.0.0.1:8000. Dữ liệu nằm trong volume `systhink-data`, không nằm trong repo. App chưa có đăng nhập, nên đừng mở cổng ra ngoài máy của bạn.
+Mở http://127.0.0.1:8000. Dữ liệu nằm trong volume `systhink-data`, không nằm trong repo. Trang Dữ liệu cho tải bản JSON để sao lưu, và nhập lại vào một app đang trống. Ngày "hôm nay" tính theo `SYSTHINK_TZ`, mặc định `Asia/Ho_Chi_Minh`. App chưa có đăng nhập, nên đừng mở cổng ra ngoài máy của bạn.
 
 ## Gate
 
@@ -26,7 +26,7 @@ Cần [uv](https://docs.astral.sh/uv/) và Docker. Lớp fuzz cần Linux x86_64
 | static | Sai kiểu, sai định dạng, `domain` import thứ không được phép |
 | unit | Sai luật trong `domain`, nhánh không có test |
 | integration | Sai SQL, migration lệch với code, route sai |
-| fuzz | Request lạ làm app lỗi 500 hoặc trả về thứ không có trong mô tả API |
+| fuzz | Request lạ làm app lỗi 500 hoặc trả về thứ không có trong mô tả API, chuỗi thao tác lách luật, file nhập hỏng, ghi chú chèn được script |
 | e2e | Image không chạy được, trang hỏng trên trình duyệt thật |
 
 Quy tắc của gate: cùng một commit thì luôn cùng kết quả. Vì vậy không có retry, và fuzz dừng theo số ca chứ không theo thời gian. Việc phụ thuộc vào ngày hoặc may rủi (seed mới, mutation test, quét lỗ hổng) nằm ở `scripts/nightly.sh`.

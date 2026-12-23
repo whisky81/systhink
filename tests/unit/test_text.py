@@ -10,8 +10,10 @@ from systhink.domain.text import (
     MAX_TITLE_LENGTH,
     NOT_BLANK_PATTERN,
     InvalidTitleError,
+    clean_text,
     clean_title,
     fold,
+    matches,
 )
 
 
@@ -91,3 +93,19 @@ def test_fold_is_idempotent_and_ignores_unicode_form(text: str) -> None:
     folded = fold(text)
     assert fold(folded) == folded
     assert fold(unicodedata.normalize("NFD", text)) == fold(unicodedata.normalize("NFC", text))
+
+
+def test_clean_text_keeps_lines_and_drops_control_characters() -> None:
+    assert clean_text("  a\r\nb\rc\x00\x07\td \n") == "a\nb\nc\td"
+
+
+@given(st.text())
+def test_clean_text_is_idempotent(raw: str) -> None:
+    assert clean_text(clean_text(raw)) == clean_text(raw)
+
+
+def test_search_ignores_accents_and_order() -> None:
+    assert matches("tre do", "Độ trễ")
+    assert matches("ĐỘ", "a", "độ")
+    assert matches("", "gì cũng được")
+    assert not matches("do nong", "Độ trễ")

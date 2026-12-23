@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% set tab = "data" %}
+{% block title %}Dữ liệu · systhink{% endblock %}
+{% block main %}
+<h1>Dữ liệu</h1>
+<section class="card" hx-boost="false">
+  <h2>Xuất</h2>
+  <p>Dữ liệu chỉ nằm trên máy này. Hãy xuất bản JSON đều đặn để có bản sao.</p>
+  <p class="row"><a class="button" href="/data/systhink.json">Tải JSON</a> <a class="button quiet" href="/data/systhink.md">Tải Markdown để đọc</a></p>
+</section>
+<section class="card">
+  <h2>Nhập</h2>
+  {% if empty %}
+  <form method="post" action="/data/import" enctype="multipart/form-data" hx-boost="false">
+    <label>File JSON đã xuất <input type="file" name="file" accept="application/json,.json" required></label>
+    <button>Nhập</button>
+  </form>
+  {% else %}
+  <p>Chỉ nhập được khi app đang trống, để không ghi đè lên dữ liệu bạn đang có.</p>
+  {% endif %}
+</section>
+{% endblock %}
