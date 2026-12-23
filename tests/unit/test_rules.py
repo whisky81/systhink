@@ -20,7 +20,6 @@ from systhink.domain.intervention import (
 )
 from systhink.domain.pattern import Event, PatternCheck, check_pattern
 from systhink.domain.quick_fix import MAX_AMOUNT, QuickFixAlarm, QuickFixUse, check_quick_fix
-from systhink.domain.stock import levels
 
 DAY = date(2026, 1, 1)
 NOON = datetime(2026, 1, 1, 12, tzinfo=UTC)
@@ -238,20 +237,3 @@ def test_speeding_up_other_steps_changes_nothing(rates: list[int], data: st.Data
         chosen = data.draw(st.sampled_from(others))
         steps[chosen] = Step(steps[chosen].name, steps[chosen].rate * 10)
         assert find_bottleneck(steps) == before
-
-
-# Trữ lượng
-
-
-def test_tom_of_lesson_14() -> None:
-    """Chi tiêu đuổi kịp thu nhập thì tăng lương cũng như không. Đổi thứ tự dòng tiền thì khác."""
-    assert levels(0, [(3600, 3600)] * 12)[-1] == 0
-    assert levels(0, [(3600, 3000)] * 12)[-1] == 7200
-
-
-@given(st.integers(), st.lists(st.tuples(st.integers(0), st.integers(0))))
-def test_nothing_appears_or_disappears(begin: int, flows: list[tuple[int, int]]) -> None:
-    result = levels(begin, flows)
-    assert len(result) == len(flows)
-    final = result[-1] if result else begin
-    assert final == begin + sum(i for i, _ in flows) - sum(o for _, o in flows)

@@ -101,7 +101,7 @@ def test_download_a_backup(page: Page, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("width", WIDTHS)
-@pytest.mark.parametrize("path", ["/", "/notes", "/data", "/lessons", "problem"])
+@pytest.mark.parametrize("path", ["/", "/notes", "/data", "/lessons", "/simulate", "problem"])
 def test_page_fits_the_screen(page: Page, path: str, width: int) -> None:
     page.set_viewport_size({"width": width, "height": 800})
     record(page, "W" * 200)
@@ -111,3 +111,19 @@ def test_page_fits_the_screen(page: Page, path: str, width: int) -> None:
     else:
         page.goto(path)
     assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+
+
+def test_run_tom_with_and_without_the_transfer(page: Page) -> None:
+    page.goto("/lessons/14")
+    page.get_by_role("link", name="Chạy mô phỏng").click()
+    expect(page.get_by_role("heading", level=2).first).to_have_text(
+        "Sau 12 tháng, thay đổi này để lại thêm 7.200"
+    )
+    page.locator(".hit").nth(5).hover()
+    expect(page.locator(".tip-box").nth(5)).to_be_visible()
+    expect(page.locator(".tip-box").nth(4)).to_be_hidden()
+    page.get_by_label("Tự động cất riêng mỗi tháng").fill("0")
+    page.get_by_role("button", name="Chạy thử").click()
+    expect(page.get_by_role("heading", level=2).first).to_have_text(
+        "Sau 12 tháng, thay đổi này không tạo ra khác biệt"
+    )

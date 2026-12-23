@@ -158,6 +158,23 @@ anime-hero .toggle { bottom: auto; top: 1rem; }
 .lessons li, .rank li { padding: .35rem 0; } .lessons a { font-weight: 800; }
 .pager { justify-content: space-between; margin-top: 2rem; }
 
+/* Hai màu của biểu đồ đã kiểm bằng bộ kiểm màu cho người mù màu, cả nền sáng và nền tối. */
+:root { --changed: light-dark(#1674d1, #3d8fe0); --unchanged: light-dark(#d1507a, #d9608a); }
+.plot { overflow-x: auto; } .plot svg { display: block; width: 100%; min-width: 34rem; height: auto; }
+.plot text { font-size: 13px; dominant-baseline: central; fill: var(--ink); } .plot .tick { fill: var(--soft); }
+.plot .value { font-weight: 800; }
+.grid { stroke: light-dark(#e3e6f2, #343d75); } .base { stroke: var(--soft); } .cross { stroke: var(--soft); }
+.line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.line.changed { stroke: var(--changed); } .line.unchanged { stroke: var(--unchanged); }
+.wash { fill: var(--changed); opacity: .1; }
+.end { stroke: var(--card); stroke-width: 2; } .end.changed { fill: var(--changed); } .end.unchanged { fill: var(--unchanged); }
+.hit { fill: transparent; } .tip-box { visibility: hidden; pointer-events: none; } .month:hover .tip-box { visibility: visible; }
+.tip-back { fill: var(--card); stroke: var(--ink); stroke-width: 2; }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; list-style: none; padding: 0; margin: 0 0 .5rem; }
+.key { display: inline-block; width: 1.2rem; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: .5rem; }
+.key.changed { background: var(--changed); } .key.unchanged { background: var(--unchanged); }
+.numbers { border-collapse: collapse; font-variant-numeric: tabular-nums; } .numbers th, .numbers td { text-align: right; padding: .25rem .9rem; border-top: 1.5px solid var(--soft); }
+
 @media (max-width: 36rem) {
   .top { flex-wrap: wrap; gap: .1rem 1rem; }
   .top nav { gap: 0; margin: 0 -.45rem; }

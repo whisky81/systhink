@@ -1,0 +1,73 @@
+{% extends "base.html" %}{% set tab = "lessons" %}
+{% block title %}Mô phỏng · systhink{% endblock %}
+{% block main %}
+<h1>Mô phỏng mức nước</h1>
+<p>Thử một thay đổi trên giấy trước khi thử trong đời thật. Ban đầu các ô chứa chuyện của Tom: lương tăng từ 3.000 lên 3.600 mà vẫn không dư đồng nào.</p>
+{% if chart %}
+{% set last = chart.months[-1] %}
+<section class="card">
+  <h2>Sau {{ last.number }} tháng, thay đổi này {% if last.changed > last.unchanged %}để lại thêm {{ (last.changed - last.unchanged) | tien }}{% elif last.changed < last.unchanged %}làm mất {{ (last.unchanged - last.changed) | tien }}{% else %}không tạo ra khác biệt{% endif %}</h2>
+  <ul class="legend">
+    <li><i class="key changed"></i>Có cất riêng: <strong>{{ last.changed | tien }}</strong></li>
+    <li><i class="key unchanged"></i>Giữ nguyên: <strong>{{ last.unchanged | tien }}</strong></li>
+  </ul>
+  <div class="plot">
+  <svg viewBox="0 0 720 300" role="img" aria-label="Số tiền còn lại theo tháng, có và không có thay đổi. Bảng số nằm ngay bên dưới.">
+    {% for tick in chart.y_ticks %}
+    <line class="grid" x1="84" x2="700" y1="{{ tick.at }}" y2="{{ tick.at }}"/><text class="tick" x="76" y="{{ tick.at }}" text-anchor="end">{{ tick.label }}</text>
+    {% endfor %}
+    <line class="base" x1="84" x2="700" y1="{{ chart.zero }}" y2="{{ chart.zero }}"/>
+    {% for tick in chart.x_ticks %}<text class="tick" x="{{ tick.at }}" y="286" text-anchor="middle">{{ tick.label }}</text>{% endfor %}
+    <polygon class="wash" points="84,{{ chart.zero }} {{ chart.changed }} 700,{{ chart.zero }}"/>
+    <polyline class="line unchanged" points="{{ chart.unchanged }}"/>
+    <polyline class="line changed" points="{{ chart.changed }}"/>
+    <circle class="end unchanged" cx="{{ last.x }}" cy="{{ last.y_unchanged }}" r="5"/>
+    <circle class="end changed" cx="{{ last.x }}" cy="{{ last.y_changed }}" r="5"/>
+    {% for m in chart.months %}
+    {% set left = [[m.x - 95, 88] | max, 510] | min %}
+    <g class="month">
+      <rect class="hit" x="{{ (m.x - chart.band / 2) | round(1) }}" y="16" width="{{ chart.band }}" height="250"/>
+      <g class="tip-box">
+        <line class="cross" x1="{{ m.x }}" x2="{{ m.x }}" y1="16" y2="266"/>
+        <circle class="end unchanged" cx="{{ m.x }}" cy="{{ m.y_unchanged }}" r="4.5"/><circle class="end changed" cx="{{ m.x }}" cy="{{ m.y_changed }}" r="4.5"/>
+        <rect class="tip-back" x="{{ left }}" y="20" width="190" height="76" rx="10"/>
+        <text class="tick" x="{{ left + 12 }}" y="37">{{ "Hiện tại" if m.number == 0 else "Cuối tháng " ~ m.number }}</text>
+        <path class="line changed" d="M{{ left + 12 }} 58h14"/><text x="{{ left + 34 }}" y="58"><tspan class="value">{{ m.changed | tien }}</tspan> cất riêng</text>
+        <path class="line unchanged" d="M{{ left + 12 }} 80h14"/><text x="{{ left + 34 }}" y="80"><tspan class="value">{{ m.unchanged | tien }}</tspan> giữ nguyên</text>
+      </g>
+    </g>
+    {% endfor %}
+  </svg>
+  </div>
+  {% if crossing is not none and crossing > f.transfer_from %}<p class="hint">Bắt đầu từ tháng {{ f.transfer_from }}, mà phải tới tháng {{ crossing }} mới thấy khác biệt. Đó là độ trễ: chấm trước lúc đó thì dễ bỏ một thay đổi đúng.</p>{% endif %}
+  <details>
+    <summary>Xem bảng số</summary>
+    <table class="numbers">
+      <thead><tr><th>Tháng</th><th>Có cất riêng</th><th>Giữ nguyên</th></tr></thead>
+      <tbody>{% for m in chart.months %}<tr><td>{{ m.number }}</td><td>{{ m.changed | tien }}</td><td>{{ m.unchanged | tien }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </details>
+</section>
+{% endif %}
+<form class="card" method="get" action="/simulate">
+  <div class="row">
+    <label>Đang có <input type="number" name="start" min="0" max="{{ MAX_MONEY }}" value="{{ f.start }}" required></label>
+    <label>Thu mỗi tháng <input type="number" name="income" min="0" max="{{ MAX_MONEY }}" value="{{ f.income }}" required></label>
+    <label>Chi mỗi tháng <input type="number" name="spending" min="0" max="{{ MAX_MONEY }}" value="{{ f.spending }}" required></label>
+  </div>
+  <div class="row">
+    <label>Thu nhập đổi thành, nếu có <input type="number" name="later_income" min="0" max="{{ MAX_MONEY }}" value="{{ f.later_income if f.later_income is not none }}"></label>
+    <label>Từ tháng thứ <input type="number" name="later_from" min="1" max="120" value="{{ f.later_from }}" required></label>
+  </div>
+  <label>Có thêm tiền thì chi tiêu đuổi theo nhanh cỡ nào? (phần trăm mỗi tháng) <input type="number" name="drift" min="0" max="100" value="{{ f.drift }}" required></label>
+  <h2>Thay đổi muốn thử</h2>
+  <div class="row">
+    <label>Tự động cất riêng mỗi tháng <input type="number" name="transfer" min="0" max="{{ MAX_MONEY }}" value="{{ f.transfer }}" required></label>
+    <label>Từ tháng thứ <input type="number" name="transfer_from" min="1" max="120" value="{{ f.transfer_from }}" required></label>
+    <label>Lãi mỗi năm (phần trăm) <input type="number" name="interest" min="0" max="100" value="{{ f.interest }}" required></label>
+  </div>
+  <label>Xem trong bao nhiêu tháng? <input type="number" name="months" min="1" max="120" value="{{ f.months }}" required></label>
+  <button>Chạy thử</button>
+</form>
+<p class="meta">Đây là mô hình đơn giản để hiểu cấu trúc, không phải dự báo tài chính. Mức âm là đang nợ, và mô hình không tính lãi nợ. Địa chỉ trang chứa toàn bộ con số, nên bạn đánh dấu trang hoặc dán vào ghi chú để xem lại được.</p>
+{% endblock %}

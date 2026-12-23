@@ -96,7 +96,7 @@ LESSON_TEXT = {
         "Tom được tăng lương nhưng một năm sau vẫn không dư đồng nào, vì chi tiêu tự lớn cho bằng "
         "thu nhập. Kiếm thêm không đụng tới vòng lặp đó.",
         "Chuyển phần muốn giữ đi trước khi nó kịp thành tiền tiêu được.",
-        "Mở bản đồ mẫu Tom trong một vấn đề có bản đồ trống.",
+        "Trang mô phỏng có sẵn con số của Tom. Bản đồ mẫu Tom nằm trong mỗi bản đồ trống.",
     ),
     15: Lesson(
         "Anna làm thêm giờ mà dự án vẫn dở dang, vì tất cả đều kẹt ở khâu chờ khách duyệt. Nhận "

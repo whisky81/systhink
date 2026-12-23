@@ -56,6 +56,14 @@ FAULTS = [
         "test_clean_title_length_boundary",
     ),
     Fault(
+        "mô phỏng làm rơi tiền",
+        "unit",
+        f"{SRC}/domain/simulation.py",
+        "spendable += income - transfer - spending - extra",
+        "spendable += income - transfer - spending - extra - (month > 100)",
+        "test_without_drift_or_interest_money_is_conserved",
+    ),
+    Fault(
         "quên đổi chữ đ",
         "unit",
         f"{SRC}/domain/text.py",

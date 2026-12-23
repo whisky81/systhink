@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
@@ -14,6 +15,7 @@ from systhink.domain.causal import Loop, LoopKind
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import Level, Outcome
 from systhink.domain.note import LESSONS
+from systhink.domain.simulation import MAX_MONEY, TOM, Scenario, compare
 from systhink.domain.snapshot import Snapshot
 from systhink.domain.system_map import MAX_NAME, SAMPLES, Relation
 from systhink.domain.text import InvalidTitleError
@@ -32,6 +34,7 @@ from systhink.web.api import (
     Text,
     Title,
 )
+from systhink.web.chart import crossing, draw, money
 from systhink.web.export import to_markdown
 from systhink.web.markdown import render
 
@@ -71,6 +74,7 @@ def make_pages(journal: Journal, maps: Maps) -> APIRouter:  # noqa: PLR0915
         "ngay": lambda day: f"{day:%d/%m/%Y}",
         "luc": local_time,
         "markdown": render,
+        "tien": money,
     }
     templates.env.globals |= {
         "LEVELS": LEVELS,
@@ -83,6 +87,7 @@ def make_pages(journal: Journal, maps: Maps) -> APIRouter:  # noqa: PLR0915
         "LOOPS": LOOPS,
         "SAMPLES": SAMPLES,
         "MAX_NAME": MAX_NAME,
+        "MAX_MONEY": MAX_MONEY,
     }
 
     def show(request: Request, name: str, status: int = 200, **values: Any) -> Response:
@@ -379,6 +384,43 @@ def make_pages(journal: Journal, maps: Maps) -> APIRouter:  # noqa: PLR0915
     def use_sample(request: Request, problem_id: str, key: Annotated[str, Form()]) -> Response:
         return map_act(request, problem_id, lambda: maps.use_sample(problem_id, key))
 
+    # Mô phỏng
+
+    @pages.get("/simulate")
+    def run_simulation(  # noqa: PLR0913, PLR0917
+        request: Request,
+        months: int = TOM.months,
+        start: int = TOM.start,
+        income: int = TOM.income,
+        spending: int = TOM.spending,
+        later_income: str = str(TOM.later_income),
+        later_from: int = TOM.later_from,
+        drift: int = TOM.drift,
+        interest: int = TOM.interest,
+        transfer: int = TOM.transfer,
+        transfer_from: int = TOM.transfer_from,
+    ) -> Response:
+        try:
+            scenario = Scenario(
+                months=months,
+                start=start,
+                income=income,
+                spending=spending,
+                # Ô để trống gửi lên chuỗi rỗng, nghĩa là thu nhập không đổi.
+                later_income=_whole_number(later_income) if later_income.strip() else None,
+                later_from=later_from,
+                drift=drift,
+                interest=interest,
+                transfer=transfer,
+                transfer_from=transfer_from,
+            )
+        except RuleViolationError as reason:
+            return show(request, "simulate.html", 409, f=TOM, chart=None, error=str(reason))
+        result = compare(scenario)
+        return show(
+            request, "simulate.html", f=scenario, chart=draw(result), crossing=crossing(result)
+        )
+
     # Bài học
 
     @pages.get("/lessons")
@@ -434,6 +476,12 @@ def make_pages(journal: Journal, maps: Maps) -> APIRouter:  # noqa: PLR0915
         return act(load, "/", lambda **extra: data_page(request, **extra))
 
     return pages
+
+
+def _whole_number(text: str) -> int:
+    if not re.fullmatch(r"[0-9]{1,13}", text):
+        raise RuleViolationError("Thu nhập mới phải là một số nguyên không âm.")
+    return int(text)
 
 
 def picture(problem_id: str, view: MapView, picked: Loop | None) -> dict[str, Any]:
