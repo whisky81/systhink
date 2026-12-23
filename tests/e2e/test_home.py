@@ -6,24 +6,9 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e.steps import record
+
 WIDTHS = [360, 1200]
-
-
-@pytest.fixture(autouse=True)
-def no_browser_errors(page: Page) -> object:
-    """Script lỗi hoặc bị CSP chặn thường không làm hỏng trang ngay, nên phải tự soi console."""
-    errors: list[str] = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
-    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    yield
-    assert [e for e in errors if "409" not in e] == []
-
-
-def record(page: Page, title: str) -> None:
-    page.goto("/")
-    page.get_by_label("Chuyện gì vừa hỏng?").fill(title)
-    page.get_by_role("button", name="Ghi lại").click()
-    expect(page.get_by_role("link", name=title).first).to_be_visible()
 
 
 def test_record_a_problem(page: Page) -> None:

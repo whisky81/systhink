@@ -332,7 +332,19 @@ def test_real_wiring_keeps_data_between_restarts(
         assert [view["problem"] for view in second.get("/api/problems").json()] == [created]
 
 
-def test_vendored_htmx_is_unchanged() -> None:
-    script = ROOT / "src/systhink/web/static/htmx-2.0.11.min.js"
-    expected = "d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717"
+@pytest.mark.parametrize(
+    ("file", "expected"),
+    [
+        (
+            "htmx-2.0.11.min.js",
+            "d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717",
+        ),
+        (
+            "3d/three-0.188.0.min.js",
+            "da5302e22880a88a93b9c961b2c2e5ecc3ad64ccd6e93a2a37aa8dc8767e4841",
+        ),
+    ],
+)
+def test_vendored_scripts_are_unchanged(file: str, expected: str) -> None:
+    script = ROOT / "src/systhink/web/static" / file
     assert sha256(script.read_bytes()).hexdigest() == expected

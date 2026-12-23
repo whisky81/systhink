@@ -34,6 +34,8 @@ Quy tắc của gate: cùng một commit thì luôn cùng kết quả. Vì vậy
 - `scripts/prove_gate.py` cấy từng lỗi vào một bản sao và đòi đúng lớp phải đỏ.
 - `scripts/check_repeatable.sh` chạy fuzz hai lần cùng lúc và so dấu vân tay bộ ca thử.
 
+Bản đồ và cảnh mở đầu có bản 3D bằng Three.js, nằm chồng lên bản phẳng. Python tính mọi vị trí, JavaScript chỉ vẽ lại. Máy không có WebGL hoặc bật giảm chuyển động thì dùng bản phẳng. File Three.js đã đóng gói sẵn trong repo (`scripts/vendor_three.sh`), nên Docker và CI không cần Node.
+
 Khi luồng ban đêm tìm ra lỗi: viết ca đó thành test cố định trước, rồi mới sửa code.
 
 ## Cấu trúc

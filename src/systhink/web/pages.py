@@ -10,7 +10,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from systhink.content.lessons import LESSON_TEXT
 from systhink.domain.bottleneck import find_bottleneck, parse_steps
-from systhink.domain.causal import LoopKind
+from systhink.domain.causal import Loop, LoopKind
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import Level, Outcome
 from systhink.domain.note import LESSONS
@@ -19,7 +19,7 @@ from systhink.domain.system_map import MAX_NAME, SAMPLES, Relation
 from systhink.domain.text import InvalidTitleError
 from systhink.services.journal import ChangePlan, Journal, NoteDraft
 from systhink.services.lookup import NotFoundError
-from systhink.services.maps import Maps
+from systhink.services.maps import Maps, MapView
 from systhink.web.api import (
     MAX_DELAY_DAYS,
     MAX_NOTE,
@@ -312,9 +312,8 @@ def make_pages(journal: Journal, maps: Maps) -> APIRouter:  # noqa: PLR0915
             "names": {n.id: n.name for n in view.system.nodes},
             "links": {link.id: link for link in view.system.links},
             "picked": picked,
-            "pairs": set(zip(picked.nodes, (*picked.nodes[1:], picked.nodes[0]), strict=True))
-            if picked
-            else set(),
+            "pairs": picked.pairs if picked else set(),
+            "picture": picture(problem_id, view, picked),
             "chosen": next((n for n in view.system.nodes if n.id == node), None),
         }
         return show(request, "map.html", **values, **extra)
@@ -435,6 +434,46 @@ def make_pages(journal: Journal, maps: Maps) -> APIRouter:  # noqa: PLR0915
         return act(load, "/", lambda **extra: data_page(request, **extra))
 
     return pages
+
+
+def picture(problem_id: str, view: MapView, picked: Loop | None) -> dict[str, Any]:
+    """Mô tả cảnh cho bản 3D. JavaScript chỉ vẽ lại, nên gate kiểm được nội dung ở đây."""
+    nodes = {node.id: node for node in view.system.nodes}
+    links = {link.id: link for link in view.system.links}
+    pairs = picked.pairs if picked else set()
+    scene = view.scene
+    return {
+        "left": scene.left,
+        "top": scene.top,
+        "width": scene.width,
+        "height": scene.height,
+        "nodes": [
+            {
+                "id": spot.id,
+                "x": spot.x,
+                "y": spot.y,
+                "name": nodes[spot.id].name,
+                "stock": nodes[spot.id].stock,
+                "url": f"/problems/{problem_id}/map?node={spot.id}#muc",
+                "on": picked is None or spot.id in picked.nodes,
+            }
+            for spot in scene.nodes
+        ],
+        "arrows": [
+            {
+                **{name: getattr(arrow, name) for name in ("x1", "y1", "cx", "cy", "x2", "y2")},
+                "relation": links[arrow.id].relation,
+                "delayed": links[arrow.id].delayed,
+                "loop": arrow.loop or "plain",
+                "on": picked is None
+                or (
+                    links[arrow.id].relation is not Relation.FLOW
+                    and (links[arrow.id].source_id, links[arrow.id].target_id) in pairs
+                ),
+            }
+            for arrow in scene.arrows
+        ],
+    }
 
 
 def read_snapshot(content: bytes) -> Snapshot:

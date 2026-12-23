@@ -91,7 +91,7 @@ FAULTS = [
     ),
     Fault(
         "mã lỗi không có trong mô tả API",
-        "fuzz",
+        "fuzz:requests",
         f"{SRC}/web/api.py",
         '            404: {"description": "Không tìm thấy"},\n',
         "",
@@ -107,7 +107,7 @@ FAULTS = [
     ),
     Fault(
         "nhập lại bị mất dữ liệu",
-        "fuzz",
+        "fuzz:sequences",
         f"{SRC}/services/journal.py",
         "                snapshot.quick_fix_uses,\n",
         "",
@@ -115,7 +115,7 @@ FAULTS = [
     ),
     Fault(
         "file nhập trỏ tới vấn đề không có",
-        "fuzz",
+        "fuzz:import",
         f"{SRC}/domain/snapshot.py",
         "        *snapshot.events,\n        *snapshot.interventions,\n",
         "        *snapshot.interventions,\n",
@@ -123,7 +123,7 @@ FAULTS = [
     ),
     Fault(
         "ghi chú tạo được liên kết chạy script",
-        "fuzz",
+        "fuzz:markdown",
         f"{SRC}/web/markdown.py",
         'url_schemes={"http", "https", "mailto"},',
         'url_schemes={"http", "https", "mailto", "sms"},',
@@ -131,7 +131,7 @@ FAULTS = [
     ),
     Fault(
         "tên còn thừa khoảng trắng",
-        "fuzz",
+        "fuzz:text",
         f"{SRC}/domain/text.py",
         '" ".join(visible.split())',
         "raw",
@@ -171,11 +171,19 @@ FAULTS = [
     ),
     Fault(
         "xóa mục mà để lại mũi tên",
-        "fuzz",
+        "fuzz:sequences",
         f"{SRC}/services/maps.py",
         "if node_id in {link.source_id, link.target_id}:",
         "if node_id == link.source_id:",
         "TestDrawing",
+    ),
+    Fault(
+        "bản 3D vẽ thiếu một hòn đảo",
+        "e2e",
+        f"{SRC}/web/static/3d/map.js",
+        "const islands = data.nodes.map(",
+        "const islands = data.nodes.slice(1).map(",
+        "test_3d_shows_the_same_map",
     ),
     Fault(
         "chấm sớm một ngày",
@@ -187,7 +195,7 @@ FAULTS = [
     ),
     Fault(
         "lách được luật lên cấp",
-        "fuzz",
+        "fuzz:sequences",
         f"{SRC}/domain/intervention.py",
         "if new.level < advice.minimum:",
         "if new.level < advice.minimum and new.level is not Level.RULE:",
@@ -207,7 +215,8 @@ def plant_and_run(fault: Fault) -> str | None:
             return "không còn tìm thấy đoạn code để cấy lỗi, cần cập nhật prove_gate.py"
         target.write_text(source.replace(fault.old, fault.new), encoding="utf-8")
         env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
-        env["SYSTHINK_IMAGE"] = "systhink:prove"
+        # Tên riêng cho từng lỗi, vì các lỗi e2e chạy cùng lúc.
+        env["SYSTHINK_IMAGE"] = f"systhink:prove-{FAULTS.index(fault)}"
         result = subprocess.run(
             ["scripts/gate.sh", fault.layer],
             cwd=copy,
@@ -230,7 +239,7 @@ def main() -> int:
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
         for fault, problem in zip(faults, pool.map(plant_and_run, faults), strict=True):
             missed += problem is not None
-            print(f"{'BẮT ĐƯỢC' if problem is None else 'LỌT'}  {fault.layer:<12}{fault.name}")
+            print(f"{'BẮT ĐƯỢC' if problem is None else 'LỌT'}  {fault.layer:<16}{fault.name}")
             if problem:
                 print(f"    {problem}")
     print(f"{len(faults) - missed}/{len(faults)} lỗi bị chặn")

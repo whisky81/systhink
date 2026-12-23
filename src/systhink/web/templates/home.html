@@ -2,7 +2,7 @@
 {% import "_parts.html" as parts with context %}
 {% block hero %}
 <section class="hero">
-  {% include "_scene.html" %}
+  <anime-hero>{% include "_scene.html" %}</anime-hero>
   <form class="card capture" method="post" action="/problems">
     <h1><label for="title">Chuyện gì vừa hỏng?</label></h1>
     <div class="row">

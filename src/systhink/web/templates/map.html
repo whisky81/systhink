@@ -3,7 +3,8 @@
 {% block wide %}
 {% set scene = view.scene %}
 {% if view.system.nodes %}
-<div class="map" tabindex="0" role="region" aria-label="Bản đồ hệ thống">
+<anime-map class="map" tabindex="0" role="region" aria-label="Bản đồ hệ thống">
+  <script type="application/json">{{ picture | tojson }}</script>
   <svg viewBox="{{ scene.left }} {{ scene.top }} {{ scene.width }} {{ scene.height }}" width="{{ scene.width }}" height="{{ scene.height }}" {% if picked %}class="focus"{% endif %}>
     <defs>
       {% for name in ["plain", "reinforcing", "balancing"] %}
@@ -30,7 +31,7 @@
     </a>
     {% endfor %}
   </svg>
-</div>
+</anime-map>
 {% endif %}
 {% endblock %}
 {% block main %}

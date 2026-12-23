@@ -2,6 +2,7 @@
 # Gate: cùng một commit thì luôn cùng một kết quả. CI và máy bạn chạy đúng file này.
 #   scripts/gate.sh            chạy cả năm lớp
 #   scripts/gate.sh unit       chạy một lớp: static | unit | integration | fuzz | e2e
+#   scripts/gate.sh fuzz:text  chạy một phần của fuzz: requests | sequences | text | markdown | import
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONHASHSEED=0 TZ=UTC LC_ALL=C.UTF-8 SYSTHINK_HYPOTHESIS=gate
@@ -33,9 +34,14 @@ fuzz() {
     return 1
   fi
   uv sync --locked --quiet --group rawfuzz
-  together "fuzz_requests" "fuzz_sequences" "raw_fuzz text 50000" "raw_fuzz markdown 10000" \
-    "raw_fuzz import 20000"
+  if [[ $# -gt 0 ]]; then "fuzz_$1"; else
+    together fuzz_requests fuzz_sequences fuzz_text fuzz_markdown fuzz_import
+  fi
 }
+
+fuzz_text() { raw_fuzz text 50000; }
+fuzz_markdown() { raw_fuzz markdown 10000; }
+fuzz_import() { raw_fuzz import 20000; }
 
 fuzz_requests() {
   run --group rawfuzz pytest tests/fuzz/test_api.py --allow-hosts=127.0.0.1 --allow-unix-socket
@@ -99,9 +105,12 @@ if [[ $# -eq 0 ]]; then set -- static unit integration fuzz e2e; fi
 for layer in "$@"; do
   case "$layer" in
     static | unit | integration | fuzz | e2e) ;;
+    fuzz:requests | fuzz:sequences | fuzz:text | fuzz:markdown | fuzz:import) ;;
     *) echo "Không có lớp '$layer'." >&2; exit 2 ;;
   esac
   echo "=== $layer"
-  "$layer"
+  # "fuzz:text" thành lời gọi: fuzz text
+  # shellcheck disable=SC2086
+  ${layer/:/ }
 done
 echo "=== Gate xanh: $*"
