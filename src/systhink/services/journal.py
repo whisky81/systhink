@@ -13,15 +13,13 @@ from systhink.domain.pattern import Event, PatternCheck, check_pattern
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixAlarm, QuickFixUse, check_quick_fix
 from systhink.domain.snapshot import Snapshot, times_of, verify
+from systhink.domain.system_map import MapLink, MapNode
 from systhink.domain.text import clean_text, matches
 from systhink.ports import Clock, Entity, IdGenerator, Store, Transaction
+from systhink.services.lookup import need
 
 EARLIEST = date(1970, 1, 1)
 LATEST_YEAR = 9000
-
-
-class NotFoundError(LookupError):
-    pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,14 +95,14 @@ class Journal:
 
     def set_purpose(self, problem_id: str, purpose: str) -> Problem:
         with self.store.transaction() as tx:
-            updated = replace(_need(tx, Problem, problem_id), purpose=clean_text(purpose))
+            updated = replace(need(tx, Problem, problem_id), purpose=clean_text(purpose))
             tx.replace(updated)
         return updated
 
     def close_problem(self, problem_id: str) -> Problem:
         with self.store.transaction() as tx:
             closed = problems.close(
-                _need(tx, Problem, problem_id),
+                need(tx, Problem, problem_id),
                 _of(tx, Event, problem_id),
                 _of(tx, Intervention, problem_id),
                 self.clock.now(),
@@ -125,7 +123,7 @@ class Journal:
             self.ids.new_id(), problem_id, moment, clean_text(what), clean_text(just_before)
         )
         with self.store.transaction() as tx:
-            problem = _need(tx, Problem, problem_id)
+            problem = need(tx, Problem, problem_id)
             tx.add(happened)
             if problem.closed_at is not None:
                 # Nó đã quay lại, tức là cấu trúc bên dưới vẫn còn.
@@ -134,14 +132,14 @@ class Journal:
 
     def explain_event(self, event_id: str, what: str, just_before: str) -> Event:
         with self.store.transaction() as tx:
-            event = _need(tx, Event, event_id)
+            event = need(tx, Event, event_id)
             updated = replace(event, what=clean_text(what), just_before=clean_text(just_before))
             tx.replace(updated)
         return updated
 
     def delete_event(self, event_id: str) -> None:
         with self.store.transaction() as tx:
-            tx.remove(_need(tx, Event, event_id))
+            tx.remove(need(tx, Event, event_id))
 
     # Thay đổi
 
@@ -160,14 +158,14 @@ class Journal:
             slack=clean_text(plan.slack),
         )
         with self.store.transaction() as tx:
-            if _need(tx, Problem, problem_id).closed_at is not None:
+            if need(tx, Problem, problem_id).closed_at is not None:
                 raise RuleViolationError("Vấn đề này đã đóng.")
             tx.add(changes.start(new, tx.all(Intervention)))
         return new
 
     def check_in(self, intervention_id: str, day: date, done: bool) -> CheckIn:
         with self.store.transaction() as tx:
-            target = _need(tx, Intervention, intervention_id)
+            target = need(tx, Intervention, intervention_id)
             checked = changes.check_in(self.ids.new_id(), target, day, done, self.today())
             for old in tx.all(CheckIn):
                 if (old.intervention_id, old.day) == (intervention_id, day):
@@ -179,7 +177,7 @@ class Journal:
 
     def review_change(self, intervention_id: str, outcome: Outcome, learned: str) -> Intervention:
         with self.store.transaction() as tx:
-            running = _need(tx, Intervention, intervention_id)
+            running = need(tx, Intervention, intervention_id)
             judged = changes.review(running, outcome, self.today(), clean_text(learned))
             tx.replace(judged)
         return judged
@@ -191,13 +189,13 @@ class Journal:
             raise RuleViolationError("Ngày dùng phải là hôm nay hoặc trước đó.")
         use = QuickFixUse(self.ids.new_id(), problem_id, used_on, amount)
         with self.store.transaction() as tx:
-            _need(tx, Problem, problem_id)
+            need(tx, Problem, problem_id)
             tx.add(use)
         return use
 
     def delete_quick_fix(self, use_id: str) -> None:
         with self.store.transaction() as tx:
-            tx.remove(_need(tx, QuickFixUse, use_id))
+            tx.remove(need(tx, QuickFixUse, use_id))
 
     # Ghi chú
 
@@ -219,7 +217,7 @@ class Journal:
 
     def rewrite_note(self, note_id: str, body: str, lesson: int | None) -> Note:
         with self.store.transaction() as tx:
-            note = _need(tx, Note, note_id)
+            note = need(tx, Note, note_id)
             updated = replace(
                 note, body=clean_text(body), lesson=lesson, updated_at=self.clock.now()
             )
@@ -228,11 +226,11 @@ class Journal:
 
     def delete_note(self, note_id: str) -> None:
         with self.store.transaction() as tx:
-            tx.remove(_need(tx, Note, note_id))
+            tx.remove(need(tx, Note, note_id))
 
     def note(self, note_id: str) -> Note:
         with self.store.transaction() as tx:
-            return _need(tx, Note, note_id)
+            return need(tx, Note, note_id)
 
     def notes(self, query: str = "", lesson: int | None = None) -> Sequence[Note]:
         with self.store.transaction() as tx:
@@ -252,7 +250,7 @@ class Journal:
 
     def problem(self, problem_id: str) -> ProblemView:
         with self.store.transaction() as tx:
-            _need(tx, Problem, problem_id)
+            need(tx, Problem, problem_id)
             return next(v for v in self._views(tx) if v.problem.id == problem_id)
 
     def _views(self, tx: Transaction) -> Sequence[ProblemView]:
@@ -298,17 +296,12 @@ class Journal:
                 snapshot.check_ins,
                 snapshot.quick_fix_uses,
                 snapshot.notes,
+                snapshot.map_nodes,
+                snapshot.map_links,
             )
             for group in groups:
                 for entity in group:
                     tx.add(entity)
-
-
-def _need[T: Entity](tx: Transaction, kind: type[T], entity_id: str) -> T:
-    found = tx.get(kind, entity_id)
-    if found is None:
-        raise NotFoundError("Không tìm thấy. Có thể nó đã bị xóa.")
-    return found
 
 
 def _of[T: (Event, Intervention)](tx: Transaction, kind: type[T], problem_id: str) -> Sequence[T]:
@@ -317,9 +310,9 @@ def _of[T: (Event, Intervention)](tx: Transaction, kind: type[T], problem_id: st
 
 def _check_links(tx: Transaction, note: Note) -> None:
     if note.problem_id is not None:
-        _need(tx, Problem, note.problem_id)
+        need(tx, Problem, note.problem_id)
     if note.intervention_id is not None:
-        target = _need(tx, Intervention, note.intervention_id)
+        target = need(tx, Intervention, note.intervention_id)
         if note.problem_id != target.problem_id:
             raise RuleViolationError("Ghi chú và thay đổi phải thuộc cùng một vấn đề.")
 
@@ -342,4 +335,6 @@ def _read(tx: Transaction) -> Snapshot:
         check_ins=tuple(tx.all(CheckIn)),
         quick_fix_uses=tuple(tx.all(QuickFixUse)),
         notes=tuple(tx.all(Note)),
+        map_nodes=tuple(tx.all(MapNode)),
+        map_links=tuple(tx.all(MapLink)),
     )

@@ -44,9 +44,18 @@ class Changes(RuleBasedStateMachine):
             assert not blocked, "luật để lọt một thay đổi không hợp lệ"
 
     @precondition(lambda self: self.all)
-    @rule(data=st.data(), outcome=st.sampled_from(OUTCOMES))
-    def judge(self, data: st.DataObject, outcome: Outcome) -> None:
-        index = data.draw(st.integers(0, len(self.all) - 1))
+    @rule(
+        data=st.data(),
+        outcome=st.sampled_from(OUTCOMES),
+        patient=st.sampled_from([True, True, False]),
+    )
+    def judge(self, data: st.DataObject, outcome: Outcome, patient: bool) -> None:
+        # Thường thì chấm đúng cái đang chạy và đúng hẹn. Nếu không, hiếm chuỗi nào đi xa.
+        running = [n for n, i in enumerate(self.all) if i.running]
+        everything = list(range(len(self.all)))
+        index = data.draw(st.sampled_from(running if patient and running else everything))
+        if patient:
+            self.today = max(self.today, self.all[index].review_on)
         before = self.all[index]
         try:
             self.all[index] = review(before, outcome, self.today)

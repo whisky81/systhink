@@ -10,7 +10,9 @@ from fingerprint import seen
 
 with atheris.instrument_imports(include=["systhink"]):
     from systhink.domain.errors import RuleViolationError
+    from systhink.domain.layout import lay_out
     from systhink.domain.snapshot import verify
+    from systhink.domain.system_map import read_map
     from systhink.web.pages import read_snapshot
 
 
@@ -26,6 +28,10 @@ def check(data: bytes) -> None:
         raise AssertionError("lọt sự kiện mồ côi")
     if sum(change.running for change in snapshot.interventions) > 3:
         raise AssertionError("lọt quá nhiều thay đổi đang chạy")
+    for problem_id in ids:
+        # File hợp lệ thì trang bản đồ phải mở được.
+        system = snapshot.map_of(problem_id)
+        lay_out(system, read_map(system).loops)
 
 
 if __name__ == "__main__":

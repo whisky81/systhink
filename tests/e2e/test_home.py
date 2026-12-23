@@ -62,6 +62,40 @@ def test_from_event_to_running_change(page: Page) -> None:
     )
 
 
+def test_draw_the_map_of_lesson_16(page: Page) -> None:
+    record(page, "Tiết kiệm mãi không lên")
+    page.get_by_role("link", name="Tiết kiệm mãi không lên").first.click()
+    page.get_by_role("link", name="Bản đồ").click()
+    page.get_by_label("Tên mục").fill("Tiền tiết kiệm")
+    page.get_by_role("button", name="Thêm mục").click()
+    expect(page.locator(".node", has_text="Tiền tiết kiệm")).to_be_visible()
+    for name, effect in [
+        ("Lương", "làm tăng"),
+        ("Việc làm thêm", "làm tăng"),
+        ("Tiền thuê nhà", "làm giảm"),
+        ("Ăn ngoài", "làm giảm"),
+        ("Nợ thẻ", "làm giảm"),
+    ]:
+        page.get_by_label("Tên mục").fill(name)
+        page.get_by_label("Khi nó tăng thì").select_option(effect)
+        page.get_by_role("button", name="Thêm mục").click()
+        expect(page.locator(".node", has_text=name)).to_be_visible()
+    expect(page.get_by_text("Chưa có đường nào quay về chỗ cũ.")).to_be_visible()
+
+    page.locator("[name=source_id]").select_option("Tiền tiết kiệm")
+    page.get_by_label("Tác động").select_option("tăng thì làm giảm")
+    page.locator("form", has_text="Thêm mũi tên").locator("[name=target_id]").select_option(
+        "Nợ thẻ"
+    )
+    page.get_by_role("button", name="Thêm mũi tên").click()
+    page.get_by_role("link", name="Củng cố Tiền tiết kiệm → Nợ thẻ → Tiền tiết kiệm").click()
+    expect(page.locator(".arrow.on")).to_have_count(2)
+
+    page.locator(".node", has_text="Ăn ngoài").click()
+    page.get_by_role("button", name="Xóa cùng mũi tên").click()
+    expect(page.locator(".node")).to_have_count(5)
+
+
 def test_write_then_find_a_note(page: Page) -> None:
     page.goto("/notes")
     page.get_by_label("Viết bằng Markdown").fill("**Độ trễ** làm mình bỏ cuộc sớm")
@@ -82,7 +116,7 @@ def test_download_a_backup(page: Page, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("width", WIDTHS)
-@pytest.mark.parametrize("path", ["/", "/notes", "/data", "problem"])
+@pytest.mark.parametrize("path", ["/", "/notes", "/data", "/lessons", "problem"])
 def test_page_fits_the_screen(page: Page, path: str, width: int) -> None:
     page.set_viewport_size({"width": width, "height": 800})
     record(page, "W" * 200)

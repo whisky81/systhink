@@ -2,7 +2,7 @@
 
 Web app cá nhân để thực hành systems thinking trên vấn đề thật: ghi sự kiện, vẽ hệ thống, chọn một thay đổi, chờ hết độ trễ rồi mới đánh giá.
 
-Hiện tại ghi được vấn đề và sự kiện, thử một thay đổi rồi chấm nó, theo dõi cách sửa nhanh, viết ghi chú, tìm không dấu, xuất và nhập dữ liệu. Bản đồ hệ thống chưa có trên giao diện, dù quy tắc đọc vòng lặp đã nằm trong `src/systhink/domain`.
+Hiện tại ghi được vấn đề và sự kiện, thử một thay đổi rồi chấm nó, theo dõi cách sửa nhanh, viết ghi chú, tìm không dấu, xuất và nhập dữ liệu. Mỗi vấn đề có một bản đồ hệ thống: app tự xếp chỗ, tìm vòng lặp và gợi ý nơi bắt đầu. Trang Bài học tóm tắt 17 bài và gom ghi chú theo từng bài.
 
 ## Chạy
 

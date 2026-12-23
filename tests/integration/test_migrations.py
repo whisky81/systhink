@@ -8,7 +8,16 @@ from sqlalchemy.exc import IntegrityError
 from systhink.adapters.database import make_engine
 from tests.support import alembic_config, build_journal
 
-ALL = {"problem", "event", "intervention", "check_in", "quick_fix_use", "note"}
+ALL = {
+    "problem",
+    "event",
+    "intervention",
+    "check_in",
+    "quick_fix_use",
+    "map_link",
+    "map_node",
+    "note",
+}
 
 
 def tables(db: Path) -> set[str]:

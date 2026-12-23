@@ -11,8 +11,10 @@ from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import MAX_AMOUNT, QuickFixUse
 from systhink.domain.snapshot import Snapshot
+from systhink.domain.system_map import MAX_NAME, MapLink, MapNode, Relation
 from systhink.domain.text import MAX_TITLE_LENGTH, NOT_BLANK_PATTERN
 from systhink.services.journal import ChangePlan, Journal, NoteDraft, ProblemView
+from systhink.services.maps import Maps, MapView
 
 MAX_TEXT = 2_000
 MAX_NOTE = 50_000
@@ -48,6 +50,8 @@ Day = Annotated[date, Field(strict=False), _only(str)]
 Moment = Annotated[AwareDatetime, Field(strict=False), _only(str)]
 LevelNumber = Annotated[Level, Field(strict=False), _only(int), Whole]
 OutcomeName = Annotated[Outcome, Field(strict=False), _only(str)]
+RelationName = Annotated[Relation, Field(strict=False), _only(str)]
+NodeName = Annotated[str, Field(min_length=1, max_length=MAX_NAME, pattern=NOT_BLANK_PATTERN)]
 
 
 class Body(BaseModel):
@@ -111,6 +115,18 @@ class NoteText(Body):
     lesson: Lesson | None = None
 
 
+class NodeIn(Body):
+    name: NodeName
+    stock: bool = False
+
+
+class LinkIn(Body):
+    source_id: str
+    target_id: str
+    relation: RelationName
+    delayed: bool = False
+
+
 def _leads_to(parameter: str, *operations: str) -> dict[int | str, dict[str, Any]]:
     """Nói cho công cụ fuzz biết id vừa tạo dùng được ở đâu, để nó nối thành chuỗi thao tác."""
     links = {
@@ -120,7 +136,7 @@ def _leads_to(parameter: str, *operations: str) -> dict[int | str, dict[str, Any
     return {201: {"links": links}}
 
 
-def make_api(journal: Journal) -> APIRouter:
+def make_api(journal: Journal, maps: Maps) -> APIRouter:
     api = APIRouter(
         prefix="/api",
         generate_unique_id_function=lambda route: route.name,
@@ -146,6 +162,8 @@ def make_api(journal: Journal) -> APIRouter:
             "record_event",
             "start_change",
             "use_quick_fix",
+            "get_map",
+            "add_node",
         ),
     )
     def create_problem(body: ProblemIn) -> Problem:
@@ -233,6 +251,40 @@ def make_api(journal: Journal) -> APIRouter:
     @api.delete("/notes/{note_id}", status_code=204)
     def delete_note(note_id: str) -> None:
         journal.delete_note(note_id)
+
+    @api.get("/problems/{problem_id}/map")
+    def get_map(problem_id: str) -> MapView:
+        return maps.view(problem_id)
+
+    @api.post(
+        "/problems/{problem_id}/map/nodes",
+        status_code=201,
+        responses=_leads_to("node_id", "edit_node", "remove_node"),
+    )
+    def add_node(problem_id: str, body: NodeIn) -> MapNode:
+        return maps.add_node(problem_id, body.name, body.stock)
+
+    @api.put("/map/nodes/{node_id}")
+    def edit_node(node_id: str, body: NodeIn) -> MapNode:
+        return maps.edit_node(node_id, body.name, body.stock)
+
+    @api.delete("/map/nodes/{node_id}", status_code=204)
+    def remove_node(node_id: str) -> None:
+        maps.remove_node(node_id)
+
+    @api.post(
+        "/problems/{problem_id}/map/links",
+        status_code=201,
+        responses=_leads_to("link_id", "remove_link"),
+    )
+    def add_link(problem_id: str, body: LinkIn) -> MapLink:
+        return maps.add_link(
+            problem_id, body.source_id, body.target_id, body.relation, body.delayed
+        )
+
+    @api.delete("/map/links/{link_id}", status_code=204)
+    def remove_link(link_id: str) -> None:
+        maps.remove_link(link_id)
 
     @api.get("/export")
     def export() -> Snapshot:

@@ -35,6 +35,7 @@ from systhink.domain.note import Note
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixUse
+from systhink.domain.system_map import MapLink, MapNode, Relation
 from systhink.ports import Entity
 
 
@@ -140,6 +141,20 @@ TABLES: Mapping[type[Any], Table] = {
         _belongs_to("problem", optional=True),
         _belongs_to("intervention", optional=True),
         CheckConstraint("length(body) > 0", name="ck_note_body_not_empty"),
+    ),
+    MapNode: _table(
+        "map_node",
+        _belongs_to("problem"),
+        Column("name", String(60), nullable=False),
+        Column("stock", Boolean, nullable=False),
+    ),
+    MapLink: _table(
+        "map_link",
+        _belongs_to("problem"),
+        Column("source_id", String(36), ForeignKey("map_node.id"), nullable=False),
+        Column("target_id", String(36), ForeignKey("map_node.id"), nullable=False),
+        Column("relation", EnumValue(Relation), nullable=False),
+        Column("delayed", Boolean, nullable=False),
     ),
 }
 

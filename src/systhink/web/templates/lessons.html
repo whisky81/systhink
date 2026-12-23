@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% set tab = "lessons" %}
+{% block title %}Bài học · systhink{% endblock %}
+{% block main %}
+<h1>17 bài học</h1>
+<ol class="lessons">
+  {% for number, name in LESSONS.items() %}
+  <li><a href="/lessons/{{ number }}">{{ name }}</a>{% if used[number] %} <span class="meta">{{ used[number] }} ghi chú</span>{% endif %}</li>
+  {% endfor %}
+</ol>
+{% endblock %}

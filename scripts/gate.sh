@@ -28,24 +28,51 @@ integration() {
 }
 
 fuzz() {
-  run pytest tests/fuzz --allow-hosts=127.0.0.1 --allow-unix-socket
   if [[ "$(uname -sm)" != "Linux x86_64" ]]; then
-    echo "Fuzz byte thô cần Linux x86_64 (WSL cũng được). Lớp fuzz CHƯA chạy đủ." >&2
+    echo "Fuzz byte thô cần Linux x86_64 (WSL cũng được). Lớp fuzz KHÔNG chạy được ở đây." >&2
     return 1
   fi
-  raw_fuzz text 50000
-  raw_fuzz markdown 10000
-  raw_fuzz import 20000
+  uv sync --locked --quiet --group rawfuzz
+  together "fuzz_requests" "fuzz_sequences" "raw_fuzz text 50000" "raw_fuzz markdown 10000" \
+    "raw_fuzz import 20000"
+}
+
+fuzz_requests() {
+  run --group rawfuzz pytest tests/fuzz/test_api.py --allow-hosts=127.0.0.1 --allow-unix-socket
+}
+
+fuzz_sequences() {
+  run --group rawfuzz pytest tests/fuzz --ignore=tests/fuzz/test_api.py \
+    --allow-hosts=127.0.0.1 --allow-unix-socket
+}
+
+# Chạy các phần độc lập cùng lúc, rồi in kết quả theo đúng thứ tự đã khai báo.
+together() {
+  local logs part pids=() status=0
+  logs="$(mktemp -d)"
+  for part in "$@"; do
+    $part >"$logs/${#pids[@]}" 2>&1 &
+    pids+=($!)
+  done
+  for part in "${!pids[@]}"; do
+    wait "${pids[$part]}" || status=1
+    cat "$logs/$part"
+  done
+  rm -rf "$logs"
+  return "$status"
 }
 
 raw_fuzz() {
   local corpus status=0
-  corpus="$(mktemp -d)"
+  corpus="$(mktemp -d /tmp/systhink-corpus-XXXXXX)"
   cp "tests/fuzz/corpus/$1/"* "$corpus"
+  # libFuzzer nhận diện nhánh theo địa chỉ bộ nhớ, nên địa chỉ cũng phải lặp lại được:
+  #   setarch -R  tắt ASLR, thứ xếp lại bộ nhớ mỗi lần chạy
+  #   env -i      biến môi trường nằm trên stack, nên máy có biến dài hơn sẽ sinh ra ca khác
   # -runs dừng theo số ca, -seed cố định. Không dùng -max_total_time vì phụ thuộc tốc độ máy.
   # -reload=0: mặc định libFuzzer đọc lại corpus sau mỗi giây, nên máy bận sinh ra bộ ca khác.
-  # setarch -R: tắt ASLR. libFuzzer nhận diện nhánh theo địa chỉ bộ nhớ, mà địa chỉ đổi mỗi lần chạy.
-  run --group rawfuzz setarch -R python "tests/fuzz/fuzz_$1.py" \
+  env -i PYTHONHASHSEED=0 TZ=UTC LC_ALL=C.UTF-8 \
+    setarch -R .venv/bin/python "tests/fuzz/fuzz_$1.py" \
     -seed=1 -reload=0 -runs="$2" -max_len=1024 -artifact_prefix="$corpus/" "$corpus" || status=$?
   rm -rf "$corpus"
   return "$status"

@@ -6,6 +6,7 @@
 <header class="page">
   <h1>{{ p.title }}</h1>
   {% if p.closed_at %}<p class="tag">Đã đóng {{ p.closed_at | luc }}. Ghi thêm một lần xảy ra thì nó tự mở lại.</p>{% endif %}
+  <a class="button quiet" href="/problems/{{ p.id }}/map">Bản đồ</a>
   <form method="post" action="/problems/{{ p.id }}/again"><button>Lại xảy ra</button></form>
 </header>
 
