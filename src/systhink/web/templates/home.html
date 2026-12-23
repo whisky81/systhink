@@ -1,24 +1,63 @@
-<!doctype html>
-<html lang="vi">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>systhink</title>
-  <link rel="stylesheet" href="/static/app.css">
-  <script src="/static/htmx-2.0.11.min.js" defer></script>
-</head>
-<body>
-  <main>
-    <h1>Vấn đề nào cứ quay lại?</h1>
-    <form hx-post="/problems" hx-target="#problems" hx-swap="outerHTML"
-          hx-on::after-request="if (!document.querySelector('[role=alert]')) this.reset()">
-      <label for="title">Tên vấn đề</label>
-      <div class="row">
-        <input id="title" name="title" maxlength="200" autocomplete="off">
-        <button>Ghi lại</button>
-      </div>
-    </form>
-    {% include "_problems.html" %}
-  </main>
-</body>
-</html>
+{% extends "base.html" %}{% set tab = "home" %}
+{% import "_parts.html" as parts with context %}
+{% block hero %}
+<section class="hero">
+  {% include "_scene.html" %}
+  <form class="card capture" method="post" action="/problems">
+    <h1><label for="title">Chuyện gì vừa hỏng?</label></h1>
+    <div class="row">
+      <input id="title" name="title" maxlength="200" autocomplete="off" value="{{ form.title or '' }}" placeholder="Hết tiền trước kỳ lương">
+      <button>Ghi lại</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
+{% block main %}
+{% set running = problems | map(attribute="running") | select | list %}
+{% if running %}
+<section>
+  <h2>Hôm nay</h2>
+  {% for change in running %}
+  {% set i = change.intervention %}
+  <article class="card today">
+    <h3><a href="/problems/{{ i.problem_id }}#thay-doi">{{ i.action }}</a></h3>
+    {% if change.can_review %}
+    <p>Đã hết độ trễ. <a class="button" href="/problems/{{ i.problem_id }}#thay-doi">Đánh giá kết quả</a></p>
+    {% else %}
+    {{ parts.check_in(change, today, "home") }}
+    <p class="meta">Đánh giá từ {{ i.review_on | ngay }}. Trước đó chỉ cần giữ nhịp.</p>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% set open = problems | rejectattr("problem.closed_at") | list %}
+{% set closed = problems | selectattr("problem.closed_at") | list %}
+<section>
+  <h2>Đang theo dõi</h2>
+  {% if open %}
+  <ul class="cards">
+    {% for view in open %}
+    <li class="card problem">
+      <h3><a href="/problems/{{ view.problem.id }}">{{ view.problem.title }}</a></h3>
+      <p class="meta">
+        Đã xảy ra {{ view.events | length }} lần{% if view.events %}, gần nhất {{ view.events[0].occurred_at | luc }}{% endif %}
+      </p>
+      {% if view.pattern.missing_just_before %}<p class="hint">Đã lặp lại. Điều gì xảy ra ngay trước mỗi lần?</p>{% endif %}
+      {% if view.alarm.ringing %}<p class="hint hot">Cách sửa nhanh đang thành vấn đề.</p>{% endif %}
+      <form method="post" action="/problems/{{ view.problem.id }}/again"><button class="quiet">Lại xảy ra</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>Chưa có vấn đề nào. Ghi chuyện đầu tiên ở ô phía trên, phần còn lại điền sau cũng được.</p>
+  {% endif %}
+</section>
+{% if closed %}
+<details>
+  <summary>Đã đóng ({{ closed | length }})</summary>
+  <ul>{% for view in closed %}<li><a href="/problems/{{ view.problem.id }}">{{ view.problem.title }}</a></li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% endblock %}

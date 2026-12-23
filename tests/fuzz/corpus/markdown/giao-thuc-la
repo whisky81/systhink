@@ -1,0 +1,3 @@
+[a](sms:1) [b](ftp://x/y) [c](vbscript:x)
+<tel:1> <javascript:alert(1)>
+[d](java&#10;script:x) [e](//x.y)

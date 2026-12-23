@@ -33,13 +33,20 @@ fuzz() {
     echo "Fuzz byte thô cần Linux x86_64 (WSL cũng được). Lớp fuzz CHƯA chạy đủ." >&2
     return 1
   fi
+  raw_fuzz text 50000
+  raw_fuzz markdown 10000
+  raw_fuzz import 20000
+}
+
+raw_fuzz() {
   local corpus status=0
   corpus="$(mktemp -d)"
-  cp tests/fuzz/corpus/* "$corpus"
+  cp "tests/fuzz/corpus/$1/"* "$corpus"
   # -runs dừng theo số ca, -seed cố định. Không dùng -max_total_time vì phụ thuộc tốc độ máy.
   # -reload=0: mặc định libFuzzer đọc lại corpus sau mỗi giây, nên máy bận sinh ra bộ ca khác.
-  run --group rawfuzz python tests/fuzz/fuzz_text.py \
-    -seed=1 -reload=0 -runs="${FUZZ_RUNS:-50000}" -max_len=512 -artifact_prefix="$corpus/" "$corpus" || status=$?
+  # setarch -R: tắt ASLR. libFuzzer nhận diện nhánh theo địa chỉ bộ nhớ, mà địa chỉ đổi mỗi lần chạy.
+  run --group rawfuzz setarch -R python "tests/fuzz/fuzz_$1.py" \
+    -seed=1 -reload=0 -runs="$2" -max_len=1024 -artifact_prefix="$corpus/" "$corpus" || status=$?
   rm -rf "$corpus"
   return "$status"
 }

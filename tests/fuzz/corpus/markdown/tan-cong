@@ -1,0 +1,3 @@
+# a
+[x](javascript:alert(1)) <script>x</script> <a onclick=x>
+![i](http://a/b.png)

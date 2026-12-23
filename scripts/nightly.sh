@@ -7,12 +7,15 @@ explore() {
   # Bỏ addopts để pytest-randomly xáo trộn thứ tự test, và để Hypothesis sinh ca mới.
   SYSTHINK_HYPOTHESIS=explore uv run --locked pytest -o addopts="--import-mode=importlib" \
     tests/unit tests/integration tests/fuzz
-  local corpus seed="$RANDOM"
-  corpus="$(mktemp -d)"
-  cp tests/fuzz/corpus/* "$corpus"
+  local corpus target seed="$RANDOM"
   echo "Atheris seed=$seed"
-  uv run --locked --group rawfuzz python tests/fuzz/fuzz_text.py \
-    -seed="$seed" -runs="${NIGHT_FUZZ_RUNS:-5000000}" -max_len=4096 -print_final_stats=1 "$corpus"
+  for target in text markdown import; do
+    corpus="$(mktemp -d)"
+    cp "tests/fuzz/corpus/$target/"* "$corpus"
+    FINGERPRINT_EVERY=1000000 uv run --locked --group rawfuzz python "tests/fuzz/fuzz_$target.py" \
+      -seed="$seed" -max_total_time="${NIGHT_FUZZ_SECONDS:-300}" -max_len=4096 \
+      -print_final_stats=1 "$corpus"
+  done
 }
 
 mutation() {

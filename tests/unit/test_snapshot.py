@@ -1,0 +1,119 @@
+from dataclasses import replace
+from datetime import UTC, date, datetime
+from typing import Any
+
+import pytest
+
+from systhink.domain.errors import RuleViolationError
+from systhink.domain.intervention import CheckIn, Intervention, Level, Outcome
+from systhink.domain.note import Note
+from systhink.domain.pattern import Event
+from systhink.domain.problem import Problem
+from systhink.domain.quick_fix import QuickFixUse
+from systhink.domain.snapshot import Snapshot, times_of, verify
+
+T1, T2, T3, T4, T5 = (datetime(2026, 1, day, tzinfo=UTC) for day in range(1, 6))
+DAY, LATER = date(2026, 1, 1), date(2026, 1, 9)
+PROBLEM = Problem("p1", "Hết tiền", T1)
+CHANGE = Intervention("i1", "p1", Level.HABIT, DAY, LATER)
+GOOD = Snapshot(
+    problems=(PROBLEM, Problem("p2", "Ngủ muộn", T1, closed_at=T2)),
+    events=(Event("e1", "p1", T3),),
+    interventions=(CHANGE, Intervention("i2", "p2", Level.RULE, DAY, LATER, Outcome.WORKED)),
+    check_ins=(CheckIn("c1", "i1", DAY, True), CheckIn("c2", "i1", LATER, False)),
+    quick_fix_uses=(QuickFixUse("q1", "p1", DAY, 5),),
+    notes=(Note("n1", "a", T4, T5, 6, "p1", "i1"), Note("n2", "b", T4, T5)),
+)
+
+
+def test_good_snapshot_passes() -> None:
+    verify(GOOD)
+    verify(Snapshot())
+    assert times_of(GOOD) == (T1, T1, T2, T3, T4, T5, T4, T5)
+
+
+def running(number: int, problem: str) -> Intervention:
+    return replace(CHANGE, id=f"r{number}", problem_id=problem)
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"problems": (*GOOD.problems, PROBLEM)}, "Trùng mã vấn đề: p1."),
+        ({"interventions": (CHANGE, CHANGE)}, "Trùng mã thay đổi: i1."),
+        ({"events": GOOD.events * 2}, "Trùng mã sự kiện: e1."),
+        ({"check_ins": GOOD.check_ins * 2}, "Trùng mã lần điểm danh: c1."),
+        ({"quick_fix_uses": GOOD.quick_fix_uses * 2}, "Trùng mã lần sửa nhanh: q1."),
+        ({"notes": GOOD.notes * 2}, "Trùng mã ghi chú: n1."),
+        ({"events": (Event("a/b", "p1", T1),)}, "Mã sự kiện không hợp lệ."),
+        ({"events": (Event("", "p1", T1),)}, "Mã sự kiện không hợp lệ."),
+        ({"events": (Event("e" * 37, "p1", T1),)}, "Mã sự kiện không hợp lệ."),
+        ({"events": (Event("e1", "zz", T1),)}, "e1 trỏ tới một vấn đề không có."),
+        ({"quick_fix_uses": (QuickFixUse("q1", "zz", DAY),)}, "q1 trỏ tới một vấn đề không có."),
+        ({"interventions": (running(1, "zz"),)}, "r1 trỏ tới một vấn đề không có."),
+        ({"notes": (Note("n1", "a", T1, T1, None, "zz"),)}, "n1 trỏ tới một vấn đề không có."),
+        (
+            {"notes": (Note("n1", "a", T1, T1, None, "p1", "zz"),)},
+            "n1 trỏ tới một thay đổi không có.",
+        ),
+        (
+            {"notes": (Note("n1", "a", T1, T1, None, None, "i1"),)},
+            "n1 nối với thay đổi của một vấn đề khác.",
+        ),
+        ({"check_ins": (CheckIn("c1", "zz", DAY, True),)}, "c1 trỏ tới một thay đổi không có."),
+        (
+            {"check_ins": (CheckIn("c1", "i1", DAY, True), CheckIn("c2", "i1", DAY, True))},
+            "Có ngày được điểm danh hai lần.",
+        ),
+        (
+            {"check_ins": (CheckIn("c1", "i1", date(2025, 12, 31), True),)},
+            "c1 nằm trước ngày bắt đầu.",
+        ),
+        ({"interventions": (CHANGE, running(1, "p1"))}, "Một vấn đề có hai thay đổi đang chạy."),
+        (
+            {"interventions": (CHANGE, running(1, "p2"))},
+            "Vấn đề đã đóng nhưng còn thay đổi đang chạy.",
+        ),
+        ({"problems": (replace(PROBLEM, title=" x"), GOOD.problems[1])}, "p1 có tên không hợp lệ."),
+        ({"problems": (replace(PROBLEM, title=""), GOOD.problems[1])}, "p1 có tên không hợp lệ."),
+        (
+            {"problems": (replace(PROBLEM, purpose="\x00"), GOOD.problems[1])},
+            "p1 có chữ chứa ký tự không hợp lệ.",
+        ),
+        *(
+            (
+                {"events": (replace(GOOD.events[0], **{name: " x"}),)},
+                "e1 có chữ chứa ký tự không hợp lệ.",
+            )
+            for name in ("what", "just_before")
+        ),
+        *(
+            (
+                {"interventions": (replace(CHANGE, **{name: " x"}), GOOD.interventions[1])},
+                "i1 có chữ chứa ký tự không hợp lệ.",
+            )
+            for name in ("action", "when", "easier", "slack", "learned")
+        ),
+        ({"events": (Event("e1", "p1", datetime(2026, 1, 1)),)}, "Có thời điểm thiếu múi giờ."),  # noqa: DTZ001
+        ({"notes": (Note("n1", " x", T1, T1),)}, "n1 có chữ chứa ký tự không hợp lệ."),
+    ],
+)
+def test_bad_snapshots(change: dict[str, Any], reason: str) -> None:
+    with pytest.raises(RuleViolationError) as error:
+        verify(replace(GOOD, **change))
+    assert str(error.value) == f"File không dùng được. {reason}"
+
+
+def test_at_most_three_running() -> None:
+    many = tuple(Problem(f"p{n}", "x", T1) for n in range(4))
+    all_running = tuple(running(n, f"p{n}") for n in range(4))
+    verify(Snapshot(problems=many, interventions=all_running[:3]))
+    with pytest.raises(RuleViolationError, match=r"Có hơn 3 thay đổi đang chạy\.$"):
+        verify(Snapshot(problems=many, interventions=all_running))
+
+
+def test_note_rules() -> None:
+    with pytest.raises(RuleViolationError, match=r"^Ghi chú không được để trống\.$"):
+        Note("n", "", T1, T1)
+    with pytest.raises(RuleViolationError, match=r"^Không có bài học này\.$"):
+        Note("n", "a", T1, T1, 18)

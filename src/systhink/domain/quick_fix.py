@@ -4,13 +4,22 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from systhink.domain.errors import RuleViolationError
+
 USES_TO_COMPARE = 3
+MAX_AMOUNT = 10**15
 
 
 @dataclass(frozen=True, slots=True)
 class QuickFixUse:
+    id: str
+    problem_id: str
     used_on: date
     amount: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.amount is not None and not 0 <= self.amount <= MAX_AMOUNT:
+            raise RuleViolationError("Lượng phải từ 0 tới một triệu tỷ.")
 
 
 @dataclass(frozen=True, slots=True)

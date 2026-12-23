@@ -29,6 +29,19 @@ def clean_title(raw: str) -> str:
     return title
 
 
+def clean_text(raw: str) -> str:
+    """Làm sạch đoạn văn nhiều dòng: giữ xuống dòng và tab, bỏ ký tự điều khiển khác."""
+    lines = raw.replace("\r\n", "\n").replace("\r", "\n")
+    visible = "".join(c for c in lines if c in "\n\t" or unicodedata.category(c) != "Cc")
+    return visible.strip()
+
+
+def matches(query: str, *texts: str) -> bool:
+    """Mọi từ trong query đều có mặt, không phân biệt dấu và hoa thường."""
+    haystack = fold("\n".join(texts))
+    return all(word in haystack for word in fold(query).split())
+
+
 def fold(text: str) -> str:
     """Bỏ dấu để tìm kiếm: "Độ trễ" thành "do tre".
 
