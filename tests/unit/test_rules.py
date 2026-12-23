@@ -16,7 +16,7 @@ from systhink.domain.intervention import (
     review,
     start,
 )
-from systhink.domain.pattern import Event, check_pattern
+from systhink.domain.pattern import Event, PatternCheck, check_pattern
 from systhink.domain.quick_fix import QuickFixAlarm, QuickFixUse, check_quick_fix
 from systhink.domain.stock import levels
 
@@ -35,7 +35,7 @@ def change(
 
 def test_one_event_is_not_a_pattern() -> None:
     check = check_pattern([Event("e1", NOON)])
-    assert not check.is_pattern
+    assert check == PatternCheck(is_pattern=False, missing_just_before=())
     assert check.can_close
 
 

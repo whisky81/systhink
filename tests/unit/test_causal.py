@@ -146,7 +146,9 @@ def test_stops_after_a_fixed_number_of_steps(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(causal, "MAX_STEPS", 3)
     assert find_loops(pair).complete
     monkeypatch.setattr(causal, "MAX_STEPS", 2)
-    assert find_loops(pair) == causal.LoopSearch((), complete=False)
+    # Hết bước giữa chừng thì vẫn giữ những vòng đã tìm được.
+    found = Loop(("a", "b"), LoopKind.REINFORCING)
+    assert find_loops(pair) == causal.LoopSearch((found,), complete=False)
 
 
 def test_map_limits() -> None:
