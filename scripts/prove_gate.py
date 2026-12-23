@@ -122,6 +122,30 @@ FAULTS = [
         'hx-target="#nowhere"',
         "test_record_a_problem",
     ),
+    Fault(
+        "nhầm loại vòng lặp",
+        "unit",
+        f"{SRC}/domain/causal.py",
+        "if opposite % 2 else",
+        "if opposite else",
+        "test_two_opposites_reinforce",
+    ),
+    Fault(
+        "chấm sớm một ngày",
+        "unit",
+        f"{SRC}/domain/intervention.py",
+        "if today < intervention.review_on:",
+        "if (intervention.review_on - today).days > 1:",
+        "test_review_waits_for_the_delay",
+    ),
+    Fault(
+        "lách được luật lên cấp",
+        "fuzz",
+        f"{SRC}/domain/intervention.py",
+        "if new.level < advice.minimum:",
+        "if new.level < advice.minimum and new.level is not Level.RULE:",
+        "luật để lọt một thay đổi không hợp lệ",
+    ),
 ]
 
 

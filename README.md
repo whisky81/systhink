@@ -2,7 +2,7 @@
 
 Web app cá nhân để thực hành systems thinking trên vấn đề thật: ghi sự kiện, vẽ hệ thống, chọn một thay đổi, chờ hết độ trễ rồi mới đánh giá.
 
-Hiện tại mới có khung app và gate. App chỉ ghi được tên vấn đề.
+Hiện tại có khung app, gate và phần lõi gồm bảy quy tắc R1 đến R7 trong `src/systhink/domain`. Giao diện mới chỉ ghi được tên vấn đề, chưa nối với các quy tắc.
 
 ## Chạy
 
