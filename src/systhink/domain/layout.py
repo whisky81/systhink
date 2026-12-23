@@ -174,7 +174,7 @@ def _draw(
 def _loop_kinds(loops: Sequence[Loop]) -> dict[tuple[str, str], LoopKind]:
     kinds: dict[tuple[str, str], LoopKind] = {}
     for loop in sorted(loops, key=lambda x: x.kind is LoopKind.REINFORCING):
-        for pair in zip(loop.nodes, (*loop.nodes[1:], loop.nodes[0]), strict=True):
+        for pair in loop.pairs:
             kinds[pair] = loop.kind
     return kinds
 

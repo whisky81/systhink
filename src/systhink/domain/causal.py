@@ -62,6 +62,10 @@ class Loop:
     nodes: tuple[str, ...]
     kind: LoopKind
 
+    @property
+    def pairs(self) -> set[tuple[str, str]]:
+        return set(zip(self.nodes, (*self.nodes[1:], self.nodes[0]), strict=True))
+
 
 @dataclass(frozen=True, slots=True)
 class LoopSearch:

@@ -1,4 +1,7 @@
+import json
+import re
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -138,6 +141,40 @@ def test_sample_map_page(client: TestClient) -> None:
     pid = client.post("/api/problems", json={"title": "x"}).json()["id"]
     page = client.post(f"/problems/{pid}/map/sample", data={"key": "tom"}).text
     assert "Kéo mọi thứ về mức cũ" in page
+
+
+def test_scene_for_3d_matches_the_flat_map(client: TestClient) -> None:
+    pid = client.post("/api/problems", json={"title": "x"}).json()["id"]
+    client.post(f"/problems/{pid}/map/sample", data={"key": "anna"})
+    view = client.get(f"/api/problems/{pid}/map").json()
+
+    def scene(query: str = "") -> dict[str, Any]:
+        page = client.get(f"/problems/{pid}/map{query}").text
+        found = re.search(r'<script type="application/json">(.*?)</script>', page, re.DOTALL)
+        assert found
+        return cast(dict[str, Any], json.loads(found[1]))
+
+    whole = scene()
+    assert [n["id"] for n in whole["nodes"]] == [n["id"] for n in view["scene"]["nodes"]]
+    assert [a["mx"] for a in view["scene"]["arrows"]] != []
+    assert [(a["x1"], a["y2"]) for a in whole["arrows"]] == [
+        (a["x1"], a["y2"]) for a in view["scene"]["arrows"]
+    ]
+    assert all(item["on"] for item in (*whole["nodes"], *whole["arrows"]))
+    assert [a["relation"] for a in whole["arrows"]].count("flow") == 1
+
+    # Dòng chảy cùng cặp với một mũi tên trong vòng, nhưng không được sáng theo.
+    focused = scene("?loop=0")
+    assert sum(node["on"] for node in focused["nodes"]) == 3
+    lit = [a for a in focused["arrows"] if a["on"]]
+    assert [a["loop"] for a in lit] == ["reinforcing"] * 3
+    assert all(a["relation"] == "more" for a in lit)
+
+
+def test_name_cannot_break_out_of_the_scene_data(client: TestClient) -> None:
+    pid = client.post("/api/problems", json={"title": "x"}).json()["id"]
+    page = client.post(f"/problems/{pid}/map/nodes", data={"name": "</script><b>x"}).text
+    assert "</script><b>" not in page
 
 
 def test_crowded_map_says_it_is_not_complete(client: TestClient) -> None:
