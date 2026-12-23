@@ -15,8 +15,10 @@ from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import Level, Outcome
 from systhink.domain.note import LESSONS
 from systhink.domain.snapshot import Snapshot
+from systhink.domain.system_map import Relation
 from systhink.domain.text import InvalidTitleError, clean_text
 from systhink.services.journal import ChangePlan, Journal, NoteDraft
+from systhink.services.maps import Maps
 from systhink.web.pages import read_snapshot
 from tests.support import ENGINES, START, FakeClock, SequentialIds, build_journal
 
@@ -29,6 +31,7 @@ def make(name: str) -> tuple[Journal, Engine]:
 
 
 journal, engine = make("app.db")
+maps = Maps(journal.store, journal.ids)
 other, other_engine = make("other.db")
 
 
@@ -38,7 +41,7 @@ def wipe(target: Engine) -> None:
             connection.execute(table.delete())
 
 
-class Diary(RuleBasedStateMachine):
+class FromEmpty(RuleBasedStateMachine):
     def __init__(self) -> None:
         super().__init__()
         wipe(engine)
@@ -46,6 +49,14 @@ class Diary(RuleBasedStateMachine):
         self.clock.current = START
         cast(SequentialIds, journal.ids).issued.clear()
 
+    def teardown(self) -> None:
+        before = journal.export()
+        wipe(other_engine)
+        other.restore(read_snapshot(TypeAdapter(Snapshot).dump_json(before)))
+        assert other.export() == before, "nhập lại không ra đúng dữ liệu cũ"
+
+
+class Diary(FromEmpty):
     @rule(title=st.text(min_size=1, max_size=20), now=st.booleans())
     def new_problem(self, title: str, now: bool) -> None:
         try:
@@ -119,12 +130,53 @@ class Diary(RuleBasedStateMachine):
     def wait(self, days: int) -> None:
         self.clock.skip(days)
 
-    def teardown(self) -> None:
-        before = journal.export()
-        wipe(other_engine)
-        other.restore(read_snapshot(TypeAdapter(Snapshot).dump_json(before)))
-        assert other.export() == before, "nhập lại không ra đúng dữ liệu cũ"
-
 
 TestDiary = Diary.TestCase
 TestDiary.settings = settings(max_examples=150, stateful_step_count=30)
+
+
+class Drawing(FromEmpty):
+    """Tách khỏi Diary, vì gộp chung thì quá ít chuỗi đi tới một bản đồ có nhiều mũi tên."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        for title in ("một", "hai"):
+            journal.create_problem(title)
+
+    @rule(data=st.data(), name=st.sampled_from("abcABC"), stock=st.booleans())
+    def draw_node(self, data: st.DataObject, name: str, stock: bool) -> None:
+        problem = data.draw(st.sampled_from(journal.problems())).problem
+        names = {node.name.casefold() for node in maps.view(problem.id).system.nodes}
+        try:
+            maps.add_node(problem.id, name, stock)
+        except RuleViolationError:
+            assert name.casefold() in names
+        else:
+            assert name.casefold() not in names
+
+    @precondition(lambda _: journal.export().map_nodes)
+    @rule(data=st.data(), relation=st.sampled_from(Relation), delayed=st.booleans())
+    def draw_link(self, data: st.DataObject, relation: Relation, delayed: bool) -> None:
+        nodes = st.sampled_from(journal.export().map_nodes)
+        source, target = data.draw(nodes), data.draw(nodes)
+        before = maps.view(source.problem_id)
+        try:
+            maps.add_link(source.problem_id, source.id, target.id, relation, delayed)
+        except RuleViolationError:
+            assert maps.view(source.problem_id) == before
+        else:
+            after = maps.view(source.problem_id).reading
+            assert source.problem_id == target.problem_id
+            assert len(after.loops) >= len(before.reading.loops)
+            assert relation is not Relation.FLOW or after == before.reading
+
+    @precondition(lambda _: journal.export().map_nodes)
+    @rule(data=st.data())
+    def erase_node(self, data: st.DataObject) -> None:
+        node = data.draw(st.sampled_from(journal.export().map_nodes))
+        maps.remove_node(node.id)
+        assert node not in journal.export().map_nodes
+
+
+TestDrawing = Drawing.TestCase
+TestDrawing.settings = settings(max_examples=100, stateful_step_count=25)

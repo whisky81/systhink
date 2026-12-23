@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -12,6 +12,7 @@ from systhink.domain.note import Note
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixUse
+from systhink.domain.system_map import MapLink, MapNode, SystemMap, clean_name
 from systhink.domain.text import InvalidTitleError, clean_text, clean_title
 
 ID_PATTERN = re.compile(r"[A-Za-z0-9-]{1,36}")
@@ -25,6 +26,14 @@ class Snapshot:
     check_ins: tuple[CheckIn, ...] = ()
     quick_fix_uses: tuple[QuickFixUse, ...] = ()
     notes: tuple[Note, ...] = ()
+    map_nodes: tuple[MapNode, ...] = ()
+    map_links: tuple[MapLink, ...] = ()
+
+    def map_of(self, problem_id: str) -> SystemMap:
+        return SystemMap(
+            tuple(node for node in self.map_nodes if node.problem_id == problem_id),
+            tuple(link for link in self.map_links if link.problem_id == problem_id),
+        )
 
 
 def verify(snapshot: Snapshot) -> None:
@@ -35,11 +44,15 @@ def verify(snapshot: Snapshot) -> None:
     _by_id("lần điểm danh", snapshot.check_ins)
     _by_id("lần sửa nhanh", snapshot.quick_fix_uses)
     _by_id("ghi chú", snapshot.notes)
+    _by_id("mục trên bản đồ", snapshot.map_nodes)
+    _by_id("mũi tên", snapshot.map_links)
 
-    children: tuple[Event | Intervention | QuickFixUse, ...] = (
+    children: tuple[Event | Intervention | QuickFixUse | MapNode | MapLink, ...] = (
         *snapshot.events,
         *snapshot.interventions,
         *snapshot.quick_fix_uses,
+        *snapshot.map_nodes,
+        *snapshot.map_links,
     )
     for child in children:
         _require(child.problem_id in problems, f"{child.id} trỏ tới một vấn đề không có.")
@@ -73,12 +86,17 @@ def verify(snapshot: Snapshot) -> None:
         "Vấn đề đã đóng nhưng còn thay đổi đang chạy.",
     )
     _require(all(t.tzinfo is not None for t in times_of(snapshot)), "Có thời điểm thiếu múi giờ.")
+    for id_ in problems:
+        # Tạo được bản đồ nghĩa là nó đúng luật.
+        snapshot.map_of(id_)
     _verify_text(snapshot)
 
 
 def _verify_text(snapshot: Snapshot) -> None:
     for problem in snapshot.problems:
-        _require(_is_clean_title(problem.title), f"{problem.id} có tên không hợp lệ.")
+        _require(_is_clean(clean_title, problem.title), f"{problem.id} có tên không hợp lệ.")
+    for node in snapshot.map_nodes:
+        _require(_is_clean(clean_name, node.name), f"{node.id} có tên không hợp lệ.")
     long_texts = [
         *((p.id, p.purpose) for p in snapshot.problems),
         *((e.id, text) for e in snapshot.events for text in (e.what, e.just_before)),
@@ -93,14 +111,14 @@ def _verify_text(snapshot: Snapshot) -> None:
         _require(clean_text(text) == text, f"{owner} có chữ chứa ký tự không hợp lệ.")
 
 
-def _is_clean_title(title: str) -> bool:
+def _is_clean(clean: Callable[[str], str], name: str) -> bool:
     try:
-        return clean_title(title) == title
-    except InvalidTitleError:
+        return clean(name) == name
+    except (InvalidTitleError, RuleViolationError):
         return False
 
 
-def _by_id[T: (Problem, Event, Intervention, CheckIn, QuickFixUse, Note)](
+def _by_id[T: (Problem, Event, Intervention, CheckIn, QuickFixUse, Note, MapNode, MapLink)](
     kind: str, items: Iterable[T]
 ) -> Mapping[str, T]:
     found: dict[str, T] = {}

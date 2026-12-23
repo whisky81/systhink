@@ -24,7 +24,7 @@
 <article class="note">
   <p class="meta">
     {{ note.updated_at | luc }}
-    {% if note.lesson %}<span class="tag">Bài {{ note.lesson }}: {{ LESSONS[note.lesson] }}</span>{% endif %}
+    {% if note.lesson %}<a class="tag" href="/lessons/{{ note.lesson }}">Bài {{ note.lesson }}: {{ LESSONS[note.lesson] }}</a>{% endif %}
     {% if title %}<a class="tag" href="/problems/{{ note.problem_id }}">{{ title }}</a>{% endif %}
   </p>
   <div class="prose">{{ note.body | markdown }}</div>

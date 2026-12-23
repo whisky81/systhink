@@ -8,12 +8,18 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import TypeAdapter, ValidationError
 
+from systhink.content.lessons import LESSON_TEXT
+from systhink.domain.bottleneck import find_bottleneck, parse_steps
+from systhink.domain.causal import LoopKind
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import Level, Outcome
 from systhink.domain.note import LESSONS
 from systhink.domain.snapshot import Snapshot
+from systhink.domain.system_map import MAX_NAME, SAMPLES, Relation
 from systhink.domain.text import InvalidTitleError
 from systhink.services.journal import ChangePlan, Journal, NoteDraft
+from systhink.services.lookup import NotFoundError
+from systhink.services.maps import Maps
 from systhink.web.api import (
     MAX_DELAY_DAYS,
     MAX_NOTE,
@@ -21,6 +27,7 @@ from systhink.web.api import (
     Amount,
     DelayDays,
     Lesson,
+    NodeName,
     NoteBody,
     Text,
     Title,
@@ -40,10 +47,20 @@ OUTCOMES = {
     Outcome.FAILED: "Không tác dụng",
     Outcome.ABANDONED: "Bỏ giữa chừng",
 }
+RELATIONS = {
+    Relation.MORE: "làm tăng",
+    Relation.LESS: "làm giảm",
+    Relation.FLOW: "chảy vào",
+}
+LOOPS = {
+    LoopKind.REINFORCING: ("Củng cố", "Tự nuôi chính nó, nên để yên thì ngày càng nhanh."),
+    LoopKind.BALANCING: ("Cân bằng", "Kéo mọi thứ về mức cũ, nên chỉ cố thêm thì không thắng."),
+}
+MAX_STEPS_TEXT = 4_000
 _SNAPSHOT = TypeAdapter(Snapshot)
 
 
-def make_pages(journal: Journal) -> APIRouter:  # noqa: PLR0915
+def make_pages(journal: Journal, maps: Maps) -> APIRouter:  # noqa: PLR0915
     pages = APIRouter(include_in_schema=False)
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
@@ -62,6 +79,10 @@ def make_pages(journal: Journal) -> APIRouter:  # noqa: PLR0915
         "MAX_TEXT": MAX_TEXT,
         "MAX_NOTE": MAX_NOTE,
         "MAX_DELAY_DAYS": MAX_DELAY_DAYS,
+        "RELATIONS": RELATIONS,
+        "LOOPS": LOOPS,
+        "SAMPLES": SAMPLES,
+        "MAX_NAME": MAX_NAME,
     }
 
     def show(request: Request, name: str, status: int = 200, **values: Any) -> Response:
@@ -276,6 +297,116 @@ def make_pages(journal: Journal) -> APIRouter:  # noqa: PLR0915
     def delete_note(note_id: str) -> Response:
         journal.delete_note(note_id)
         return RedirectResponse("/notes", status_code=303)
+
+    # Bản đồ
+
+    def map_page(
+        request: Request, problem_id: str, loop: str = "", node: str = "", **extra: Any
+    ) -> Response:
+        view = maps.view(problem_id)
+        loops = view.reading.loops
+        picked = loops[int(loop)] if loop in map(str, range(len(loops))) else None
+        values: dict[str, Any] = {
+            "problem": journal.problem(problem_id).problem,
+            "view": view,
+            "names": {n.id: n.name for n in view.system.nodes},
+            "links": {link.id: link for link in view.system.links},
+            "picked": picked,
+            "pairs": set(zip(picked.nodes, (*picked.nodes[1:], picked.nodes[0]), strict=True))
+            if picked
+            else set(),
+            "chosen": next((n for n in view.system.nodes if n.id == node), None),
+        }
+        return show(request, "map.html", **values, **extra)
+
+    def map_act(request: Request, problem_id: str, action: Callable[[], object]) -> Response:
+        return act(
+            action,
+            f"/problems/{problem_id}/map",
+            lambda **extra: map_page(request, problem_id, **extra),
+        )
+
+    @pages.get("/problems/{problem_id}/map")
+    def show_map(request: Request, problem_id: str, loop: str = "", node: str = "") -> Response:
+        return map_page(request, problem_id, loop, node)
+
+    @pages.post("/problems/{problem_id}/map/nodes")
+    def add_node(  # noqa: PLR0913, PLR0917
+        request: Request,
+        problem_id: str,
+        name: Annotated[NodeName, Form()],
+        stock: Annotated[bool, Form()] = False,
+        relation: Annotated[Relation | None, Form()] = None,
+        target_id: Annotated[str, Form()] = "",
+    ) -> Response:
+        # Mục đứng một mình chưa nói lên điều gì, nên form cho nối luôn.
+        towards = (relation, target_id) if relation and target_id else None
+        return map_act(request, problem_id, lambda: maps.add_node(problem_id, name, stock, towards))
+
+    @pages.post("/problems/{problem_id}/map/nodes/{node_id}")
+    def edit_node(
+        request: Request,
+        problem_id: str,
+        node_id: str,
+        name: Annotated[NodeName, Form()],
+        stock: Annotated[bool, Form()] = False,
+    ) -> Response:
+        return map_act(request, problem_id, lambda: maps.edit_node(node_id, name, stock))
+
+    @pages.post("/problems/{problem_id}/map/nodes/{node_id}/delete")
+    def remove_node(request: Request, problem_id: str, node_id: str) -> Response:
+        return map_act(request, problem_id, lambda: maps.remove_node(node_id))
+
+    @pages.post("/problems/{problem_id}/map/links")
+    def add_link(  # noqa: PLR0913, PLR0917
+        request: Request,
+        problem_id: str,
+        source_id: Annotated[str, Form()],
+        target_id: Annotated[str, Form()],
+        relation: Annotated[Relation, Form()],
+        delayed: Annotated[bool, Form()] = False,
+    ) -> Response:
+        return map_act(
+            request,
+            problem_id,
+            lambda: maps.add_link(problem_id, source_id, target_id, relation, delayed),
+        )
+
+    @pages.post("/problems/{problem_id}/map/links/{link_id}/delete")
+    def remove_link(request: Request, problem_id: str, link_id: str) -> Response:
+        return map_act(request, problem_id, lambda: maps.remove_link(link_id))
+
+    @pages.post("/problems/{problem_id}/map/sample")
+    def use_sample(request: Request, problem_id: str, key: Annotated[str, Form()]) -> Response:
+        return map_act(request, problem_id, lambda: maps.use_sample(problem_id, key))
+
+    # Bài học
+
+    @pages.get("/lessons")
+    def lessons(request: Request) -> Response:
+        used = {number: len(journal.notes(lesson=number)) for number in LESSONS}
+        return show(request, "lessons.html", used=used)
+
+    @pages.get("/lessons/{number}")
+    def lesson(request: Request, number: int, steps: str = "") -> Response:
+        if number not in LESSONS:
+            raise NotFoundError("Không có bài học này.")
+        values: dict[str, Any] = {"steps": steps[:MAX_STEPS_TEXT], "bottleneck": None}
+        if values["steps"].strip():
+            try:
+                values["bottleneck"] = find_bottleneck(parse_steps(values["steps"]))
+            except RuleViolationError as reason:
+                values["error"] = str(reason)
+        titles = {view.problem.id: view.problem.title for view in journal.problems()}
+        return show(
+            request,
+            "lesson.html",
+            number=number,
+            text=LESSON_TEXT[number],
+            notes=journal.notes(lesson=number),
+            titles=titles,
+            **values,
+        )
 
     # Dữ liệu
 

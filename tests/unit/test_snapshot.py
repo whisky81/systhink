@@ -11,6 +11,7 @@ from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixUse
 from systhink.domain.snapshot import Snapshot, times_of, verify
+from systhink.domain.system_map import MapLink, MapNode, Relation
 
 T1, T2, T3, T4, T5 = (datetime(2026, 1, day, tzinfo=UTC) for day in range(1, 6))
 DAY, LATER = date(2026, 1, 1), date(2026, 1, 9)
@@ -34,6 +35,10 @@ def test_good_snapshot_passes() -> None:
 
 def running(number: int, problem: str) -> Intervention:
     return replace(CHANGE, id=f"r{number}", problem_id=problem)
+
+
+NODE, OTHER = MapNode("m1", "p1", "Lương"), MapNode("m2", "p1", "Tiết kiệm", stock=True)
+ARROW = MapLink("l1", "p1", "m1", "m2", Relation.MORE)
 
 
 @pytest.mark.parametrize(
@@ -95,6 +100,15 @@ def running(number: int, problem: str) -> Intervention:
             for name in ("action", "when", "easier", "slack", "learned")
         ),
         ({"events": (Event("e1", "p1", datetime(2026, 1, 1)),)}, "Có thời điểm thiếu múi giờ."),  # noqa: DTZ001
+        ({"map_nodes": (NODE, NODE)}, "Trùng mã mục trên bản đồ: m1."),
+        ({"map_nodes": (NODE, OTHER), "map_links": (ARROW, ARROW)}, "Trùng mã mũi tên: l1."),
+        ({"map_nodes": (replace(NODE, problem_id="zz"),)}, "m1 trỏ tới một vấn đề không có."),
+        (
+            {"map_nodes": (NODE, OTHER), "map_links": (replace(ARROW, problem_id="zz"),)},
+            "l1 trỏ tới một vấn đề không có.",
+        ),
+        ({"map_nodes": (replace(NODE, name="x" * 61),)}, "m1 có tên không hợp lệ."),
+        ({"map_nodes": (replace(NODE, name=" x"),)}, "m1 có tên không hợp lệ."),
         ({"notes": (Note("n1", " x", T1, T1),)}, "n1 có chữ chứa ký tự không hợp lệ."),
     ],
 )
@@ -117,3 +131,10 @@ def test_note_rules() -> None:
         Note("n", "", T1, T1)
     with pytest.raises(RuleViolationError, match=r"^Không có bài học này\.$"):
         Note("n", "a", T1, T1, 18)
+
+
+def test_maps_must_be_valid() -> None:
+    verify(replace(GOOD, map_nodes=(NODE, OTHER), map_links=(ARROW,)))
+    elsewhere = replace(OTHER, problem_id="p2")
+    with pytest.raises(RuleViolationError, match="Mũi tên phải nối hai mục có trên bản đồ"):
+        verify(replace(GOOD, map_nodes=(NODE, elsewhere), map_links=(ARROW,)))

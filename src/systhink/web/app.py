@@ -10,7 +10,9 @@ from markupsafe import escape
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from systhink.domain.errors import RuleViolationError
-from systhink.services.journal import Journal, NotFoundError
+from systhink.services.journal import Journal
+from systhink.services.lookup import NotFoundError
+from systhink.services.maps import Maps
 from systhink.web.api import make_api
 from systhink.web.pages import make_pages
 
@@ -81,6 +83,7 @@ def create_app(journal: Journal, allowed_hosts: list[str]) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    app.include_router(make_api(journal))
-    app.include_router(make_pages(journal))
+    maps = Maps(journal.store, journal.ids)
+    app.include_router(make_api(journal, maps))
+    app.include_router(make_pages(journal, maps))
     return app

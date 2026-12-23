@@ -60,7 +60,7 @@ a { color: inherit; text-underline-offset: .2em; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 1.25rem; }
 .cards .card { margin: 0; display: flex; flex-direction: column; }
 .cards form { margin-top: auto; }
-.page { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.page { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: 1.25rem; }
 .page h1 { flex: 1 1 16rem; margin: 0; }
 .meta { color: var(--soft); font-size: .9375rem; }
 .hint { background: var(--hint); border: var(--line); border-radius: 14px; padding: .6rem .9rem; }
@@ -112,8 +112,35 @@ summary { font-weight: 800; cursor: pointer; margin: 1rem 0; }
 .prose pre { background: var(--card); border: 2px solid var(--ink); border-radius: 12px; padding: .75rem; }
 .prose th, .prose td { border: 1.5px solid var(--ink); padding: .3rem .6rem; }
 
+/* Bản đồ: ô nổi trên nền trời, vòng củng cố màu nóng, vòng cân bằng màu lạnh. */
+:root { --plain: light-dark(#5a6596, #93a0d6); --reinforcing: light-dark(#e0335f, #ff7d9c); --balancing: light-dark(#1674d1, #6db8ff); }
+.map { overflow-x: auto; border-bottom: var(--line); background: linear-gradient(light-dark(#8fd2ff, #1a2158), light-dark(#e3f6ff, #453c86)); }
+.map svg { display: block; margin: 0 auto; max-width: max(100%, 44rem); height: auto; }
+.box { height: 100%; display: grid; place-items: center; padding: .25rem .6rem; background: var(--card); border: var(--line); border-radius: 16px; font-weight: 800; font-size: .95rem; line-height: 1.2; text-align: center; }
+.box span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+.stock .box { background: light-dark(#6fd6ff, #1f6f9c); border-radius: 34px; }
+.node:focus-visible { outline: none; } .node:focus-visible .box, .node:hover .box { background: var(--go); color: var(--on-go); }
+.arrow path { fill: none; stroke: var(--plain); stroke-width: 3.5; } .tip path { fill: var(--plain); }
+.arrow circle { fill: var(--card); stroke: var(--plain); stroke-width: 2.5; }
+.arrow text { font-weight: 800; font-size: 18px; text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
+.arrow .late { font-size: 13px; }
+.arrow.flow > path { stroke-width: 9; stroke: light-dark(#35b6ea, #46a5d6); stroke-opacity: .55; stroke-linecap: round; marker-end: none; stroke-dasharray: 2 16; }
+.reinforcing path, .reinforcing circle { stroke: var(--reinforcing); } .tip.reinforcing path { fill: var(--reinforcing); }
+.balancing path, .balancing circle { stroke: var(--balancing); } .tip.balancing path { fill: var(--balancing); }
+.tip path { stroke: none; }
+.focus .arrow:not(.on), .focus .node:not(.on) { opacity: .25; }
+.focus .on > path { stroke-width: 5.5; }
+.row > label { flex: 1 1 10rem; min-width: 0; margin-bottom: .75rem; }
+.loops { list-style: none; padding: 0; }
+.loops a { display: grid; padding: .7rem .9rem; margin-bottom: .75rem; text-decoration: none; background: var(--card); border: var(--line); border-radius: 14px; overflow-wrap: anywhere; }
+.loops a[aria-current] { background: var(--tag); }
+.loops .reinforcing strong { color: var(--reinforcing); } .loops .balancing strong { color: var(--balancing); }
+.lessons li, .rank li { padding: .35rem 0; } .lessons a { font-weight: 800; }
+.pager { justify-content: space-between; margin-top: 2rem; }
+
 @media (max-width: 36rem) {
-  .top nav { gap: 0; }
+  .top { flex-wrap: wrap; gap: .1rem 1rem; }
+  .top nav { gap: 0; margin: 0 -.45rem; }
   .top nav a { padding: .35rem .45rem; font-size: .95rem; }
   .inline span { flex-basis: 100%; }
   .steps { display: flex; flex-direction: column-reverse; align-items: stretch; }

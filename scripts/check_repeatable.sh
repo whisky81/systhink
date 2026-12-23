@@ -8,7 +8,8 @@ trap 'rm -rf "$out"' EXIT
 uv sync --locked --quiet --group rawfuzz
 pids=()
 for i in 1 2; do
-  scripts/gate.sh fuzz >"$out/log$i" 2>&1 &
+  # Môi trường của mỗi lần dài ngắn khác nhau, giống như máy bạn và máy CI.
+  PADDING="$(printf "%$((i * 700))s" "")" scripts/gate.sh fuzz >"$out/log$i" 2>&1 &
   pids+=($!)
 done
 for i in 1 2; do

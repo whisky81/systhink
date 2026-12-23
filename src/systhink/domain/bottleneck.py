@@ -1,10 +1,15 @@
 """R6: bước chậm nhất quyết định tốc độ của cả quy trình (bài 08)."""
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
 from systhink.domain.errors import RuleViolationError
+
+MAX_STEPS = 50
+# Giới hạn độ dài để không ai bắt app tính một số có triệu chữ số.
+_NUMBER = re.compile(r"[0-9]{1,12}([.,][0-9]{1,6})?")
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,3 +41,16 @@ def find_bottleneck(steps: Sequence[Step]) -> Bottleneck:
         raise RuleViolationError("Quy trình cần ít nhất một bước.")
     slowest = min(step.rate for step in steps)
     return Bottleneck(tuple(step for step in steps if step.rate == slowest), slowest)
+
+
+def parse_steps(text: str) -> tuple[Step, ...]:
+    """Mỗi dòng là tên bước rồi tới công suất, như "Bếp nướng 15"."""
+    steps = []
+    for line in filter(None, map(str.strip, text.splitlines())):
+        name, _, number = line.rpartition(" ")
+        if not (_NUMBER.fullmatch(number) and name.strip(" :,")):
+            raise RuleViolationError(f"Không đọc được “{line[:60]}”. Hãy viết như: Bếp nướng 15.")
+        steps.append(Step(name.strip(" :,"), Fraction(number.replace(",", "."))))
+    if len(steps) > MAX_STEPS:
+        raise RuleViolationError(f"Tối đa {MAX_STEPS} bước.")
+    return tuple(steps)

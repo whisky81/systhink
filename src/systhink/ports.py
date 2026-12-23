@@ -10,8 +10,9 @@ from systhink.domain.note import Note
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixUse
+from systhink.domain.system_map import MapLink, MapNode
 
-type Entity = Problem | Event | Intervention | CheckIn | QuickFixUse | Note
+type Entity = Problem | Event | Intervention | CheckIn | QuickFixUse | Note | MapNode | MapLink
 
 
 class Clock(Protocol):

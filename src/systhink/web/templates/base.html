@@ -16,10 +16,12 @@
     <nav>
       <a href="/" {% if tab == "home" %}aria-current="page"{% endif %}>Vấn đề</a>
       <a href="/notes" {% if tab == "notes" %}aria-current="page"{% endif %}>Ghi chú</a>
+      <a href="/lessons" {% if tab == "lessons" %}aria-current="page"{% endif %}>Bài học</a>
       <a href="/data" {% if tab == "data" %}aria-current="page"{% endif %}>Dữ liệu</a>
     </nav>
   </header>
   {% block hero %}{% endblock %}
+  {% block wide %}{% endblock %}
   <main>
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
     {% block main %}{% endblock %}

@@ -9,7 +9,8 @@ from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import Intervention, Level, Outcome
 from systhink.domain.problem import Problem
 from systhink.domain.snapshot import Snapshot
-from systhink.services.journal import ChangePlan, Journal, NoteDraft, NotFoundError
+from systhink.services.journal import ChangePlan, Journal, NoteDraft
+from systhink.services.lookup import NotFoundError
 from tests.support import FakeClock, build_journal
 
 PLAN = ChangePlan("Chuyển tiền tự động", Level.HABIT, 14)
