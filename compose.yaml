@@ -1,10 +1,38 @@
 services:
   app:
     build: .
-    # Chỉ máy của bạn vào được. Đừng đổi thành 0.0.0.0 khi chưa có đăng nhập.
+    image: ${SYSTHINK_IMAGE:-systhink:local}
+    # Chỉ máy của bạn vào được. Muốn dùng từ xa thì xem docs/deploy.md.
     ports: ["127.0.0.1:8000:8000"]
-    volumes: ["systhink-data:/data"]
+    volumes: ["systhink-data:/data", "systhink-backups:/backups"]
     restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+  # Mỗi 24 giờ một bản, tự kiểm tra, tự xóa bản cũ. "unhealthy" nghĩa là đã lỡ một lần.
+  backup:
+    image: ${SYSTHINK_IMAGE:-systhink:local}
+    command: ["python", "-m", "systhink.tools", "backup", "--forever"]
+    depends_on: { app: { condition: service_healthy } }
+    volumes: ["systhink-data:/data", "systhink-backups:/backups"]
+    restart: unless-stopped
+    # Python ở vị trí tiến trình số 1 bỏ qua SIGTERM, nên cần init để dừng được ngay.
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-m", "systhink.tools", "fresh"]
+      interval: 60s
+      start_period: 60s
+      start_interval: 1s
+    logging: *logging
 
 volumes:
   systhink-data:
+  systhink-backups:

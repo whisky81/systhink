@@ -76,7 +76,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "DTZ", "PT", "C4", "
 ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "PLR2004"]
+"tests/**" = ["S101", "S105", "S106", "PLR2004"]
 "tests/fuzz/fuzz_*.py" = ["E402"]
 "scripts/**" = ["S603", "S607"]
 

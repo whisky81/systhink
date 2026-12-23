@@ -4,7 +4,7 @@
 <h1>Dữ liệu</h1>
 <section class="card" hx-boost="false">
   <h2>Xuất</h2>
-  <p>Dữ liệu chỉ nằm trên máy này. Hãy xuất bản JSON đều đặn để có bản sao.</p>
+  <p>Bản JSON mở được ở bất kỳ đâu và nhập lại được vào một app đang trống.</p>
   <p class="row"><a class="button" href="/data/systhink.json">Tải JSON</a> <a class="button quiet" href="/data/systhink.md">Tải Markdown để đọc</a></p>
 </section>
 <section class="card">
@@ -18,4 +18,5 @@
   <p>Chỉ nhập được khi app đang trống, để không ghi đè lên dữ liệu bạn đang có.</p>
   {% endif %}
 </section>
+{% if SIGN_OUT %}<form method="post" action="/logout" hx-boost="false"><button class="quiet">Đăng xuất</button></form>{% endif %}
 {% endblock %}
