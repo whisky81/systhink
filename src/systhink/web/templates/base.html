@@ -15,7 +15,9 @@
   <script src="/static/toys.js" type="module"></script>
   {% if request.state.person or is_guest() %}<script src="/static/presence.js" type="module"></script>{% endif %}
 </head>
-<body hx-boost="true">
+{# Bấm sang trang khác khi trang trước chưa tải xong thì bỏ lần tải trước, như trình duyệt vẫn làm. Nếu không,
+   câu trả lời tới muộn sẽ đè lên trang người dùng vừa mở. #}
+<body hx-boost="true" hx-sync="body:replace">
   <header class="top">
     <a class="brand" href="/">systhink</a>
     {% block nav %}{% if request.state.person %}{% if request.state.person.is_owner %}<a class="admin" href="/admin" {% if tab == "admin" %}aria-current="page"{% endif %}>Quản trị</a>{% else %}<a class="admin" href="/contact" {% if tab == "contact" %}aria-current="page"{% endif %}><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M2 2h16v12H2zl8 7 8-7"/></svg>Nhắn admin</a>{% endif %}{% endif %}
@@ -44,7 +46,7 @@
   {% block after %}{% endblock %}
   {% if not is_guest() %}
   <dialog id="tim-nhanh" aria-label="Tìm nhanh">
-    <input type="search" name="q" maxlength="200" autocomplete="off" aria-label="Tìm nhanh" placeholder="Tên ghi chú hoặc vấn đề" hx-post="/notes/find" hx-trigger="input changed delay:120ms, open" hx-target="next ul">
+    <input type="search" name="q" maxlength="200" autocomplete="off" aria-label="Tìm nhanh" placeholder="Tên ghi chú hoặc vấn đề" hx-post="/notes/find" hx-sync="this:replace" hx-trigger="input changed delay:120ms, open" hx-target="next ul">
     <ul class="found"></ul>
   </dialog>
   {% endif %}

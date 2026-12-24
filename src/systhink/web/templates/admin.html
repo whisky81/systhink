@@ -11,7 +11,7 @@
 {% block main %}
 {% set waiting, active, blocked = view.having(Standing.WAITING), view.having(Standing.ACTIVE), view.having(Standing.BLOCKED) %}
 <h1>Quản trị</h1>
-<section class="card live" data-live hx-get="/admin/live" hx-trigger="live">{% include "_live.html" %}</section>
+<section class="card live" data-live hx-get="/admin/live" hx-sync="this:drop" hx-trigger="live">{% include "_live.html" %}</section>
 <dl class="tiles">
   <div><dt>Tài khoản</dt><dd>{{ active | length }}</dd></div>
   <div><dt>Vào trong 7 ngày</dt><dd>{{ view.seen_this_week }}</dd></div>

@@ -8,7 +8,7 @@
     <button type="button" class="quiet" data-wrap="#|">Thẻ</button>
     <button type="button" class="quiet" data-wrap="**|**">Đậm</button>
     <button type="button" class="quiet" data-wrap="- |">Danh sách</button>
-    <button type="button" class="quiet" hx-post="/notes/preview" hx-include="closest .writer" hx-target="next .preview">Xem trước</button>
+    <button type="button" class="quiet" hx-post="/notes/preview" hx-sync="this:replace" hx-include="closest .writer" hx-target="next .preview">Xem trước</button>
   </div>
   <div class="prose preview" aria-live="polite"></div>
 </div>

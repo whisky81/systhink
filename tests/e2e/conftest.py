@@ -18,6 +18,10 @@ def browser_context_args(browser_context_args: dict[str, Any]) -> dict[str, Any]
     return browser_context_args | {"reduced_motion": "reduce"}
 
 
+# Trang tự báo những chuyện này: thao tác trái luật, và lần tải bị bỏ vì người dùng đã bấm tiếp.
+EXPECTED = ("409", "htmx:afterRequest", "htmx:sendAbort")
+
+
 @pytest.fixture(autouse=True)
 def no_browser_errors(page: Page) -> Iterator[None]:
     """Script lỗi hoặc bị CSP chặn thường không làm hỏng trang ngay, nên phải tự soi console."""
@@ -25,4 +29,4 @@ def no_browser_errors(page: Page) -> Iterator[None]:
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     yield
-    assert [e for e in errors if "409" not in e] == []
+    assert [e for e in errors if not any(known in e for known in EXPECTED)] == []

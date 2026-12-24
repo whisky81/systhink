@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from tests.e2e.steps import record, too_wide
 
@@ -22,6 +22,23 @@ def test_blank_title_shows_reason(page: Page) -> None:
     page.goto("/")
     page.get_by_role("button", name="Ghi lại").click()
     expect(page.get_by_role("alert")).to_have_text("Tên không được để trống.")
+
+
+def test_a_late_answer_does_not_undo_the_next_click(page: Page) -> None:
+    record(page, "Người bấm nhanh")
+
+    def slow(route: Route) -> None:
+        # Trả lời sau khi người dùng đã sang trang khác.
+        page.wait_for_timeout(700)
+        route.continue_()
+
+    page.route("**/problems", slow)
+    page.get_by_label("Chuyện gì vừa hỏng?").fill("Tới muộn")
+    page.get_by_role("button", name="Ghi lại").click(no_wait_after=True)
+    page.get_by_role("link", name="Bài học").click()
+    expect(page.get_by_role("heading", level=1)).to_have_text("17 bài học")
+    page.wait_for_timeout(1000)
+    expect(page.get_by_role("heading", level=1)).to_have_text("17 bài học")
 
 
 def test_from_event_to_running_change(page: Page) -> None:
