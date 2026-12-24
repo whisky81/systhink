@@ -78,7 +78,7 @@ postgres() {
 }
 
 postgres_app() {
-  run pytest tests/integration/test_{access,journal,maps,notebook,trips,web,simulate}.py \
+  run pytest tests/integration/test_{access,journal,maps,moving,notebook,trips,web,simulate}.py \
     --allow-hosts=127.0.0.1 --allow-unix-socket
 }
 

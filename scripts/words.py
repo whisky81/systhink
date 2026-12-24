@@ -34,7 +34,13 @@ SPEAKERS |= {"_require"}
 # Chỉ người vận hành đọc: lỗi lúc khởi động, dòng lệnh, và thư báo cho chủ app.
 FOR_OPERATORS = {"ValueError", "RuntimeError", "BackupError", "print", "add_parser", "add_argument"}
 FOR_OPERATORS |= {"_tell_owner"}
-OPERATOR_FILES = {"tools.py", "web/main.py", "web/api.py", "words/__init__.py"}
+OPERATOR_FILES = {
+    "tools.py",
+    "adapters/moving.py",
+    "web/main.py",
+    "web/api.py",
+    "words/__init__.py",
+}
 
 # Chữ cái chỉ tiếng Việt mới có. Các dấu khác trùng với tiếng Pháp hoặc tiếng Bồ Đào Nha.
 VIETNAMESE = re.compile(r"[ăđơưĩũĂĐƠƯĨŨ\u1ea0-\u1ef9]")

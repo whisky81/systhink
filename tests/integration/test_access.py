@@ -962,6 +962,8 @@ LOGIN = dict.fromkeys(LOGIN_SETTINGS, "chu@example.com") | {"SYSTHINK_SECRET": "
         ({"VERCEL": "1", "DATABASE_URL": "postgresql://u:p@x/y"}, "SYSTHINK_SECRET"),
         (LOGIN | {"VERCEL": "1", "DATABASE_URL": "postgresql://u@x/y"}, "OIDC"),
         (LOGIN | {"VERCEL": "1"}, "Postgres"),
+        # Nối database mới mà đặt sai chữ đứng đầu thì phải nói, chứ không lặng lẽ dùng cái cũ.
+        (LOGIN | {"VERCEL": "1", "SIN_DATABASE_URL": "postgresql://u:p@x/y"}, "Connection Name"),
     ],
 )
 def test_refuses_to_start_half_configured(

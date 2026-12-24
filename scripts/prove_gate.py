@@ -591,6 +591,22 @@ FAULTS = [
         "test_the_list_opens_right_where_you_type",
     ),
     Fault(
+        "chuyển database mà đánh rơi dữ liệu",
+        "integration",
+        f"{SRC}/adapters/moving.py",
+        "if old != new:",
+        "if new is not None and old != new:",
+        "test_a_copy_that_differs_is_undone",
+    ),
+    Fault(
+        "chuyển database xong thì không viết thêm được",
+        "postgres",
+        f"{SRC}/adapters/moving.py",
+        "func.setval(last, *used.c)",
+        "func.setval(last, 1, False)",
+        "test_people_go_on_as_if_nothing_happened",
+    ),
+    Fault(
         "chữ khó đọc khi người dùng tự chọn màu",
         "screens:colours",
         f"{SRC}/web/static/theme.js",

@@ -65,13 +65,21 @@ Có ba nơi, và chỉ hai nơi sau quyết định app nhanh hay chậm:
 | Máy chạy app | `sin1`, Singapore, theo dòng `regions` trong `vercel.json`. Đổi ở đó rồi merge, vì [gói Hobby chỉ chạy được ở một vùng](https://vercel.com/docs/functions/configuring-functions/region) | Trang Quản trị, dòng **App chạy ở …** |
 | Database | Vùng bạn đã chọn khi tạo Neon. Không đổi được sau đó | Cũng ở dòng đó |
 
-App và database ở hai nước thì mỗi câu hỏi phải đi vòng trái đất, và một trang hỏi vài câu. Trang Quản trị báo khi hai nơi xa nhau. Cách chuyển database về Singapore:
+Mỗi trang hỏi database hai lượt. App ở Singapore mà database ở Mỹ thì mỗi lượt mất khoảng 0,2 giây trên đường đi, ở cùng Singapore thì gần như không mất gì. Trang Quản trị báo khi hai nơi xa nhau.
 
-1. Trang Tài khoản của **từng người**: tải JSON. Bạn không tải thay người khác được, vì app không cho bạn đọc dữ liệu của họ.
-2. Trong **Storage**, tạo một Neon mới ở **Singapore** như bước 3, gỡ database cũ khỏi project rồi nối cái mới, chỉ chọn **Production**.
-3. Bấm **Redeploy**, đăng nhập lại, nhập JSON. Khi chắc là đủ rồi mới xóa database cũ.
+### Chuyển database về Singapore
 
-Đã có nhiều người dùng thì đừng làm như trên: dùng `pg_dump` và `pg_restore` để chuyển cả database một lần.
+Neon không đổi vùng của một database đã có được, nên phải tạo cái mới. App tự chép dữ liệu sang, và bạn không phải chạy lệnh nào:
+
+1. Trong **Storage**, tạo một **Neon** mới như bước 3: gói Free, vùng **Singapore**, tắt Auth, bỏ chọn OIDC tokens. Database cũ để yên đó.
+2. Khi nối vào project, chỉ chọn **Production**, và điền **Connection Name** là `NEW`. Vercel thêm `NEW_DATABASE_URL` bên cạnh `DATABASE_URL` cũ.
+3. Mở **Deployments**, chọn lần mới nhất, bấm **Redeploy**. Lần build đó tạo bảng, chép dữ liệu của mọi người, rồi đọc lại và so từng dòng. Log ghi `Đã chép … dòng sang database mới. Đọc lại thấy khớp từng dòng.`
+4. Mở trang Quản trị. Dòng **App chạy ở …** giờ phải ghi Singapore ở cả hai nơi. Không ai phải đăng nhập lại.
+5. Dùng vài ngày thấy đủ dữ liệu rồi hãy xóa database cũ. Biến `NEW_DATABASE_URL` thì giữ nguyên.
+
+Có một dòng không khớp thì build đỏ, database mới trở lại trống, và bản đang chạy vẫn dùng database cũ. App chỉ đọc database cũ, không sửa gì ở đó.
+
+Cái mất: thứ ai đó viết trong một hai phút build có thể nằm lại ở database cũ. Hãy làm lúc vắng người.
 
 ### App chọn ngôn ngữ nào
 
@@ -130,6 +138,7 @@ Gói Hobby của Vercel dành cho việc cá nhân, không dành cho kiếm ti�
 | --- | --- |
 | Build đỏ, "DATABASE_URL không có mật khẩu" | Database được tạo với OIDC tokens. Xóa đi, tạo lại và bỏ chọn mục đó |
 | Build đỏ, "phải nối một database Postgres" | Chưa tạo Neon, chưa nối vào project, nối cho Preview thay vì Production, đã điền Connection Name, hoặc chưa bấm Redeploy sau khi nối |
+| Build đỏ, "App không đọc …_DATABASE_URL" | Đang chuyển sang database mới mà Connection Name không phải `NEW`. Gỡ database đó khỏi project rồi nối lại |
 | Build đỏ, "còn thiếu: …" | Chưa đặt đủ bốn biến ở bước 2, hoặc không đặt cho Production |
 | Trang báo "Invalid host header" | Tên miền riêng chưa được khai. Thêm biến `SYSTHINK_HOSTS` bằng tên miền đó rồi redeploy |
 | "Không gửi được thư" | Mật khẩu ứng dụng sai hoặc đã bị thu hồi |

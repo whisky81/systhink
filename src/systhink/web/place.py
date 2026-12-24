@@ -53,14 +53,29 @@ class Place:
 
 
 HERE = Place()
+# Đang chuyển sang database khác thì Vercel có hai bộ biến. Bộ mới có thêm chữ này ở đầu.
+NEW = "NEW_"
 
 
 def _named(code: str) -> str:
     return f"{NAMES[code]} ({code})" if code in NAMES else code
 
 
+def address_of(
+    settings: Mapping[str, str], prefix: str | None = None, *, direct: bool = False
+) -> str:
+    """Địa chỉ Postgres, rỗng nếu không có. Không nói prefix thì ưu tiên database mới.
+
+    direct: đi thẳng, không qua PgBouncer. Đổi bảng và chép dữ liệu thì cần như vậy.
+    """
+    if prefix is None:
+        prefix = NEW if settings.get(f"{NEW}DATABASE_URL") else ""
+    address = settings.get(f"{prefix}DATABASE_URL", "")
+    return (direct and settings.get(f"{prefix}DATABASE_URL_UNPOOLED")) or address
+
+
 def place_of(settings: Mapping[str, str]) -> Place:
     """Chỉ lấy mã vùng trong địa chỉ database, không giữ phần nào khác của địa chỉ đó."""
-    host = urlsplit(settings.get("DATABASE_URL", "")).hostname or ""
+    host = urlsplit(address_of(settings)).hostname or ""
     found = NEON.search(host)
     return Place(settings.get("VERCEL_REGION", ""), found[1] if found else "")

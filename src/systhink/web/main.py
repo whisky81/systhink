@@ -16,7 +16,7 @@ from systhink.services.access import ACCOUNTS, GUESTS, Access
 from systhink.services.journal import Journal
 from systhink.web.app import create_app
 from systhink.web.login import current_user
-from systhink.web.place import place_of
+from systhink.web.place import NEW, address_of, place_of
 
 THIS_MACHINE = {"127.0.0.1", "localhost"}
 LOGIN_SETTINGS = (
@@ -29,8 +29,18 @@ LOGIN_SETTINGS = (
 VERCEL_HOSTS = ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL", "VERCEL_URL")
 
 
-def database_of(settings: Mapping[str, str]) -> Path | str:
-    if address := settings.get("DATABASE_URL"):
+def database_of(settings: Mapping[str, str], *, direct: bool = False) -> Path | str:
+    """direct: đi thẳng tới Postgres, không qua PgBouncer."""
+    if settings.get("VERCEL"):
+        known = {"DATABASE_URL", f"{NEW}DATABASE_URL"}
+        for name in settings:
+            if name.endswith("_DATABASE_URL") and name not in known:
+                # Bỏ qua thì chủ app tưởng đã chuyển sang database đó rồi.
+                raise RuntimeError(
+                    f"App không đọc {name}. Muốn chuyển sang database đó thì nối lại nó với "
+                    "Connection Name là NEW."
+                )
+    if address := address_of(settings, direct=direct):
         if settings.get("VERCEL") and not urlsplit(address).password:
             # Neon tạo bằng "OIDC tokens" thì địa chỉ không kèm mật khẩu, và app không nối được.
             raise RuntimeError(
