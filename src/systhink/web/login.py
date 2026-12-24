@@ -1,6 +1,7 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from ipaddress import IPv6Address, ip_address, ip_network
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, Request, Response
@@ -9,13 +10,22 @@ from fastapi.templating import Jinja2Templates
 
 from systhink.domain.errors import RuleViolationError
 from systhink.ports import MailError
-from systhink.services.access import CODE_LIFE, SESSION, Access, Person
+from systhink.services.access import CODE_LIFE, SESSION, Access, Person, WaitingError
 
 COOKIE = "systhink_session"
 # Giữ mã số của lần xin mã. Mã trong thư chỉ dùng được trên trình duyệt đã xin nó.
 ASKED = "systhink_login"
+BROWSERS = (("Edg", "Edge"), ("OPR/", "Opera"), ("Firefox", "Firefox"), ("Chrome", "Chrome"))
+SYSTEMS = (
+    ("Android", "Android"),
+    ("iPhone", "iPhone"),
+    ("iPad", "iPad"),
+    ("Windows", "Windows"),
+    ("Mac OS", "Mac"),
+    ("Linux", "Linux"),
+)
 # Chỉ những địa chỉ này mở được khi chưa đăng nhập. Mọi trang thêm sau này tự động bị khóa.
-OPEN_PATHS = {"/login", "/login/code", "/healthz"}
+OPEN_PATHS = {"/login", "/login/code", "/login/waiting", "/healthz"}
 OPEN_FOLDER = "/static/"
 
 # Không có giá trị mặc định: quên đặt thì báo lỗi, thay vì đọc nhầm dữ liệu của ai đó.
@@ -39,19 +49,56 @@ def is_open(path: str) -> bool:
     return path in OPEN_PATHS or path.startswith(OPEN_FOLDER)
 
 
+def cookie_name(name: str, *, secure: bool) -> str:
+    """Với tiền tố __Host-, trình duyệt không cho tên miền con nào ghi đè cookie này."""
+    return f"__Host-{name}" if secure else name
+
+
+def device_of(request: Request) -> str:
+    """Chỉ ghép từ những chữ có sẵn ở trên, không lưu nguyên văn thứ trình duyệt gửi."""
+    agent = request.headers.get("user-agent", "")
+    browser = next((name for mark, name in BROWSERS if mark in agent), None)
+    if browser is None:
+        browser = "Safari" if "Safari" in agent else "Trình duyệt khác"
+    system = next((name for mark, name in SYSTEMS if mark in agent), "máy không rõ")
+    return f"{browser} trên {system}"
+
+
+def network_of(request: Request, ip_header: str | None) -> str:
+    """Địa chỉ mạng của người gọi. Một nhà mạng cấp cho mỗi nhà cả dải /64 của IPv6."""
+    direct = request.client.host if request.client else ""
+    raw = request.headers.get(ip_header, "") if ip_header else direct
+    try:
+        address = ip_address(raw.strip())
+    except ValueError:
+        return ""
+    if isinstance(address, IPv6Address):
+        return str(ip_network((address, 64), strict=False))
+    return str(address)
+
+
 def turn_away(request: Request) -> Response:
     if request.url.path.startswith("/api/"):
         return JSONResponse({"detail": "Chưa đăng nhập."}, 401)
     return RedirectResponse("/login", status_code=303)
 
 
-def make_login(access: Access, templates: Jinja2Templates, *, secure: bool) -> APIRouter:
-    login = APIRouter(include_in_schema=False)
-
+def shower(templates: Jinja2Templates) -> Callable[..., HTMLResponse]:
     def show(request: Request, name: str, status: int = 200, **values: Any) -> HTMLResponse:
         return templates.TemplateResponse(
             request, name, {"error": None, **values}, status_code=status
         )
+
+    return show
+
+
+def make_login(
+    access: Access, templates: Jinja2Templates, *, secure: bool, ip_header: str | None
+) -> APIRouter:
+    login = APIRouter(include_in_schema=False)
+    session_cookie, asked_cookie = (cookie_name(name, secure=secure) for name in (COOKIE, ASKED))
+
+    show = shower(templates)
 
     def remember(response: Response, name: str, value: str, seconds: float) -> None:
         response.set_cookie(
@@ -68,13 +115,13 @@ def make_login(access: Access, templates: Jinja2Templates, *, secure: bool) -> A
     @login.post("/login")
     def ask_for_code(request: Request, email: Annotated[str, Form()] = "") -> Response:
         try:
-            request_id = access.request_code(email)
+            request_id = access.request_code(email, network_of(request, ip_header))
         except RuleViolationError as reason:
             return show(request, "login.html", 409, error=str(reason), email=email)
         except MailError as reason:
             return show(request, "login.html", 502, error=str(reason), email=email)
         response = RedirectResponse("/login/code", status_code=303)
-        remember(response, ASKED, request_id, CODE_LIFE.total_seconds())
+        remember(response, asked_cookie, request_id, CODE_LIFE.total_seconds())
         return response
 
     @login.get("/login/code")
@@ -83,41 +130,50 @@ def make_login(access: Access, templates: Jinja2Templates, *, secure: bool) -> A
 
     @login.post("/login/code")
     def sign_in(request: Request, code: Annotated[str, Form()] = "") -> Response:
-        session = access.sign_in(request.cookies.get(ASKED, ""), code)
+        asked = request.cookies.get(asked_cookie, "")
+        try:
+            session = access.sign_in(asked, code, device_of(request))
+        except WaitingError:
+            response = RedirectResponse("/login/waiting", status_code=303)
+            forget(response, asked_cookie)
+            return response
         if session is None:
             return show(request, "code.html", 401, error="Mã không đúng hoặc đã hết hạn.")
         response = RedirectResponse("/", status_code=303)
-        remember(response, COOKIE, session, SESSION.total_seconds())
-        forget(response, ASKED)
+        remember(response, session_cookie, session, SESSION.total_seconds())
+        forget(response, asked_cookie)
+        return response
+
+    @login.get("/login/waiting")
+    def waiting_page(request: Request) -> Response:
+        return show(request, "waiting.html")
+
+    def signed_out() -> Response:
+        response = RedirectResponse("/login", status_code=303)
+        forget(response, session_cookie)
+        # Dọn cả bản sao trang mà trình duyệt đang giữ, để bấm nút quay lại không thấy gì.
+        response.headers["clear-site-data"] = '"cache"'
         return response
 
     @login.post("/logout")
-    def sign_out() -> Response:
-        response = RedirectResponse("/login", status_code=303)
-        forget(response, COOKIE)
-        return response
-
-    # Chỉ chủ app. Access tự kiểm tra quyền, trang chỉ hiển thị.
-
-    def members_page(request: Request, status: int = 200, **values: Any) -> Response:
+    def sign_out(request: Request) -> Response:
         person: Person = request.state.person
-        return show(request, "members.html", status, members=access.members(person), **values)
+        access.end_session(person, person.session_id)
+        return signed_out()
 
-    @login.get("/members")
-    def list_members(request: Request) -> Response:
-        return members_page(request)
+    @login.get("/account")
+    def account(request: Request) -> Response:
+        person: Person = request.state.person
+        return show(request, "account.html", person=person, sessions=access.sessions(person))
 
-    @login.post("/members")
-    def add_member(request: Request, email: Annotated[str, Form()] = "") -> Response:
-        try:
-            access.add_member(request.state.person, email)
-        except RuleViolationError as reason:
-            return members_page(request, 409, error=str(reason), email=email)
-        return RedirectResponse("/members", status_code=303)
+    @login.post("/account/sessions/end")
+    def end_all(request: Request) -> Response:
+        access.end_all_sessions(request.state.person)
+        return signed_out()
 
-    @login.post("/members/{member_id}/remove")
-    def remove_member(request: Request, member_id: str) -> Response:
-        access.remove_member(request.state.person, member_id)
-        return RedirectResponse("/members", status_code=303)
+    @login.post("/account/sessions/{session_id}/end")
+    def end_one(request: Request, session_id: str) -> Response:
+        access.end_session(request.state.person, session_id)
+        return RedirectResponse("/account", status_code=303)
 
     return login

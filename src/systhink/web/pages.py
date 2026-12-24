@@ -74,6 +74,7 @@ def make_templates(journal: Journal) -> Jinja2Templates:
         "luc": local_time,
         "markdown": render,
         "tien": money,
+        "so": lambda number: f"{number:,}".replace(",", "."),
     }
     templates.env.globals |= {
         "LEVELS": LEVELS,

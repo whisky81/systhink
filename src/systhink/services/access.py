@@ -1,40 +1,70 @@
-"""Đăng nhập bằng mã gửi qua email, và quyền của chủ app.
+"""Đăng ký và đăng nhập bằng mã gửi qua email, và quyền của chủ app.
 
-Phiên đăng nhập là một chuỗi có chữ ký, server không lưu. Chữ ký tính cả email và lúc được thêm,
-nên gỡ một người là mọi phiên của họ hết hiệu lực ngay ở request kế tiếp.
+Đăng ký và đăng nhập là một: nhập đúng mã là đã chứng minh hộp thư đó của mình. Sau đó người mới
+phải đợi chủ app duyệt, trừ khi chủ app mở đăng ký tự do.
+
+Mỗi phiên là một dòng trong database, nên đăng xuất hay khóa một người có tác dụng ngay ở request
+kế tiếp. Database chỉ giữ chữ ký của mã và của phiên. Đọc trộm nó cũng không đăng nhập được.
 """
 
 import hashlib
 import hmac
+from collections import Counter
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from systhink.domain.errors import RuleViolationError
-from systhink.domain.member import LoginCode, Member, clean_email
-from systhink.ports import Clock, IdGenerator, Mailer, Store, Transaction
+from systhink.domain.member import (
+    LoginCode,
+    LoginSession,
+    Member,
+    SignUp,
+    SignUpRule,
+    Standing,
+    Usage,
+    clean_email,
+)
+from systhink.ports import Census, Clock, IdGenerator, Mailer, MailError, Store, Transaction
 
 SESSION = timedelta(days=30)
+MAX_SESSIONS = 20
 CODE_LIFE = timedelta(minutes=10)
 MAX_ATTEMPTS = 5
-WINDOW = timedelta(hours=1)
-MAX_CODES = 5
 MIN_SECRET = 32
+
+HOUR, DAY, WEEK = timedelta(hours=1), timedelta(days=1), timedelta(days=7)
+# Số thư mỗi giờ. Đếm theo cặp email và mạng trước, để người khác khó làm bạn hết lượt.
+MAX_PER_PAIR = 5
+MAX_PER_EMAIL = 15
+MAX_PER_SOURCE = 20
+# Gmail thường gửi được khoảng 500 thư mỗi ngày. Người lạ chỉ được dùng một phần nhỏ,
+# nên họ không thể làm người đã có tài khoản mất đường đăng nhập.
+MAX_STRANGERS_A_DAY = 60
+MAX_STRANGERS_PER_SOURCE = 10
+MAX_WAITING = 200
+
 # Phạm vi dữ liệu của chủ app. Cũng là phạm vi khi chạy trên máy cá nhân, không đăng nhập.
 OWNER = "owner"
 # Phạm vi riêng của danh sách người dùng, không trùng với phạm vi của ai.
 ACCOUNTS = "accounts"
+RULE = "sign-up"
 
 
 class NotAllowedError(Exception):
     pass
 
 
+class WaitingError(Exception):
+    """Mã đúng, nhưng chủ app chưa duyệt người này."""
+
+
 @dataclass(frozen=True, slots=True)
 class Person:
     user_id: str
     email: str
-    since: str = ""
+    session_id: str = ""
 
     @property
     def is_owner(self) -> bool:
@@ -42,13 +72,42 @@ class Person:
 
 
 @dataclass(frozen=True, slots=True)
+class Row:
+    member: Member
+    devices: int
+    usage: Usage
+
+
+@dataclass(frozen=True, slots=True)
+class Overview:
+    """Trang quản trị. Ở đây không có và không được có nội dung của ai."""
+
+    rows: Sequence[Row]
+    mine: Usage
+    seen_this_week: int
+    codes_today: int
+    strangers_today: int
+    mode: SignUp
+
+    def having(self, standing: Standing) -> Sequence[Row]:
+        return [row for row in self.rows if row.member.standing is standing]
+
+    @property
+    def total(self) -> Usage:
+        everyone = [self.mine, *(row.usage for row in self.rows)]
+        return Usage(sum(u.items for u in everyone), sum(u.characters for u in everyone))
+
+
+@dataclass(frozen=True, slots=True)
 class Access:
     # Kho dữ liệu nằm trong phạm vi ACCOUNTS.
     store: Store
+    census: Census
     clock: Clock
     ids: IdGenerator
     mailer: Mailer
     new_code: Callable[[], str]
+    new_token: Callable[[], str]
     owner_email: str
     secret: str
 
@@ -58,28 +117,45 @@ class Access:
         if clean_email(self.owner_email) != self.owner_email:
             raise ValueError("SYSTHINK_OWNER_EMAIL phải viết thường và không có khoảng trắng.")
 
-    # Đăng nhập
+    # Đăng ký và đăng nhập
 
-    def request_code(self, raw_email: str) -> str:
-        """Trả về mã số của lần xin. Email lạ cũng nhận được một cái, để không lộ ai có quyền."""
+    def request_code(self, raw_email: str, source: str = "") -> str:
+        """Trả về mã số của lần xin.
+
+        Không gửi thư thì vẫn trả về như thường, để không lộ ai có tài khoản và ai bị khóa.
+        """
         email = clean_email(raw_email)
         request_id, code, now = self.ids.new_id(), self.new_code(), self.clock.now()
+        source = self._sign("source", source)
         with self.store.transaction() as tx:
             recent = []
             for old in tx.all(LoginCode):
-                if now - old.sent_at >= WINDOW:
+                if now - old.sent_at >= DAY:
                     tx.remove(old)
-                elif old.email == email:
+                else:
                     recent.append(old)
-            if self._find(tx, email) is None or len(recent) >= MAX_CODES:
+            member = _member(tx, email)
+            stranger = email != self.owner_email and not _active(member)
+            if (stranger and not _may_ask(tx, member)) or _too_many(
+                recent, email, source, now, stranger=stranger
+            ):
                 return request_id
-            tx.add(LoginCode(request_id, email, self._sign("code", request_id, code), now))
-        self.mailer.send_code(email, code)
+            signature = self._sign("code", request_id, code)
+            tx.add(LoginCode(request_id, email, source, stranger, signature, now))
+        self.mailer.send(
+            email,
+            # Không để mã trong tiêu đề: tiêu đề hiện trên màn hình khóa của điện thoại.
+            "Mã đăng nhập systhink",
+            f"Mã đăng nhập của bạn là: {code}\n\n"
+            "Mã dùng được một lần, trong 10 phút, trên đúng trình duyệt đã xin mã.\n"
+            "Nếu bạn không xin mã này thì bỏ qua thư. Đừng gửi mã cho ai, kể cả người nói là "
+            "quản trị viên.\n",
+        )
         return request_id
 
-    def sign_in(self, request_id: str, code: str) -> str | None:
+    def sign_in(self, request_id: str, code: str, device: str = "") -> str | None:
         """Trả về phiên mới, hoặc None nếu mã sai, đã dùng, quá hạn hoặc thử quá nhiều lần."""
-        now = self.clock.now()
+        now, newcomer = self.clock.now(), False
         with self.store.transaction() as tx:
             asked = tx.get(LoginCode, request_id)
             if (
@@ -91,81 +167,214 @@ class Access:
                 if asked is not None:
                     tx.replace(replace(asked, attempts=asked.attempts + 1))
                 return None
-            # Đánh dấu đã dùng thay vì xóa, để nó vẫn được tính vào số mã đã gửi trong giờ.
+            # Đánh dấu đã dùng thay vì xóa, để nó vẫn được tính vào số mã đã gửi.
             tx.replace(replace(asked, attempts=MAX_ATTEMPTS))
-            person = self._find(tx, asked.email)
-        return None if person is None else self.session_for(person)
+            if asked.email == self.owner_email:
+                return self._open(tx, OWNER, asked.email, device)
+            member = _member(tx, asked.email)
+            if member is None:
+                member, newcomer = self._register(tx, asked.email), True
+            elif member.standing is Standing.WAITING and _mode(tx) is SignUp.OPEN:
+                member = replace(member, standing=Standing.ACTIVE)
+                tx.replace(member)
+            if _active(member):
+                return self._open(tx, member.id, member.email, device)
+        if member.standing is Standing.BLOCKED:
+            return None
+        if newcomer:
+            # Thư báo hỏng thì người mới vẫn nằm trong danh sách chờ.
+            with suppress(MailError):
+                self.mailer.send(
+                    self.owner_email,
+                    "Có người xin vào systhink",
+                    f"{member.email} vừa xác nhận email và đang chờ bạn duyệt.\n"
+                    "Mở trang Quản trị để duyệt hoặc từ chối.\n",
+                )
+        raise WaitingError
 
-    def session_for(self, person: Person) -> str:
-        expires = str(int((self.clock.now() + SESSION).timestamp()))
-        return f"{person.user_id}.{expires}.{self._sign_session(person, expires)}"
+    def _register(self, tx: Transaction, email: str) -> Member:
+        mode = _mode(tx)
+        # Chủ app đóng đăng ký trong lúc người này đang mở hộp thư thì coi như chờ duyệt.
+        standing = Standing.ACTIVE if mode is SignUp.OPEN else Standing.WAITING
+        member = Member(self.ids.new_id(), email, self.clock.now(), standing)
+        tx.add(member)
+        return member
+
+    # Phiên
+
+    def _open(self, tx: Transaction, person_id: str, email: str, device: str) -> str:
+        now, mine = self.clock.now(), []
+        for old in tx.all(LoginSession):
+            if now - old.started_at >= SESSION:
+                tx.remove(old)
+            elif old.person_id == person_id:
+                mine.append(old)
+        for extra in mine[: len(mine) + 1 - MAX_SESSIONS]:
+            tx.remove(extra)
+        session_id, token = self.ids.new_id(), self.new_token()
+        signature = self._sign("session", session_id, token)
+        tx.add(LoginSession(session_id, person_id, email, signature, device, now))
+        return f"{session_id}.{token}"
 
     def person_of(self, session: str) -> Person | None:
-        user_id, _, rest = session.partition(".")
-        expires, _, signature = rest.partition(".")
-        if user_id == OWNER:
-            person: Person | None = Person(OWNER, self.owner_email)
-        else:
-            with self.store.transaction() as tx:
-                person = _as_person(tx.get(Member, user_id))
-        if person is None or not _same(signature, self._sign_session(person, expires)):
+        session_id, _, token = session.partition(".")
+        with self.store.reading() as tx:
+            found = tx.get(LoginSession, session_id)
+            if (
+                found is None
+                or not _same(found.signature, self._sign("session", session_id, token))
+                or self.clock.now() - found.started_at >= SESSION
+            ):
+                return None
+            member = None if found.person_id == OWNER else tx.get(Member, found.person_id)
+        # Đổi SYSTHINK_OWNER_EMAIL là phiên của chủ cũ hết hiệu lực.
+        still_owner = found.person_id == OWNER and found.email == self.owner_email
+        if not (still_owner or _active(member)):
             return None
-        # Chỉ đọc thời hạn sau khi biết chính app đã viết ra nó.
-        fresh = self.clock.now() < datetime.fromtimestamp(int(expires), UTC)
-        return person if fresh else None
+        if member is not None:
+            self._mark_seen(member)
+        return Person(found.person_id, found.email, session_id)
+
+    def _mark_seen(self, member: Member) -> None:
+        now = self.clock.now().replace(minute=0, second=0, microsecond=0)
+        if member.seen_at == now:
+            return
+        with self.store.transaction() as tx:
+            # Đọc lại: chủ app có thể vừa khóa người này.
+            if latest := tx.get(Member, member.id):
+                tx.replace(replace(latest, seen_at=now))
+
+    def sessions(self, person: Person) -> Sequence[LoginSession]:
+        """Mới nhất trước."""
+        with self.store.reading() as tx:
+            mine = [s for s in tx.all(LoginSession) if s.person_id == person.user_id]
+        return [s for s in reversed(mine) if self.clock.now() - s.started_at < SESSION]
+
+    def end_session(self, person: Person, session_id: str) -> None:
+        with self.store.transaction() as tx:
+            found = tx.get(LoginSession, session_id)
+            # Mã phiên của người khác thì im lặng bỏ qua, giống như không có.
+            if found is not None and found.person_id == person.user_id:
+                tx.remove(found)
+
+    def end_all_sessions(self, person: Person) -> None:
+        with self.store.transaction() as tx:
+            _end_all(tx, person.user_id)
 
     # Chỉ chủ app
 
-    def members(self, actor: Person) -> Sequence[Member]:
+    def overview(self, actor: Person) -> Overview:
+        _need_owner(actor)
+        now, usage = self.clock.now(), self.census.usage()
+        with self.store.reading() as tx:
+            members, mode = tx.all(Member), _mode(tx)
+            sessions = [s for s in tx.all(LoginSession) if now - s.started_at < SESSION]
+            codes = [code for code in tx.all(LoginCode) if now - code.sent_at < DAY]
+        devices = Counter(session.person_id for session in sessions)
+        return Overview(
+            rows=[Row(m, devices[m.id], usage.get(m.id, Usage())) for m in members],
+            mine=usage.get(OWNER, Usage()),
+            seen_this_week=sum(m.seen_at is not None and now - m.seen_at < WEEK for m in members),
+            codes_today=len(codes),
+            strangers_today=sum(code.stranger for code in codes),
+            mode=mode,
+        )
+
+    def set_sign_up(self, actor: Person, mode: SignUp) -> None:
         _need_owner(actor)
         with self.store.transaction() as tx:
-            return [member for member in tx.all(Member) if member.removed_at is None]
+            save = tx.add if tx.get(SignUpRule, RULE) is None else tx.replace
+            save(SignUpRule(RULE, mode))
 
     def add_member(self, actor: Person, raw_email: str) -> None:
         _need_owner(actor)
         email = clean_email(raw_email)
         if email == self.owner_email:
             raise RuleViolationError("Email này là chủ app, luôn vào được.")
-        now = self.clock.now()
         with self.store.transaction() as tx:
-            known = next((m for m in tx.all(Member) if m.email == email), None)
+            known = _member(tx, email)
             if known is None:
-                tx.add(Member(self.ids.new_id(), email, now))
-            elif known.removed_at is None:
+                tx.add(Member(self.ids.new_id(), email, self.clock.now(), Standing.ACTIVE))
+            elif _active(known):
                 raise RuleViolationError("Email này đã có trong danh sách.")
             else:
-                tx.replace(replace(known, added_at=now, removed_at=None))
+                tx.replace(replace(known, standing=Standing.ACTIVE))
 
-    def remove_member(self, actor: Person, member_id: str) -> None:
-        """Chặn đăng nhập. Dữ liệu của họ vẫn còn, và chủ app không xem được qua app."""
+    def approve(self, actor: Person, member_id: str) -> None:
+        """Duyệt người đang chờ, hoặc mở khóa. Họ được báo qua email."""
         _need_owner(actor)
         with self.store.transaction() as tx:
             member = tx.get(Member, member_id)
-            if member is not None and member.removed_at is None:
-                tx.replace(replace(member, removed_at=self.clock.now()))
+            if member is None or _active(member):
+                return
+            tx.replace(replace(member, standing=Standing.ACTIVE))
+        with suppress(MailError):
+            self.mailer.send(
+                member.email,
+                "Bạn vào được systhink rồi",
+                "Chủ app đã duyệt email này. Mở lại trang đăng nhập và xin một mã mới là vào "
+                "được.\n",
+            )
 
-    def _find(self, tx: Transaction, email: str) -> Person | None:
-        if email == self.owner_email:
-            return Person(OWNER, email)
-        return next((p for m in tx.all(Member) if m.email == email and (p := _as_person(m))), None)
-
-    def _sign_session(self, person: Person, expires: str) -> str:
-        return self._sign("session", person.user_id, person.email, person.since, expires)
+    def block(self, actor: Person, member_id: str) -> None:
+        """Từ chối hoặc khóa. Dữ liệu của họ vẫn còn, và chủ app không xem được qua app."""
+        _need_owner(actor)
+        with self.store.transaction() as tx:
+            member = tx.get(Member, member_id)
+            if member is not None:
+                tx.replace(replace(member, standing=Standing.BLOCKED))
+                _end_all(tx, member.id)
 
     def _sign(self, *parts: str) -> str:
-        # Không phần nào do app viết ra chứa dấu xuống dòng, nên hai bộ khác nhau ra hai chuỗi khác.
-        message = "\n".join(parts).encode("utf-8", "surrogatepass")
+        # Mỗi phần kèm độ dài, nên hai bộ khác nhau không thể ghép thành cùng một chuỗi.
+        message = "".join(f"{len(part)}:{part}" for part in parts).encode("utf-8", "surrogatepass")
         return hmac.new(self.secret.encode(), message, hashlib.sha256).hexdigest()
 
 
-def _as_person(member: Member | None) -> Person | None:
-    if member is None or member.removed_at is not None:
-        return None
-    return Person(member.id, member.email, member.added_at.isoformat())
+def _member(tx: Transaction, email: str) -> Member | None:
+    return next((member for member in tx.all(Member) if member.email == email), None)
+
+
+def _active(member: Member | None) -> bool:
+    return member is not None and member.standing is Standing.ACTIVE
+
+
+def _mode(tx: Transaction) -> SignUp:
+    rule = tx.get(SignUpRule, RULE)
+    return SignUp.APPROVAL if rule is None else rule.mode
+
+
+def _may_ask(tx: Transaction, member: Member | None) -> bool:
+    if member is not None:
+        return member.standing is Standing.WAITING
+    if _mode(tx) is SignUp.CLOSED:
+        return False
+    return sum(m.standing is Standing.WAITING for m in tx.all(Member)) < MAX_WAITING
+
+
+def _too_many(
+    recent: Sequence[LoginCode], email: str, source: str, now: datetime, *, stranger: bool
+) -> bool:
+    hour = [old for old in recent if now - old.sent_at < HOUR]
+    to_email = [old for old in hour if old.email == email]
+    strangers = [old for old in recent if old.stranger] if stranger else []
+    return (
+        len(to_email) >= MAX_PER_EMAIL
+        or sum(old.source == source for old in to_email) >= MAX_PER_PAIR
+        or sum(old.source == source for old in hour) >= MAX_PER_SOURCE
+        or len(strangers) >= MAX_STRANGERS_A_DAY
+        or sum(old.source == source for old in strangers) >= MAX_STRANGERS_PER_SOURCE
+    )
+
+
+def _end_all(tx: Transaction, person_id: str) -> None:
+    for session in tx.all(LoginSession):
+        if session.person_id == person_id:
+            tx.remove(session)
 
 
 def _same(given: str, expected: str) -> bool:
-    return hmac.compare_digest(given.encode("utf-8", "surrogatepass"), expected.encode())
+    return hmac.compare_digest(given.encode(), expected.encode())
 
 
 def _need_owner(actor: Person) -> None:

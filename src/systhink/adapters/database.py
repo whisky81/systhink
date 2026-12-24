@@ -28,13 +28,23 @@ from sqlalchemy import (
     event,
     func,
     insert,
+    literal,
     select,
     update,
 )
 from sqlalchemy.types import TypeDecorator
 
+from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import CheckIn, Intervention, Level, Outcome
-from systhink.domain.member import LoginCode, Member
+from systhink.domain.member import (
+    LoginCode,
+    LoginSession,
+    Member,
+    SignUp,
+    SignUpRule,
+    Standing,
+    Usage,
+)
 from systhink.domain.note import Note
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
@@ -75,6 +85,9 @@ class EnumValue(TypeDecorator[Enum]):
 
 
 metadata = MetaData()
+READING = "systhink_reading"
+# Chặn một tài khoản làm đầy database của mọi người. Dùng bình thường nhiều năm vẫn chưa tới.
+MAX_ROWS = 5_000
 
 
 def _table(name: str, *columns: Any, parents: tuple[str, ...] = ()) -> Table:
@@ -197,17 +210,36 @@ TABLES: Mapping[type[Any], Table] = {
         "member",
         Column("email", String(254), nullable=False),
         Column("added_at", UtcDateTime, nullable=False),
-        Column("removed_at", UtcDateTime),
+        Column("standing", EnumValue(Standing), nullable=False),
+        Column("seen_at", UtcDateTime),
         UniqueConstraint("user_id", "email", name="uq_member_email"),
     ),
     LoginCode: _table(
         "login_code",
         Column("email", String(254), nullable=False),
+        Column("source", String(64), nullable=False),
+        Column("stranger", Boolean, nullable=False),
         Column("signature", String(64), nullable=False),
         Column("sent_at", UtcDateTime, nullable=False),
         Column("attempts", Integer, nullable=False),
     ),
+    LoginSession: _table(
+        "login_session",
+        _id("person_id"),
+        Column("email", String(254), nullable=False),
+        Column("signature", String(64), nullable=False),
+        Column("device", String(60), nullable=False),
+        Column("started_at", UtcDateTime, nullable=False),
+    ),
+    SignUpRule: _table(
+        "sign_up_rule",
+        Column("mode", EnumValue(SignUp), nullable=False),
+    ),
 }
+
+
+# Bảng của phần đăng nhập, không phải thứ người dùng viết ra.
+ACCOUNT_KINDS = {Member, LoginCode, LoginSession, SignUpRule}
 
 
 def make_engine(target: Path | str) -> Engine:
@@ -241,7 +273,9 @@ def _sqlite_engine(path: Path) -> Engine:
     def begin(connection: Connection) -> None:
         # Giữ quyền ghi ngay từ đầu. Nếu không, hai yêu cầu cùng lúc có thể cùng đọc thấy
         # "mới có 2 thay đổi đang chạy" rồi cùng thêm cái thứ ba.
-        connection.exec_driver_sql("BEGIN IMMEDIATE")
+        # Lượt chỉ đọc thì không cần giữ, và nhờ vậy không phải đợi ai.
+        reading = connection.get_execution_options().get(READING)
+        connection.exec_driver_sql("BEGIN" if reading else "BEGIN IMMEDIATE")
 
     return engine
 
@@ -254,8 +288,12 @@ class SqlTransaction:
         self._user_id = user_id
 
     def add(self, entity: Entity) -> None:
+        table = TABLES[type(entity)]
+        mine = select(func.count()).where(table.c.user_id == self._user_id)
+        if self._connection.execute(mine).scalar_one() >= MAX_ROWS:
+            raise RuleViolationError(f"Mỗi loại dữ liệu chỉ chứa được {MAX_ROWS} mục.")
         values = {"user_id": self._user_id, **asdict(entity)}
-        self._connection.execute(insert(TABLES[type(entity)]).values(values))
+        self._connection.execute(insert(table).values(values))
 
     def replace(self, entity: Entity) -> None:
         table = TABLES[type(entity)]
@@ -304,3 +342,32 @@ class SqlStore:
                 key = func.hashtextextended(user_id, 0)
                 connection.execute(select(func.pg_advisory_xact_lock(key)))
             yield SqlTransaction(connection, user_id)
+
+    @contextmanager
+    def reading(self) -> Iterator[SqlTransaction]:
+        user_id = self._user()
+        engine = self._engine.execution_options(**{READING: True, "postgresql_readonly": True})
+        with engine.begin() as connection:
+            yield SqlTransaction(connection, user_id)
+
+
+class SqlCensus:
+    """Nơi duy nhất nhìn qua ranh giới giữa mọi người, nên chỉ đếm và không đọc cột nào."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def usage(self) -> Mapping[str, Usage]:
+        found: dict[str, Usage] = {}
+        engine = self._engine.execution_options(**{READING: True, "postgresql_readonly": True})
+        with engine.begin() as connection:
+            for kind, table in TABLES.items():
+                if kind in ACCOUNT_KINDS:
+                    continue
+                lengths = [func.length(column) for column in table.c if type(column.type) is Text]
+                characters = func.coalesce(func.sum(sum(lengths, literal(0))), 0)
+                query = select(table.c.user_id, func.count(), characters).group_by(table.c.user_id)
+                for user_id, items, size in connection.execute(query):
+                    old = found.get(user_id, Usage())
+                    found[user_id] = Usage(old.items + items, old.characters + size)
+        return found

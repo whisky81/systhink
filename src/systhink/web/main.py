@@ -6,10 +6,11 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI
+from sqlalchemy import Engine
 
-from systhink.adapters.database import SqlStore, make_engine
+from systhink.adapters.database import SqlCensus, SqlStore, make_engine
 from systhink.adapters.mail import GmailMailer
-from systhink.adapters.system import SystemClock, UuidGenerator, random_code
+from systhink.adapters.system import SystemClock, UuidGenerator, random_code, random_token
 from systhink.services.access import ACCOUNTS, Access
 from systhink.services.journal import Journal
 from systhink.web.app import create_app
@@ -40,6 +41,21 @@ def hosts_of(settings: Mapping[str, str]) -> list[str]:
     return [*hosts, *(settings[name] for name in VERCEL_HOSTS if settings.get(name))]
 
 
+def make_access(settings: Mapping[str, str], engine: Engine) -> Access:
+    owner_email, secret, gmail, app_password = (settings[name] for name in LOGIN_SETTINGS)
+    return Access(
+        store=SqlStore(engine, lambda: ACCOUNTS),
+        census=SqlCensus(engine),
+        clock=SystemClock(),
+        ids=UuidGenerator(),
+        mailer=GmailMailer(gmail, app_password),
+        new_code=random_code,
+        new_token=random_token,
+        owner_email=owner_email.strip().lower(),
+        secret=secret,
+    )
+
+
 def build(settings: Mapping[str, str] = os.environ) -> FastAPI:
     hosts = hosts_of(settings)
     zone = ZoneInfo(settings.get("SYSTHINK_TZ", "Asia/Ho_Chi_Minh"))
@@ -49,17 +65,9 @@ def build(settings: Mapping[str, str] = os.environ) -> FastAPI:
         # Thà không chạy còn hơn để ghi chú riêng ra Internet mà không ai hay.
         raise RuntimeError(f"Chưa đặt đủ phần đăng nhập, còn thiếu: {', '.join(missing)}.")
     engine, clock, ids = make_engine(database_of(settings)), SystemClock(), UuidGenerator()
-    access = None
-    if not missing:
-        owner_email, secret, gmail, app_password = (settings[name] for name in LOGIN_SETTINGS)
-        access = Access(
-            store=SqlStore(engine, lambda: ACCOUNTS),
-            clock=clock,
-            ids=ids,
-            mailer=GmailMailer(gmail, app_password),
-            new_code=random_code,
-            owner_email=owner_email.strip().lower(),
-            secret=secret,
-        )
+    access = None if missing else make_access(settings, engine)
     journal = Journal(SqlStore(engine, current_user), clock, ids, zone)
-    return create_app(journal, hosts, access, https=public)
+    # Có đăng nhập thì luôn đòi HTTPS. Không suy từ tên miền, vì đoán sai là cookie đi trần.
+    # Vercel tự ghi đè header này. Ở nơi khác khách có thể tự bịa ra nó, nên không được tin.
+    ip_header = "x-real-ip" if settings.get("VERCEL") else None
+    return create_app(journal, hosts, access, https=access is not None, ip_header=ip_header)

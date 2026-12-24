@@ -1,6 +1,6 @@
 # Đưa lên máy chủ
 
-Muốn dùng Vercel thì xem [vercel.md](vercel.md). Trang này dành cho máy ảo của riêng bạn.
+Cách nhận người mới và mức an toàn của đăng nhập nằm ở [vercel.md](vercel.md#4-đăng-nhập-và-thêm-người). Muốn dùng Vercel thì xem [vercel.md](vercel.md). Trang này dành cho máy ảo của riêng bạn.
 
 Một máy ảo Linux nhỏ là đủ: app, Caddy và job sao lưu chạy bằng Docker Compose.
 
@@ -66,4 +66,4 @@ Gate chạy đúng quy trình này ở mỗi PR, trong `tests/e2e/test_cloud.py`
 | Chọn | Được | Mất |
 | --- | --- | --- |
 | SQLite trên một máy | Không phải nuôi server database, sao lưu là một file | Không chạy được hai bản app song song, cập nhật có vài giây gián đoạn |
-| Phiên đăng nhập có chữ ký, server không lưu | Khởi động lại không ai bị đăng xuất | Không hủy riêng được một phiên. Mất thiết bị thì đổi `SYSTHINK_SECRET`, và mọi người phải đăng nhập lại |
+| Phiên đăng nhập nằm trong database | Đăng xuất được từng thiết bị, khóa một người có tác dụng ngay | Mỗi request đọc thêm hai dòng. Khôi phục bản sao lưu cũ cũng làm sống lại phiên cũ và người đã khóa sau đó: hãy xem lại danh sách, và đổi `SYSTHINK_SECRET` nếu cần đăng xuất tất cả |

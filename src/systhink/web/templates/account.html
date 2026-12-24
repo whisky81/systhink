@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% set tab = "data" %}
+{% block title %}Tài khoản · systhink{% endblock %}
+{% block main %}
+<h1>Tài khoản</h1>
+<p>{{ person.email }}</p>
+{% if person.is_owner %}<p><a class="button" href="/admin">Quản trị</a></p>{% endif %}
+<section>
+  <h2>Thiết bị đang đăng nhập</h2>
+  <p>Thấy thiết bị lạ thì đăng xuất mọi thiết bị, rồi đổi mật khẩu email của bạn. Ai đọc được hộp thư của bạn thì vào được đây.</p>
+  <ul class="uses">
+    {% for item in sessions %}
+    <li><span>{{ item.device }}{% if item.id == person.session_id %} (máy này){% endif %}<br><span class="meta">Từ {{ item.started_at | luc }}</span></span>
+      {% if item.id != person.session_id %}<form method="post" action="/account/sessions/{{ item.id }}/end"><button class="link">Đăng xuất</button></form>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <div class="row" hx-boost="false">
+    <form method="post" action="/logout"><button>Đăng xuất máy này</button></form>
+    <form method="post" action="/account/sessions/end"><button class="quiet">Đăng xuất mọi thiết bị</button></form>
+  </div>
+</section>
+{% endblock %}

@@ -1,12 +1,12 @@
 """Những thứ phần lõi cần từ bên ngoài. Test thay bằng bản giả có kết quả cố định."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Protocol
 
 from systhink.domain.intervention import CheckIn, Intervention
-from systhink.domain.member import LoginCode, Member
+from systhink.domain.member import LoginCode, LoginSession, Member, SignUpRule, Usage
 from systhink.domain.note import Note
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
@@ -24,6 +24,8 @@ type Entity = (
     | MapLink
     | Member
     | LoginCode
+    | LoginSession
+    | SignUpRule
 )
 
 
@@ -40,7 +42,7 @@ class MailError(Exception):
 
 
 class Mailer(Protocol):
-    def send_code(self, email: str, code: str) -> None:
+    def send(self, email: str, subject: str, text: str) -> None:
         """Chỉ trả về khi thư đã được nhận để gửi. Hỏng thì ném MailError."""
         ...
 
@@ -65,4 +67,14 @@ class Store(Protocol):
 
         Các luật đọc rồi mới ghi, nên không ai khác được ghi xen vào giữa.
         """
+        ...
+
+    def reading(self) -> AbstractContextManager[Transaction]:
+        """Chỉ đọc, không phải đợi ai đang ghi."""
+        ...
+
+
+class Census(Protocol):
+    def usage(self) -> Mapping[str, Usage]:
+        """Đếm dữ liệu của từng người, theo user_id. Không bao giờ trả về nội dung."""
         ...

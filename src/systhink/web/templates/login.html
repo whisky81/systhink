@@ -1,10 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Đăng nhập · systhink{% endblock %}
 {% block nav %}{% endblock %}
+{% block hero %}
+<section class="hero">
+  <anime-hero>{% include "_scene.html" %}</anime-hero>
+  <form class="card capture" method="post" action="/login" hx-boost="false">
+    <h1><label for="email">Vào bằng email của bạn</label></h1>
+    <div class="row">
+      <input type="email" id="email" name="email" value="{{ email }}" autocomplete="email" maxlength="254" required placeholder="ban@gmail.com">
+      <button>Gửi mã cho tôi</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
 {% block main %}
-<h1>Đăng nhập</h1>
-<form class="card" method="post" action="/login" hx-boost="false">
-  <label>Email <input type="email" name="email" value="{{ email }}" autocomplete="email" maxlength="254" required autofocus></label>
-  <button>Gửi mã cho tôi</button>
-</form>
+<p>Bạn nhận một mã 8 số qua email, không cần mật khẩu. Lần đầu dùng cũng điền ở đây để đăng ký.</p>
 {% endblock %}
