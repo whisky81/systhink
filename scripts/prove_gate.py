@@ -216,7 +216,7 @@ FAULTS = [
         f"{SRC}/adapters/database.py",
         '"BEGIN IMMEDIATE"',
         '"BEGIN"',
-        "test_two_requests_at_once_cannot_break_the_limit",
+        "test_the_second_request_waits_for_the_first",
     ),
     Fault(
         "nhập lại bị mất dữ liệu",
