@@ -554,8 +554,8 @@ FAULTS = [
         "bản dịch dài đẩy trang rộng quá màn hình",
         "screens:de",
         f"{SRC}/web/static/app.css",
-        "button, .button { max-width: 100%;",
-        "button, .button { white-space: nowrap;",
+        "line-height: 1.4; text-align: center; text-wrap: balance;",
+        "line-height: 1.4; text-align: center; white-space: nowrap;",
         "test_every_screen_looks_right",
     ),
     Fault(
@@ -579,7 +579,7 @@ FAULTS = [
         "e2e",
         f"{SRC}/web/templates/base.html",
         '<script src="{{ STATIC }}/theme.js"></script>',
-        '<script src="{{ STATIC }}/theme.js" async></script>',
+        '<script src="{{ STATIC }}/theme.js" type="module"></script>',
         "test_colours_are_there_from_the_first_moment",
     ),
     Fault(
@@ -587,7 +587,7 @@ FAULTS = [
         "e2e",
         f"{SRC}/web/static/writer.js",
         "const y = line + mark.offsetHeight + 4",
-        "const y = area.offsetHeight + mark.offsetHeight + 4",
+        "const y = 4",
         "test_the_list_opens_right_where_you_type",
     ),
     Fault(

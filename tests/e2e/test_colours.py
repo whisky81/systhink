@@ -1,11 +1,14 @@
 """Người dùng tự chọn màu của trang. Chữ có đọc được không thì xem test_screens.py."""
 
-import re
-
 from playwright.sync_api import Page, expect
 
-PAGE = "() => getComputedStyle(document.documentElement).getPropertyValue('--page')"
 BACK = "() => getComputedStyle(document.documentElement).backgroundColor"
+# Ghi lại số màu đã đặt đúng vào lúc trang bắt đầu có gì đó để hiện ra.
+WATCH = """new MutationObserver((_, watching) => {
+  if (!document.body) return;
+  window.early = document.documentElement.style.length;
+  watching.disconnect();
+}).observe(document, { childList: true, subtree: true });"""
 
 
 def choose(page: Page, name: str) -> None:
@@ -40,17 +43,13 @@ def test_a_chosen_look_stays(page: Page) -> None:
 
 
 def test_colours_are_there_from_the_first_moment(page: Page) -> None:
+    """Không có lúc nào nháy lên màu cũ rồi mới đổi."""
+    page.add_init_script(WATCH)
     page.goto("/lessons")
+    assert page.evaluate("early") == 0
     choose(page, "Rừng")
-    green = page.evaluate(PAGE)
-    # Mọi script khác chưa tới, vậy mà trang đã đúng màu: không có lúc nào nháy lên màu cũ.
-    page.route(
-        re.compile(r"/static/(?!.*theme\.js).*\.js$"),
-        lambda route: route.fulfill(body="", content_type="text/javascript"),
-    )
     page.goto("/lessons/3")
-    expect(page.get_by_role("button", name="Màu của trang")).to_be_hidden()
-    assert page.evaluate(PAGE) == green
+    assert page.evaluate("early") > 0
 
 
 def test_own_colours(page: Page) -> None:

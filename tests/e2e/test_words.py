@@ -53,6 +53,8 @@ def test_the_browser_language_is_used_when_the_country_is_unknown(
     expect(page.locator("html")).to_have_attribute("lang", LANGUAGES[code].tag)
     # Hình kéo thử được tải bản dịch riêng của nó.
     expect(page.locator("lesson-toy output")).not_to_be_empty()
+    # Hàng gợi ý có tên ghi chú, tức là chữ của người dùng chứ không phải của app.
+    page.locator(".near").evaluate("(row) => row.remove()")
     assert not re.search(
         "[ăđơưạảấầẩậắằặẹẻẽếềểệỉịọỏốồổộớờởợụủứừửựỳỷỹ]", page.locator("main").inner_text()
     )
