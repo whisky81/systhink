@@ -1,0 +1,13 @@
+<anime-map class="map notes-map" tabindex="0" role="region" aria-label="Đồ thị ghi chú">
+  <script type="application/json">{{ picture | tojson }}</script>
+  <svg viewBox="{{ scene.left }} {{ scene.top }} {{ scene.width }} {{ scene.height }}" width="{{ scene.width }}" height="{{ scene.height }}">
+    <defs><marker id="tip-plain" class="tip plain" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs>
+    {% for a in scene.arrows %}<g class="arrow plain"><path d="M{{ a.x1 }} {{ a.y1 }}Q{{ a.cx }} {{ a.cy }} {{ a.x2 }} {{ a.y2 }}" marker-end="url(#tip-plain)"/></g>
+    {% endfor %}
+    {% for item in scene.nodes %}
+    <a href="/notes/{{ item.id }}" class="node {% if loop.first %}stock{% endif %}">
+      <foreignObject x="{{ item.x - 85 }}" y="{{ item.y - 34 }}" width="170" height="68"><div class="box"><span>{{ names[item.id] }}</span></div></foreignObject>
+    </a>
+    {% endfor %}
+  </svg>
+</anime-map>

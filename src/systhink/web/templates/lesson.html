@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% set tab = "lessons" %}
 {% import "_parts.html" as parts with context %}
+{% import "_writer.html" as writing with context %}
 {% block title %}{{ LESSONS[number] }} · systhink{% endblock %}
 {% block main %}
 <h1>{{ number }}. {{ LESSONS[number] }}</h1>
@@ -17,13 +18,14 @@
 <p class="hint hot" role="status">Nút thắt: {{ bottleneck.steps | map(attribute="name") | join(", ") }}. Cả quy trình chỉ làm được {{ "%g" | format(bottleneck.rate | float) }} mỗi giờ. Sửa xong thì tìm lại, vì bước khác sẽ thành chậm nhất.</p>
 {% endif %}
 {% endif %}
+{% set find = note_finder() %}
 <h2>Ghi chú của bạn</h2>
 <form class="card" method="post" action="/notes">
   <input type="hidden" name="lesson" value="{{ number }}">
-  <label>Bạn thấy bài này ở đâu trong đời mình? <textarea name="body" rows="3" maxlength="{{ MAX_NOTE }}" required></textarea></label>
+  {{ writing.writer(rows=3, label="Bạn thấy bài này ở đâu trong đời mình?") }}
   <button>Lưu ghi chú</button>
 </form>
-{% for note in notes %}{{ parts.note_card(note, titles.get(note.problem_id)) }}{% endfor %}
+{% for note in notes %}{{ parts.note_card(note, find, titles.get(note.problem_id)) }}{% endfor %}
 <nav class="row pager" aria-label="Bài khác">
   {% if number > 1 %}<a href="/lessons/{{ number - 1 }}">Bài trước: {{ LESSONS[number - 1] }}</a>{% endif %}
   {% if number < 17 %}<a href="/lessons/{{ number + 1 }}">Bài sau: {{ LESSONS[number + 1] }}</a>{% endif %}

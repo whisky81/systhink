@@ -2,7 +2,7 @@
 
 Web app cá nhân để thực hành systems thinking trên vấn đề thật: ghi sự kiện, vẽ hệ thống, chọn một thay đổi, chờ hết độ trễ rồi mới đánh giá.
 
-Hiện tại ghi được vấn đề và sự kiện, thử một thay đổi rồi chấm nó, theo dõi cách sửa nhanh, viết ghi chú, tìm không dấu, xuất và nhập dữ liệu. Mỗi vấn đề có một bản đồ hệ thống: app tự xếp chỗ, tìm vòng lặp và gợi ý nơi bắt đầu. Trang Mô phỏng vẽ mức nước theo tháng, có và không có một thay đổi. Trang Bài học tóm tắt 17 bài và gom ghi chú theo từng bài.
+Hiện tại ghi được vấn đề và sự kiện, thử một thay đổi rồi chấm nó, theo dõi cách sửa nhanh, viết ghi chú nối với nhau kiểu Obsidian (`[[liên kết]]`, liên kết ngược, `#thẻ`, đồ thị, ghi chú hằng ngày, xuất và nhập file `.md`), tìm nhanh bằng Ctrl+K và không cần dấu, xuất và nhập dữ liệu. Mỗi vấn đề có một bản đồ hệ thống: app tự xếp chỗ, tìm vòng lặp và gợi ý nơi bắt đầu. Trang Mô phỏng vẽ mức nước theo tháng, có và không có một thay đổi. Trang Bài học tóm tắt 17 bài và gom ghi chú theo từng bài.
 
 ## Chạy
 

@@ -17,8 +17,10 @@ from systhink.domain.note import LESSONS
 from systhink.domain.snapshot import Snapshot
 from systhink.domain.system_map import Relation
 from systhink.domain.text import InvalidTitleError, clean_text
+from systhink.domain.wiki import key
 from systhink.services.journal import ChangePlan, Journal, NoteDraft
 from systhink.services.maps import Maps
+from systhink.services.notebook import Notebook
 from systhink.web.pages import read_snapshot
 from tests.support import ENGINES, START, FakeClock, SequentialIds, build_journal
 
@@ -180,3 +182,43 @@ class Drawing(FromEmpty):
 
 TestDrawing = Drawing.TestCase
 TestDrawing.settings = settings(max_examples=100, stateful_step_count=25)
+
+
+NAMES = ["a", "A", "Á", "b", "c d", "C  D"]
+BODIES = st.lists(st.sampled_from([*(f"[[{n}]]" for n in NAMES), "`[[a]]`", "[[b|x]]", "#t", "x"]))
+
+
+class Linking(FromEmpty):
+    """Đổi tên, xóa và viết lại theo mọi thứ tự mà không liên kết nào bị lạc."""
+
+    @rule(title=st.sampled_from(["", *NAMES]), body=BODIES)
+    def write(self, title: str, body: list[str]) -> None:
+        try:
+            journal.write_note(NoteDraft(" ".join(["-", *body]), title=title))
+        except RuleViolationError:
+            assert key(title) in {key(note.title) for note in journal.notes()}
+
+    @precondition(lambda _: journal.notes())
+    @rule(data=st.data(), title=st.sampled_from(["", *NAMES]))
+    def rename(self, data: st.DataObject, title: str) -> None:
+        note = data.draw(st.sampled_from(journal.notes()))
+        book = Notebook(journal)
+        before = {m.note.id for m in book.page(note.id).mentions}
+        try:
+            journal.rewrite_note(note.id, note.body, note.lesson, title)
+        except RuleViolationError:
+            assert journal.note(note.id) == note
+            return
+        after = {m.note.id for m in book.page(note.id).mentions}
+        assert not title or before <= after, "đổi tên làm mất liên kết"
+
+    @precondition(lambda _: journal.notes())
+    @rule(data=st.data())
+    def erase(self, data: st.DataObject) -> None:
+        note = data.draw(st.sampled_from(journal.notes()))
+        journal.delete_note(note.id)
+        assert all(note.id not in link for link in Notebook(journal).graph().links)
+
+
+TestLinking = Linking.TestCase
+TestLinking.settings = settings(max_examples=100, stateful_step_count=20)

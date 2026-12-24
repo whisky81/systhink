@@ -18,8 +18,9 @@ from systhink.domain.note import LESSONS
 from systhink.domain.simulation import MAX_MONEY, TOM, Scenario, compare
 from systhink.domain.snapshot import Snapshot
 from systhink.domain.system_map import MAX_NAME, SAMPLES, Relation
-from systhink.domain.text import InvalidTitleError
-from systhink.services.journal import ChangePlan, Journal, NoteDraft
+from systhink.domain.text import MAX_TITLE_LENGTH, InvalidTitleError
+from systhink.domain.wiki import by_key, name_of, tags_in
+from systhink.services.journal import ChangePlan, Journal
 from systhink.services.lookup import NotFoundError
 from systhink.services.maps import Maps, MapView
 from systhink.web.api import (
@@ -28,15 +29,14 @@ from systhink.web.api import (
     MAX_TEXT,
     Amount,
     DelayDays,
-    Lesson,
     NodeName,
-    NoteBody,
     Text,
     Title,
 )
 from systhink.web.chart import crossing, draw, money
 from systhink.web.export import to_markdown
-from systhink.web.markdown import render
+from systhink.web.markdown import Find, render
+from systhink.web.vault import Upload, pack, unpack
 
 MAX_IMPORT_BYTES = 20_000_000
 LEVELS = {
@@ -69,6 +69,10 @@ def make_templates(journal: Journal) -> Jinja2Templates:
     def local_time(moment: datetime) -> str:
         return f"{moment.astimezone(journal.zone):%H:%M, %d/%m/%Y}"
 
+    def note_finder() -> Find:
+        known = by_key(journal.notes())
+        return lambda name: known[name].id if name in known else None
+
     templates.env.filters |= {
         "ngay": lambda day: f"{day:%d/%m/%Y}",
         "luc": local_time,
@@ -77,6 +81,10 @@ def make_templates(journal: Journal) -> Jinja2Templates:
         "so": lambda number: f"{number:,}".replace(",", "."),
     }
     templates.env.globals |= {
+        "note_finder": note_finder,
+        "name_of": name_of,
+        "tags_in": tags_in,
+        "MAX_TITLE_LENGTH": MAX_TITLE_LENGTH,
         "LEVELS": LEVELS,
         "LESSONS": LESSONS,
         "OUTCOMES": OUTCOMES,
@@ -104,14 +112,6 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
 
     def problem_page(request: Request, problem_id: str, **extra: Any) -> Response:
         return show(request, "problem.html", view=journal.problem(problem_id), **extra)
-
-    def notes_page(
-        request: Request, q: str = "", lesson: int | None = None, **extra: Any
-    ) -> Response:
-        found = journal.notes(q, lesson)
-        titles = {view.problem.id: view.problem.title for view in journal.problems()}
-        values: dict[str, Any] = {"notes": found, "q": q, "lesson": lesson, "titles": titles}
-        return show(request, "notes.html", **values, **extra)
 
     def data_page(request: Request, **extra: Any) -> Response:
         return show(request, "data.html", empty=journal.export() == Snapshot(), **extra)
@@ -265,48 +265,6 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
     def delete_quick_fix(problem_id: str, use_id: str) -> Response:
         journal.delete_quick_fix(use_id)
         return RedirectResponse(f"/problems/{problem_id}#sua-nhanh", status_code=303)
-
-    # Ghi chú
-
-    @pages.get("/notes")
-    def notes(request: Request, q: str = "", lesson: str = "") -> Response:
-        # Ô chọn "mọi bài" gửi lên chuỗi rỗng.
-        return notes_page(request, q[:200], int(lesson) if lesson in map(str, LESSONS) else None)
-
-    @pages.post("/notes")
-    def write_note(
-        request: Request,
-        body: Annotated[NoteBody, Form()],
-        lesson: Annotated[Lesson | None, Form()] = None,
-        problem_id: Annotated[str | None, Form()] = None,
-    ) -> Response:
-        return act(
-            lambda: journal.write_note(NoteDraft(body, lesson, problem_id)),
-            f"/problems/{problem_id}#ghi-chu" if problem_id else "/notes",
-            lambda **extra: notes_page(request, **extra),
-        )
-
-    @pages.get("/notes/{note_id}")
-    def edit_note(request: Request, note_id: str) -> Response:
-        return show(request, "note.html", note=journal.note(note_id))
-
-    @pages.post("/notes/{note_id}")
-    def rewrite_note(
-        request: Request,
-        note_id: str,
-        body: Annotated[NoteBody, Form()],
-        lesson: Annotated[Lesson | None, Form()] = None,
-    ) -> Response:
-        return act(
-            lambda: journal.rewrite_note(note_id, body, lesson),
-            "/notes",
-            lambda **extra: show(request, "note.html", note=journal.note(note_id), **extra),
-        )
-
-    @pages.post("/notes/{note_id}/delete")
-    def delete_note(note_id: str) -> Response:
-        journal.delete_note(note_id)
-        return RedirectResponse("/notes", status_code=303)
 
     # Bản đồ
 
@@ -463,12 +421,12 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
     @pages.get("/data/systhink.json")
     def download_json() -> Response:
         content = _SNAPSHOT.dump_json(journal.export(), indent=2)
-        return _download(content, "application/json", f"systhink-{journal.today()}.json")
+        return download(content, "application/json", f"systhink-{journal.today()}.json")
 
     @pages.get("/data/systhink.md")
     def download_markdown() -> Response:
         content = to_markdown(journal.export(), journal.zone).encode()
-        return _download(content, "text/markdown", f"systhink-{journal.today()}.md")
+        return download(content, "text/markdown", f"systhink-{journal.today()}.md")
 
     @pages.post("/data/import")
     def restore(request: Request, file: Annotated[UploadFile, File()]) -> Response:
@@ -479,6 +437,21 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
             journal.restore(read_snapshot(content))
 
         return act(load, "/", lambda **extra: data_page(request, **extra))
+
+    @pages.get("/data/ghi-chu.zip")
+    def download_notes() -> Response:
+        content = pack(journal.export().notes)
+        return download(content, "application/zip", f"ghi-chu-{journal.today()}.zip")
+
+    @pages.post("/data/notes")
+    def import_notes(request: Request, files: Annotated[list[UploadFile], File()]) -> Response:
+        return act(
+            lambda: journal.import_notes(
+                unpack(Upload(f.filename or "", f.file.read(MAX_IMPORT_BYTES + 1)) for f in files)
+            ),
+            "/notes",
+            lambda **extra: data_page(request, **extra),
+        )
 
     return pages
 
@@ -541,6 +514,6 @@ def read_snapshot(content: bytes) -> Snapshot:
         raise RuleViolationError(f"File không đúng định dạng, lỗi ở {where}.") from invalid
 
 
-def _download(content: bytes, media_type: str, filename: str) -> Response:
+def download(content: bytes, media_type: str, filename: str) -> Response:
     headers = {"content-disposition": f'attachment; filename="{filename}"'}
     return Response(content, media_type=media_type, headers=headers)

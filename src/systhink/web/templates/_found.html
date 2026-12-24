@@ -1,0 +1,7 @@
+{% for note in notes %}
+<li>{% if names %}<button type="button" class="quiet" data-title="{{ note.title }}">{{ note.title }}</button>{% else %}<a href="/notes/{{ note.id }}">{{ note.title }}</a>{% endif %}</li>
+{% endfor %}
+{% for id, title in problems %}<li><a href="/problems/{{ id }}">{{ title }} <span class="meta">vấn đề</span></a></li>{% endfor %}
+{% if new and names %}<li><button type="button" class="quiet" data-title="{{ q | trim }}">{{ q | trim }} <span class="meta">chưa có, vẫn nối được</span></button></li>
+{% elif new %}<li><a href="/notes/new?title={{ q | trim | urlencode }}">Viết ghi chú “{{ q | trim }}”</a></li>
+{% elif not notes and not problems %}<li class="meta">Chưa có ghi chú nào có tên.</li>{% endif %}

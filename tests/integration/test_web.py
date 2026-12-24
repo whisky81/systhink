@@ -199,7 +199,7 @@ def test_notes_pages(client: TestClient) -> None:
     assert "Độ trễ" not in client.get("/notes?lesson=8").text.split("</form>")[-1]
     assert "Không có ghi chú nào khớp" in client.get("/notes?q=zzz").text
     assert client.get("/notes?lesson=abc").status_code == 200
-    assert ">Độ trễ</textarea>" in client.get("/notes/id-1").text
+    assert ">Độ trễ</textarea>" in client.get("/notes/id-1/edit").text
     assert "Đã sửa" in client.post("/notes/id-1", data={"body": "Đã sửa", "lesson": "1"}).text
     assert "Đã sửa" not in client.post("/notes/id-1/delete").text
 

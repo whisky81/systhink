@@ -43,7 +43,7 @@ export function build(host, moving) {
 
   const beads = [];
   const arrows = data.arrows.map((arrow) => {
-    const flow = arrow.relation === "flow";
+    const flow = arrow.relation === "flow", link = arrow.relation === "link";
     const start = place(arrow.x1, arrow.y1, 0.12), end = place(arrow.x2, arrow.y2, 0.12);
     const curve = new QuadraticBezierCurve3(start, place(arrow.cx, arrow.cy, 1.5), end);
     const color = COLORS[flow ? "flow" : arrow.loop];
@@ -53,6 +53,9 @@ export function build(host, moving) {
       head.position.copy(end);
       head.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), curve.getTangent(1));
       group.add(head);
+    }
+    // Liên kết giữa hai ghi chú không tăng cũng không giảm, nên không có dấu.
+    if (!flow && !link) {
       const sign = label(box, "span", `sign3d ${arrow.loop}${arrow.on ? "" : " dim"}`, arrow.relation === "more" ? "+" : "−");
       if (arrow.delayed) sign.dataset.late = "trễ";
       const middle = curve.getPoint(0.5).add(new Vector3(0, 0.1, 0));

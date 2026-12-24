@@ -33,6 +33,7 @@ class Note:
     lesson: int | None = None
     problem_id: str | None = None
     intervention_id: str | None = None
+    title: str = ""
 
     def __post_init__(self) -> None:
         if not self.body:

@@ -174,6 +174,7 @@ TABLES: Mapping[type[Any], Table] = {
     ),
     Note: _table(
         "note",
+        Column("title", String(200), nullable=False, server_default=""),
         Column("body", Text, nullable=False),
         Column("created_at", UtcDateTime, nullable=False),
         Column("updated_at", UtcDateTime, nullable=False),

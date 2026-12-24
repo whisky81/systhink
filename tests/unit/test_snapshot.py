@@ -110,6 +110,11 @@ ARROW = MapLink("l1", "p1", "m1", "m2", Relation.MORE)
         ({"map_nodes": (replace(NODE, name="x" * 61),)}, "m1 có tên không hợp lệ."),
         ({"map_nodes": (replace(NODE, name=" x"),)}, "m1 có tên không hợp lệ."),
         ({"notes": (Note("n1", " x", T1, T1),)}, "n1 có chữ chứa ký tự không hợp lệ."),
+        ({"notes": (Note("n1", "x", T1, T1, title="a|b"),)}, "n1 có tên không hợp lệ."),
+        (
+            {"notes": (Note("n1", "x", T1, T1, title="A"), Note("n2", "x", T1, T1, title="a"))},
+            "Có hai ghi chú trùng tên.",
+        ),
     ],
 )
 def test_bad_snapshots(change: dict[str, Any], reason: str) -> None:

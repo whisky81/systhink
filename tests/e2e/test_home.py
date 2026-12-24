@@ -83,8 +83,9 @@ def test_draw_the_map_of_lesson_16(page: Page) -> None:
 
 def test_write_then_find_a_note(page: Page) -> None:
     page.goto("/notes")
-    page.get_by_label("Viết bằng Markdown").fill("**Độ trễ** làm mình bỏ cuộc sớm")
+    page.get_by_label("Viết ghi chú").fill("**Độ trễ** làm mình bỏ cuộc sớm")
     page.get_by_role("button", name="Lưu ghi chú").click()
+    page.goto("/notes")
     page.get_by_label("Tìm, gõ không dấu cũng được").fill("do tre")
     page.get_by_role("button", name="Tìm", exact=True).click()
     expect(page.locator(".note strong").first).to_have_text("Độ trễ")
@@ -101,7 +102,10 @@ def test_download_a_backup(page: Page, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("width", WIDTHS)
-@pytest.mark.parametrize("path", ["/", "/notes", "/data", "/lessons", "/simulate", "problem"])
+@pytest.mark.parametrize(
+    "path",
+    ["/", "/notes", "/notes/new", "/data", "/lessons", "/simulate", "problem"],
+)
 def test_page_fits_the_screen(page: Page, path: str, width: int) -> None:
     page.set_viewport_size({"width": width, "height": 800})
     record(page, "W" * 200)

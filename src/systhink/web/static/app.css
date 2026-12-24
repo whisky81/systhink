@@ -182,6 +182,26 @@ anime-hero .toggle { bottom: auto; top: 1rem; }
 .key.changed { background: var(--changed); } .key.unchanged { background: var(--unchanged); }
 .numbers { border-collapse: collapse; font-variant-numeric: tabular-nums; } .numbers th, .numbers td { text-align: right; padding: .25rem .9rem; border-top: 1.5px solid var(--soft); }
 
+/* Ghi chú nối với nhau */
+.notes-map .name3d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prose .missing { color: var(--soft); text-decoration-style: dashed; }
+.hashtag { display: inline-block; padding: 0 .45rem; background: var(--tag); border-radius: 8px; text-decoration: none; overflow-wrap: anywhere; }
+.hashtag[aria-current] { outline: 2px solid var(--ink); } .tags p { display: flex; flex-wrap: wrap; gap: .4rem; }
+.starts { margin-bottom: 1rem; }
+.writer { margin-bottom: .75rem; } .writer label { margin-bottom: .4rem; }
+.writer textarea[rows="14"] { min-height: 16rem; }
+.tools:not([hidden]) { display: flex; flex-wrap: wrap; gap: .4rem; } .tools button { padding: .2rem .7rem; font-size: .875rem; box-shadow: none; }
+.names, .found { list-style: none; margin: 0; padding: 0; }
+.names:not(:empty) { margin-bottom: .5rem; border: var(--line); border-radius: 12px; overflow: hidden; }
+.names button { width: 100%; border: 0; border-radius: 0; box-shadow: none; text-align: left; overflow-wrap: anywhere; }
+.names button:focus-visible, .found a:focus-visible { outline: none; background: var(--go); color: var(--on-go); }
+.preview:not(:empty) { margin-top: .75rem; padding: .25rem .9rem; border: 2px dashed var(--soft); border-radius: 12px; }
+#tim-nhanh { width: min(34rem, calc(100vw - 2rem)); margin-top: 12vh; padding: .9rem; color: var(--ink); background: var(--card); border: var(--line); border-radius: 18px; box-shadow: 5px 5px 0 var(--shadow); }
+#tim-nhanh::backdrop { background: rgb(20 27 77 / .45); }
+.found { max-height: 50vh; overflow-y: auto; margin-top: .5rem; }
+.found a { display: block; padding: .55rem .7rem; border-radius: 10px; text-decoration: none; font-weight: 700; overflow-wrap: anywhere; }
+.found a:hover { background: var(--tag); }
+
 @media (max-width: 36rem) {
   .top { flex-wrap: wrap; gap: .1rem 1rem; }
   .top nav { gap: 0; margin: 0 -.45rem; }
