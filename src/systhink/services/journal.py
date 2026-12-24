@@ -85,6 +85,10 @@ class Journal:
     def today(self) -> date:
         return self.clock.now().astimezone(self.zone).date()
 
+    def wipe(self) -> None:
+        with self.store.transaction() as tx:
+            tx.wipe()
+
     # Vấn đề và sự kiện
 
     def create_problem(self, title: str, happened_now: bool = False) -> Problem:

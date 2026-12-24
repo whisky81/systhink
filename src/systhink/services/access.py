@@ -1,7 +1,7 @@
 """Đăng ký và đăng nhập bằng mã gửi qua email, và quyền của chủ app.
 
-Đăng ký và đăng nhập là một: nhập đúng mã là đã chứng minh hộp thư đó của mình. Sau đó người mới
-phải đợi chủ app duyệt, trừ khi chủ app mở đăng ký tự do.
+Đăng ký và đăng nhập là một: nhập đúng mã là đã chứng minh hộp thư đó của mình, và vào được ngay.
+Chủ app có thể đổi sang duyệt từng người, hoặc không nhận người mới.
 
 Mỗi phiên là một dòng trong database, nên đăng xuất hay khóa một người có tác dụng ngay ở request
 kế tiếp. Database chỉ giữ chữ ký của mã và của phiên. Đọc trộm nó cũng không đăng nhập được.
@@ -20,12 +20,14 @@ from systhink.domain.member import (
     LoginCode,
     LoginSession,
     Member,
+    OwnerMail,
     SignUp,
     SignUpRule,
     Standing,
     Usage,
     clean_email,
 )
+from systhink.domain.text import clean_text
 from systhink.ports import Census, Clock, IdGenerator, Mailer, MailError, Store, Transaction
 
 SESSION = timedelta(days=30)
@@ -44,6 +46,15 @@ MAX_PER_SOURCE = 20
 MAX_STRANGERS_A_DAY = 60
 MAX_STRANGERS_PER_SOURCE = 10
 MAX_WAITING = 200
+# Nhắn chủ app cũng tốn hạn mức Gmail đó.
+MAX_MAILS_PER_PERSON = 3
+MAX_MAILS_A_DAY = 30
+MAX_MESSAGE = 2_000
+
+# Trình duyệt đang mở app báo lại mỗi 30 giây (static/presence.js). Lỡ một nhịp vẫn tính là còn.
+ONLINE = timedelta(seconds=75)
+# Không ghi database ở mọi request.
+MARK_EVERY = timedelta(seconds=20)
 
 # Phạm vi dữ liệu của chủ app. Cũng là phạm vi khi chạy trên máy cá nhân, không đăng nhập.
 OWNER = "owner"
@@ -96,6 +107,13 @@ class Overview:
     def total(self) -> Usage:
         everyone = [self.mine, *(row.usage for row in self.rows)]
         return Usage(sum(u.items for u in everyone), sum(u.characters for u in everyone))
+
+
+@dataclass(frozen=True, slots=True)
+class Online:
+    email: str
+    devices: int
+    is_owner: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,18 +249,21 @@ class Access:
         still_owner = found.person_id == OWNER and found.email == self.owner_email
         if not (still_owner or _active(member)):
             return None
-        if member is not None:
-            self._mark_seen(member)
+        self._mark_seen(found)
         return Person(found.person_id, found.email, session_id)
 
-    def _mark_seen(self, member: Member) -> None:
-        now = self.clock.now().replace(minute=0, second=0, microsecond=0)
-        if member.seen_at == now:
+    def _mark_seen(self, session: LoginSession) -> None:
+        now = self.clock.now()
+        if session.seen_at is not None and now - session.seen_at < MARK_EVERY:
             return
+        hour = now.replace(minute=0, second=0, microsecond=0)
         with self.store.transaction() as tx:
-            # Đọc lại: chủ app có thể vừa khóa người này.
-            if latest := tx.get(Member, member.id):
+            # Đọc lại cả hai: phiên có thể vừa bị đăng xuất, và người này vừa bị khóa.
+            if latest := tx.get(LoginSession, session.id):
                 tx.replace(replace(latest, seen_at=now))
+            member = tx.get(Member, session.person_id)
+            if member is not None and member.seen_at != hour:
+                tx.replace(replace(member, seen_at=hour))
 
     def sessions(self, person: Person) -> Sequence[LoginSession]:
         """Mới nhất trước."""
@@ -261,7 +282,54 @@ class Access:
         with self.store.transaction() as tx:
             _end_all(tx, person.user_id)
 
+    def leave(self, person: Person, typed_email: str, wipe: Callable[[], None]) -> None:
+        """Xóa hẳn một tài khoản. wipe xóa dữ liệu của người đang đăng nhập."""
+        if person.is_owner:
+            raise RuleViolationError("Chủ app không tự xóa tài khoản được.")
+        if clean_email(typed_email) != person.email:
+            raise RuleViolationError("Email gõ vào chưa khớp với tài khoản này.")
+        # Đóng mọi thiết bị trước, để không máy nào ghi thêm sau khi đã xóa. Bỏ tên khỏi danh sách
+        # sau cùng: lỡ hỏng giữa chừng thì họ vẫn đăng nhập lại và xóa tiếp được.
+        self.end_all_sessions(person)
+        wipe()
+        with self.store.transaction() as tx:
+            if member := tx.get(Member, person.user_id):
+                tx.remove(member)
+
+    def write_owner(self, person: Person, raw_text: str) -> None:
+        """Người dùng không thấy địa chỉ của chủ app. Chủ app bấm trả lời là tới người dùng."""
+        text, now = clean_text(raw_text), self.clock.now()
+        if not text or len(text) > MAX_MESSAGE:
+            raise RuleViolationError(f"Lời nhắn cần có chữ và dài tối đa {MAX_MESSAGE} ký tự.")
+        with self.store.transaction() as tx:
+            today = []
+            for old in tx.all(OwnerMail):
+                if now - old.sent_at >= DAY:
+                    tx.remove(old)
+                else:
+                    today.append(old)
+            mine = sum(old.person_id == person.user_id for old in today)
+            if mine >= MAX_MAILS_PER_PERSON or len(today) >= MAX_MAILS_A_DAY:
+                raise RuleViolationError("Hôm nay đã hết lượt nhắn. Hãy thử lại vào ngày mai.")
+            tx.add(OwnerMail(self.ids.new_id(), person.user_id, now))
+        self.mailer.send(
+            self.owner_email,
+            "Người dùng systhink nhắn bạn",
+            f"{person.email} viết:\n\n{text}\n\n"
+            "Bấm trả lời là thư tới thẳng người này, và họ sẽ thấy địa chỉ của bạn.\n",
+            reply_to=person.email,
+        )
+
     # Chỉ chủ app
+
+    def online(self, actor: Person) -> Sequence[Online]:
+        """Ai đang mở app. Không đụng tới dữ liệu của họ."""
+        _need_owner(actor)
+        now = self.clock.now()
+        with self.store.reading() as tx:
+            here = [s for s in tx.all(LoginSession) if s.seen_at and now - s.seen_at < ONLINE]
+        devices = Counter((s.email, s.person_id == OWNER) for s in here)
+        return [Online(email, count, mine) for (email, mine), count in devices.items()]
 
     def overview(self, actor: Person) -> Overview:
         _need_owner(actor)
@@ -341,7 +409,7 @@ def _active(member: Member | None) -> bool:
 
 def _mode(tx: Transaction) -> SignUp:
     rule = tx.get(SignUpRule, RULE)
-    return SignUp.APPROVAL if rule is None else rule.mode
+    return SignUp.OPEN if rule is None else rule.mode
 
 
 def _may_ask(tx: Transaction, member: Member | None) -> bool:

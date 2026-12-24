@@ -10,7 +10,13 @@ from fastapi.templating import Jinja2Templates
 
 from systhink.domain.errors import RuleViolationError
 from systhink.ports import MailError
-from systhink.services.access import CODE_LIFE, SESSION, Access, Person, WaitingError
+from systhink.services.access import (
+    CODE_LIFE,
+    SESSION,
+    Access,
+    Person,
+    WaitingError,
+)
 
 COOKIE = "systhink_session"
 # Giữ mã số của lần xin mã. Mã trong thư chỉ dùng được trên trình duyệt đã xin nó.
@@ -92,6 +98,16 @@ def shower(templates: Jinja2Templates) -> Callable[..., HTMLResponse]:
     return show
 
 
+def signed_out(*, secure: bool) -> Response:
+    response = RedirectResponse("/login", status_code=303)
+    response.delete_cookie(
+        cookie_name(COOKIE, secure=secure), httponly=True, secure=secure, samesite="lax"
+    )
+    # Dọn cả bản sao trang mà trình duyệt đang giữ, để bấm nút quay lại không thấy gì.
+    response.headers["clear-site-data"] = '"cache"'
+    return response
+
+
 def make_login(
     access: Access, templates: Jinja2Templates, *, secure: bool, ip_header: str | None
 ) -> APIRouter:
@@ -148,32 +164,15 @@ def make_login(
     def waiting_page(request: Request) -> Response:
         return show(request, "waiting.html")
 
-    def signed_out() -> Response:
-        response = RedirectResponse("/login", status_code=303)
-        forget(response, session_cookie)
-        # Dọn cả bản sao trang mà trình duyệt đang giữ, để bấm nút quay lại không thấy gì.
-        response.headers["clear-site-data"] = '"cache"'
-        return response
-
     @login.post("/logout")
     def sign_out(request: Request) -> Response:
         person: Person = request.state.person
         access.end_session(person, person.session_id)
-        return signed_out()
+        return signed_out(secure=secure)
 
-    @login.get("/account")
-    def account(request: Request) -> Response:
-        person: Person = request.state.person
-        return show(request, "account.html", person=person, sessions=access.sessions(person))
-
-    @login.post("/account/sessions/end")
-    def end_all(request: Request) -> Response:
-        access.end_all_sessions(request.state.person)
-        return signed_out()
-
-    @login.post("/account/sessions/{session_id}/end")
-    def end_one(request: Request, session_id: str) -> Response:
-        access.end_session(request.state.person, session_id)
-        return RedirectResponse("/account", status_code=303)
+    @login.get("/here")
+    def still_here() -> Response:
+        """Trình duyệt báo là app còn mở. Việc ghi giờ nằm ở chỗ kiểm tra phiên."""
+        return Response(status_code=204)
 
     return login

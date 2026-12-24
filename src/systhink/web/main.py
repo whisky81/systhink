@@ -3,6 +3,7 @@
 import os
 from collections.abc import Mapping
 from pathlib import Path
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI
@@ -29,6 +30,11 @@ VERCEL_HOSTS = ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL", "VERCEL_UR
 
 def database_of(settings: Mapping[str, str]) -> Path | str:
     if address := settings.get("DATABASE_URL"):
+        if settings.get("VERCEL") and not urlsplit(address).password:
+            # Neon tạo bằng "OIDC tokens" thì địa chỉ không kèm mật khẩu, và app không nối được.
+            raise RuntimeError(
+                "DATABASE_URL không có mật khẩu. Hãy tạo lại database mà không chọn OIDC tokens."
+            )
         return address
     if settings.get("VERCEL"):
         # Ổ đĩa của Vercel mất sau mỗi lần chạy. File SQLite ở đó sẽ âm thầm làm mất ghi chú.

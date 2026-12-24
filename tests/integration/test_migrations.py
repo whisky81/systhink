@@ -21,6 +21,7 @@ ALL = {
     "login_code",
     "login_session",
     "sign_up_rule",
+    "owner_mail",
 }
 
 

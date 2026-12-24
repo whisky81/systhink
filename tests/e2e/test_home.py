@@ -8,7 +8,7 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e.steps import record
 
-WIDTHS = [360, 1200]
+WIDTHS = [320, 390, 1280]
 
 
 def test_record_a_problem(page: Page) -> None:
@@ -131,3 +131,13 @@ def test_run_tom_with_and_without_the_transfer(page: Page) -> None:
     expect(page.get_by_role("heading", level=2).first).to_have_text(
         "Sau 12 tháng, thay đổi này không tạo ra khác biệt"
     )
+
+
+def test_the_whole_chart_fits_a_phone(page: Page) -> None:
+    page.set_viewport_size({"width": 390, "height": 780})
+    page.goto("/simulate")
+    # Trước đây nửa sau của biểu đồ nằm ngoài màn hình, mà không có dấu hiệu nào là kéo được.
+    box = page.locator(".plot svg").bounding_box()
+    assert box is not None
+    assert box["x"] >= 0
+    assert box["x"] + box["width"] <= 390

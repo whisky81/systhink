@@ -42,6 +42,17 @@ a { color: inherit; text-underline-offset: .2em; }
 .top nav { display: flex; gap: .25rem; }
 .top nav a { white-space: nowrap; padding: .35rem .7rem; border-radius: 99px; }
 .top .admin { margin-left: auto; padding: .2rem .8rem; border: 2px solid var(--ink); border-radius: 99px; font-size: .95rem; }
+.top .admin svg, .mail svg { width: 1.15rem; height: .95rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; vertical-align: -.1em; }
+.top .admin svg { margin-right: .4rem; }
+.mail { display: inline-grid; place-items: center; width: 2.2rem; height: 1.8rem; border: 2px solid var(--ink); border-radius: 99px; vertical-align: middle; }
+.start ol { padding-left: 1.4rem; } .start li { margin-bottom: .5rem; }
+.start .done { color: var(--soft); list-style-type: "✓ "; } .start .done strong { font-weight: 500; }
+textarea.tall { min-height: 9rem; }
+.card form + .meta { margin-top: .9rem; }
+.live { background: var(--hint); }
+.now::before { content: ""; display: inline-block; width: .8rem; height: .8rem; margin-right: .5rem; border: 2px solid var(--ink); border-radius: 50%; background: light-dark(#1fbf74, #4be3a0); }
+.now strong { font-size: 1.8rem; line-height: 1; }
+.chips { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin: 0 0 .75rem; }
 .top nav a[aria-current], .top .admin[aria-current] { background: var(--tag); }
 
 .hero { position: relative; border-bottom: var(--line); padding: 10.5rem 1rem 2rem; overflow: hidden; }
@@ -203,6 +214,8 @@ anime-hero .toggle { bottom: auto; top: 1rem; }
 .found a:hover, .found button:hover { background: var(--tag); }
 
 @media (max-width: 36rem) {
+  /* Cả biểu đồ vừa một màn hình. Chữ lớn lên để bù lại, còn từng con số thì xem ở bảng. */
+  .plot svg { min-width: 0; } .plot .tick { font-size: 22px; } .plot .line { stroke-width: 5; } .tip-box { display: none; }
   .top { flex-wrap: wrap; gap: .1rem 1rem; }
   .top nav { gap: 0; margin: 0 -.45rem; }
   .top nav a { padding: .35rem .45rem; font-size: .95rem; }
@@ -217,3 +230,4 @@ anime-hero .toggle { bottom: auto; top: 1rem; }
 }
 @media (prefers-reduced-motion: reduce) { button:active, .button:active { transform: none; } }
 
+@media (max-width: 22rem) { .top nav a { padding: .35rem .3rem; font-size: .85rem; } }

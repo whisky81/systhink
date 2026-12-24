@@ -18,4 +18,14 @@
     <form method="post" action="/account/sessions/end"><button class="quiet">Đăng xuất mọi thiết bị</button></form>
   </div>
 </section>
+{% if not person.is_owner %}
+<details {% if error %}open{% endif %}>
+  <summary>Xóa tài khoản</summary>
+  <form class="card" method="post" action="/account/delete" hx-boost="false">
+    <p>Xóa mọi vấn đề, bản đồ và ghi chú của bạn, và <strong>không lấy lại được</strong>. Muốn giữ một bản thì <a href="/data">tải dữ liệu về</a> trước.</p>
+    <label>Gõ {{ person.email }} để xác nhận <input type="email" name="email" maxlength="254" autocomplete="off" required></label>
+    <button class="quiet hot">Xóa vĩnh viễn</button>
+  </form>
+</details>
+{% endif %}
 {% endblock %}

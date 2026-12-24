@@ -40,6 +40,7 @@ from systhink.domain.member import (
     LoginCode,
     LoginSession,
     Member,
+    OwnerMail,
     SignUp,
     SignUpRule,
     Standing,
@@ -88,6 +89,8 @@ metadata = MetaData()
 READING = "systhink_reading"
 # Chặn một tài khoản làm đầy database của mọi người. Dùng bình thường nhiều năm vẫn chưa tới.
 MAX_ROWS = 5_000
+# Mỗi loại dữ liệu. Khoảng 5 triệu chữ, hơn mười lần một cuốn tiểu thuyết dài.
+MAX_CHARACTERS = 5_000_000
 
 
 def _table(name: str, *columns: Any, parents: tuple[str, ...] = ()) -> Table:
@@ -231,16 +234,22 @@ TABLES: Mapping[type[Any], Table] = {
         Column("signature", String(64), nullable=False),
         Column("device", String(60), nullable=False),
         Column("started_at", UtcDateTime, nullable=False),
+        Column("seen_at", UtcDateTime),
     ),
     SignUpRule: _table(
         "sign_up_rule",
         Column("mode", EnumValue(SignUp), nullable=False),
     ),
+    OwnerMail: _table(
+        "owner_mail",
+        _id("person_id"),
+        Column("sent_at", UtcDateTime, nullable=False),
+    ),
 }
 
 
 # Bảng của phần đăng nhập, không phải thứ người dùng viết ra.
-ACCOUNT_KINDS = {Member, LoginCode, LoginSession, SignUpRule}
+ACCOUNT_KINDS = {Member, LoginCode, LoginSession, SignUpRule, OwnerMail}
 
 
 def make_engine(target: Path | str) -> Engine:
@@ -289,17 +298,20 @@ class SqlTransaction:
     def __init__(self, connection: Connection, user_id: str) -> None:
         self._connection = connection
         self._user_id = user_id
+        self._written: set[Table] = set()
 
     def add(self, entity: Entity) -> None:
         table = TABLES[type(entity)]
         mine = select(func.count()).where(table.c.user_id == self._user_id)
         if self._connection.execute(mine).scalar_one() >= MAX_ROWS:
             raise RuleViolationError(f"Mỗi loại dữ liệu chỉ chứa được {MAX_ROWS} mục.")
+        self._written.add(table)
         values = {"user_id": self._user_id, **asdict(entity)}
         self._connection.execute(insert(table).values(values))
 
     def replace(self, entity: Entity) -> None:
         table = TABLES[type(entity)]
+        self._written.add(table)
         self._connection.execute(
             update(table).where(*self._mine(table, entity.id)).values(asdict(entity))
         )
@@ -322,8 +334,27 @@ class SqlTransaction:
         rows = self._connection.execute(query.order_by(table.c.seq)).mappings()
         return [kind(**row) for row in rows]
 
+    def wipe(self) -> None:
+        kinds = {table: kind for kind, table in TABLES.items()}
+        # Bảng con trước, vì khóa ngoại không cho xóa bảng cha khi còn con.
+        for table in reversed(metadata.sorted_tables):
+            if kinds[table] not in ACCOUNT_KINDS:
+                self._connection.execute(delete(table).where(table.c.user_id == self._user_id))
+
+    def check_room(self) -> None:
+        """Gọi một lần ở cuối. Ai cũng đăng ký được, nên một người không được chiếm hết chỗ."""
+        for table in self._written:
+            query = select(_characters(table)).where(table.c.user_id == self._user_id)
+            if self._connection.execute(query).scalar_one() > MAX_CHARACTERS:
+                raise RuleViolationError("Bạn đã dùng hết chỗ lưu. Hãy tải dữ liệu về rồi xóa bớt.")
+
     def _mine(self, table: Table, entity_id: str) -> tuple[ColumnElement[bool], ...]:
         return table.c.user_id == self._user_id, table.c.id == entity_id
+
+
+def _characters(table: Table) -> ColumnElement[int]:
+    lengths = [func.length(column) for column in table.c if type(column.type) is Text]
+    return func.coalesce(func.sum(sum(lengths, literal(0))), 0)
 
 
 def _columns(kind: type[Any]) -> list[Column[Any]]:
@@ -344,7 +375,9 @@ class SqlStore:
                 # SQLite khóa cả file ở BEGIN IMMEDIATE. Với Postgres chỉ cần khóa theo từng người.
                 key = func.hashtextextended(user_id, 0)
                 connection.execute(select(func.pg_advisory_xact_lock(key)))
-            yield SqlTransaction(connection, user_id)
+            mine = SqlTransaction(connection, user_id)
+            yield mine
+            mine.check_room()
 
     @contextmanager
     def reading(self) -> Iterator[SqlTransaction]:
@@ -367,9 +400,8 @@ class SqlCensus:
             for kind, table in TABLES.items():
                 if kind in ACCOUNT_KINDS:
                     continue
-                lengths = [func.length(column) for column in table.c if type(column.type) is Text]
-                characters = func.coalesce(func.sum(sum(lengths, literal(0))), 0)
-                query = select(table.c.user_id, func.count(), characters).group_by(table.c.user_id)
+                counts = func.count(), _characters(table)
+                query = select(table.c.user_id, *counts).group_by(table.c.user_id)
                 for user_id, items, size in connection.execute(query):
                     old = found.get(user_id, Usage())
                     found[user_id] = Usage(old.items + items, old.characters + size)
