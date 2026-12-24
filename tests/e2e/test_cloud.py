@@ -101,7 +101,8 @@ def test_restore_on_a_clean_machine(tmp_path: Path) -> None:
         assert bindings.strip() == "{}"
 
         with old.visitor() as visitor:
-            assert visitor.get("/").headers["location"] == "/login"
+            assert "17 bài học" in visitor.get("/").text
+            assert visitor.get("/data").headers["location"] == "/login"
             session = old.owner_session()
             visitor.cookies.set(SESSION_COOKIE, session)
             assert visitor.post("/problems", data={"title": "Mang sang máy mới"}).status_code == 303

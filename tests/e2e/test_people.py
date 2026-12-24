@@ -40,11 +40,11 @@ def address(site: Site) -> Iterator[str]:
 
 
 @pytest.fixture
-def sign_up(browser: Browser, site: Site, address: str) -> Iterator[Open]:
-    """Đăng ký và đăng nhập là một. Mỗi người một trình duyệt riêng, cỡ điện thoại."""
+def visit(browser: Browser, address: str) -> Iterator[Callable[[], Page]]:
+    """Mỗi lần gọi là một khách mới, trên một trình duyệt riêng cỡ điện thoại."""
     contexts, errors = [], []
 
-    def open_app(email: str) -> Page:
+    def open_app() -> Page:
         context = browser.new_context(
             base_url=address, viewport={"width": 390, "height": 780}, reduced_motion="reduce"
         )
@@ -53,14 +53,6 @@ def sign_up(browser: Browser, site: Site, address: str) -> Iterator[Open]:
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         page.goto("/")
-        page.get_by_label("Vào bằng email của bạn").fill(email)
-        page.get_by_role("button", name="Gửi mã cho tôi").click()
-        code = page.get_by_label("Mã 8 số")
-        expect(code).to_be_focused()
-        assert site.mailer.sent[-1][0] == email
-        code.fill(site.mailer.sent[-1][1])
-        page.get_by_role("button", name="Vào", exact=True).click()
-        expect(page.get_by_label("Chuyện gì vừa hỏng?")).to_be_visible()
         return page
 
     yield open_app
@@ -69,11 +61,69 @@ def sign_up(browser: Browser, site: Site, address: str) -> Iterator[Open]:
     assert [error for error in errors if "409" not in error] == []
 
 
+def give_email(site: Site, page: Page, email: str) -> None:
+    """Đăng ký và đăng nhập là một."""
+    page.get_by_label("Vào bằng email của bạn").fill(email)
+    page.get_by_role("button", name="Gửi mã cho tôi").click()
+    code = page.get_by_label("Mã 8 số")
+    expect(code).to_be_focused()
+    assert site.mailer.sent[-1][0] == email
+    code.fill(site.mailer.sent[-1][1])
+    page.get_by_role("button", name="Vào", exact=True).click()
+
+
+@pytest.fixture
+def sign_up(site: Site, visit: Callable[[], Page]) -> Open:
+    def open_app(email: str) -> Page:
+        page = visit()
+        page.get_by_role("link", name="Đăng nhập").first.click()
+        give_email(site, page, email)
+        expect(page.get_by_label("Chuyện gì vừa hỏng?")).to_be_visible()
+        return page
+
+    return open_app
+
+
+def test_read_first_and_sign_in_only_to_write(site: Site, visit: Callable[[], Page]) -> None:
+    page = visit()
+    page.get_by_role("link", name="Đọc bài đầu tiên").click()
+    page.get_by_role("link", name="Bài sau").click()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("2.")
+    expect(page.locator("lesson-toy output")).not_to_be_empty()
+    page.get_by_role("link", name="Đăng nhập để ghi chú").click()
+    give_email(site, page, FRIEND)
+    # Quay lại đúng bài đang đọc dở, ngay chỗ viết.
+    expect(page.get_by_role("heading", level=1)).to_contain_text("2.")
+    page.get_by_label("Bạn thấy bài này ở đâu trong đời mình?").fill("Ở chỗ làm")
+    page.get_by_role("button", name="Lưu ghi chú").click()
+    expect(page.locator(".note")).to_contain_text("Ở chỗ làm")
+
+
+def test_visitors_are_counted_live(site: Site, sign_up: Open, visit: Callable[[], Page]) -> None:
+    owner = sign_up(OWNER_EMAIL)
+    owner.clock.install()
+    owner.goto("/admin")
+    guests = owner.locator("[data-live] .guest strong")
+    # Máy này đã xem trang đầu như một khách trước khi đăng nhập, nên đợi lượt đó hết hạn.
+    site.clock.current += timedelta(minutes=2)
+    owner.clock.fast_forward(10_000)
+    expect(guests).to_have_text("0")
+    guest = visit()
+    with guest.expect_response("**/here"):
+        guest.goto("/lessons/3")
+    owner.clock.fast_forward(10_000)
+    expect(guests).to_have_text("1")
+    guest.close()
+    site.clock.current += timedelta(minutes=2)
+    owner.clock.fast_forward(10_000)
+    expect(guests).to_have_text("0")
+
+
 def test_the_dashboard_follows_who_is_here(site: Site, sign_up: Open) -> None:
     owner = sign_up(OWNER_EMAIL)
     owner.clock.install()
     owner.goto("/admin")
-    count = owner.locator("[data-live] strong")
+    count = owner.locator("[data-live] .now:not(.guest) strong")
     expect(count).to_have_text("1")
 
     friend = sign_up(FRIEND)

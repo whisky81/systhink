@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.member import (
+    Guest,
     LoginCode,
     LoginSession,
     Member,
@@ -55,11 +56,16 @@ MAX_MESSAGE = 2_000
 ONLINE = timedelta(seconds=75)
 # Không ghi database ở mọi request.
 MARK_EVERY = timedelta(seconds=20)
+# Ai cũng giả làm khách được. Đếm sai một chút thì được, làm đầy database thì không.
+MAX_GUESTS = 500
+MAX_GUESTS_PER_SOURCE = 10
 
 # Phạm vi dữ liệu của chủ app. Cũng là phạm vi khi chạy trên máy cá nhân, không đăng nhập.
 OWNER = "owner"
 # Phạm vi riêng của danh sách người dùng, không trùng với phạm vi của ai.
 ACCOUNTS = "accounts"
+# Khách ở riêng một phạm vi, nên khách đông tới đâu cũng không giữ chỗ của người đang đăng nhập.
+GUESTS = "guests"
 RULE = "sign-up"
 
 
@@ -118,8 +124,9 @@ class Online:
 
 @dataclass(frozen=True, slots=True)
 class Access:
-    # Kho dữ liệu nằm trong phạm vi ACCOUNTS.
+    # Kho dữ liệu nằm trong phạm vi ACCOUNTS, và phạm vi GUESTS.
     store: Store
+    guests: Store
     census: Census
     clock: Clock
     ids: IdGenerator
@@ -236,6 +243,9 @@ class Access:
 
     def person_of(self, session: str) -> Person | None:
         session_id, _, token = session.partition(".")
+        if not token:
+            # Khách không có phiên. Không hỏi database thì bài học vẫn mở được cả khi database nghỉ.
+            return None
         with self.store.reading() as tx:
             found = tx.get(LoginSession, session_id)
             if (
@@ -320,7 +330,40 @@ class Access:
             reply_to=person.email,
         )
 
+    # Khách
+
+    def guest_here(self, network: str, agent: str) -> None:
+        """Ghi nhận một khách đang mở app, không cần cookie và không giữ địa chỉ mạng của họ."""
+        now = self.clock.now()
+        day = now.date().isoformat()
+        source = self._sign("guest-source", day, network)
+        guest = Guest(self._sign("guest", day, network, agent)[:32], source, now)
+        with self.guests.reading() as tx:
+            known = tx.get(Guest, guest.id)
+        if known is not None and now - known.seen_at < MARK_EVERY:
+            return
+        with self.guests.transaction() as tx:
+            here = []
+            for old in tx.all(Guest):
+                if now - old.seen_at >= ONLINE:
+                    tx.remove(old)
+                else:
+                    here.append(old)
+            if any(old.id == guest.id for old in here):
+                tx.replace(guest)
+            elif (
+                len(here) < MAX_GUESTS
+                and sum(old.source == source for old in here) < MAX_GUESTS_PER_SOURCE
+            ):
+                tx.add(guest)
+
     # Chỉ chủ app
+
+    def guests_online(self, actor: Person) -> int:
+        _need_owner(actor)
+        now = self.clock.now()
+        with self.guests.reading() as tx:
+            return sum(now - guest.seen_at < ONLINE for guest in tx.all(Guest))
 
     def online(self, actor: Person) -> Sequence[Online]:
         """Ai đang mở app. Không đụng tới dữ liệu của họ."""

@@ -37,6 +37,7 @@ from sqlalchemy.types import TypeDecorator
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import CheckIn, Intervention, Level, Outcome
 from systhink.domain.member import (
+    Guest,
     LoginCode,
     LoginSession,
     Member,
@@ -245,11 +246,16 @@ TABLES: Mapping[type[Any], Table] = {
         _id("person_id"),
         Column("sent_at", UtcDateTime, nullable=False),
     ),
+    Guest: _table(
+        "guest",
+        Column("source", String(64), nullable=False),
+        Column("seen_at", UtcDateTime, nullable=False),
+    ),
 }
 
 
 # Bảng của phần đăng nhập, không phải thứ người dùng viết ra.
-ACCOUNT_KINDS = {Member, LoginCode, LoginSession, SignUpRule, OwnerMail}
+ACCOUNT_KINDS = {Member, LoginCode, LoginSession, SignUpRule, OwnerMail, Guest}
 
 
 def make_engine(target: Path | str) -> Engine:

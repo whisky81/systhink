@@ -11,7 +11,7 @@
 {% block main %}
 {% set waiting, active, blocked = view.having(Standing.WAITING), view.having(Standing.ACTIVE), view.having(Standing.BLOCKED) %}
 <h1>Quản trị</h1>
-<section class="card live" data-live hx-get="/admin/live" hx-trigger="live">{% include "_live.html" %}</section>
+<section class="card live" data-live hx-get="/admin/live" hx-sync="this:drop" hx-trigger="live">{% include "_live.html" %}</section>
 <dl class="tiles">
   <div><dt>Tài khoản</dt><dd>{{ active | length }}</dd></div>
   <div><dt>Vào trong 7 ngày</dt><dd>{{ view.seen_this_week }}</dd></div>
@@ -20,6 +20,9 @@
   <div><dt>Trong đó cho người lạ</dt><dd>{{ view.strangers_today }}<small> / {{ MAX_STRANGERS }}</small></dd></div>
   <div><dt>Mục đang lưu</dt><dd>{{ view.total.items | so }}</dd></div>
 </dl>
+{% if place.app or place.database %}
+<p {% if place.apart %}class="hint hot"{% else %}class="meta"{% endif %}>App chạy ở {{ place.app_name or "nơi chưa rõ" }}, database ở {{ place.database_name or "nơi chưa rõ" }}.{% if place.apart %} Hai nơi xa nhau nên mỗi trang chờ lâu hơn. Cách chuyển database nằm trong docs/vercel.md, mục “App chạy ở nước nào”.{% endif %}</p>
+{% endif %}
 <p class="meta">Trang này chỉ đếm, không đọc nội dung của ai, và app không có chỗ nào cho bạn mở dữ liệu của người khác. Riêng người giữ mật khẩu database thì vẫn đọc trực tiếp được, nên hãy nói trước điều đó với người dùng.</p>
 {% if waiting %}
 <section class="card">

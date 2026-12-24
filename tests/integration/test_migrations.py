@@ -22,6 +22,7 @@ ALL = {
     "login_session",
     "sign_up_rule",
     "owner_mail",
+    "guest",
 }
 
 

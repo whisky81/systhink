@@ -5,9 +5,10 @@
 <h1>Nhập mã trong email</h1>
 <p>Mở hộp thư của bạn và tìm thư “Mã đăng nhập systhink”. Hãy xem cả mục Spam.</p>
 <form class="card" method="post" action="/login/code" hx-boost="false">
+  <input type="hidden" name="lesson" value="{{ lesson }}">
   <label>Mã 8 số <input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus></label>
   <button>Vào</button>
 </form>
 <p class="meta">Mã dùng được một lần, trong 10 phút, trên đúng trình duyệt này. Không ai của systhink hỏi mã của bạn.</p>
-<p>Không thấy thư? <a href="/login">Xin mã khác</a>. Mỗi giờ chỉ có vài mã, và email bị khóa thì không nhận được.</p>
+<p>Không thấy thư? <a href="/login{% if lesson %}?lesson={{ lesson }}{% endif %}">Xin mã khác</a>. Mỗi giờ chỉ có vài mã, và email bị khóa thì không nhận được.</p>
 {% endblock %}

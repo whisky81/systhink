@@ -52,6 +52,22 @@ function wrap(button) {
   suggest(area);
 }
 
+const peek = () => document.getElementById("xem-nhanh");
+let asked = 0;
+/** Chạm một ghi chú trên đồ thị thì đọc được ngay, không phải rời đồ thị. */
+async function open(link) {
+  const box = peek(), turn = ++asked;
+  const answer = await fetch(`${new URL(link.href).pathname}/peek`).catch(() => null);
+  // Hết phiên đăng nhập hoặc mất mạng: mở trang như một liên kết thường, trang đó sẽ nói rõ.
+  if (!answer?.ok || answer.redirected) return location.assign(link.href);
+  const page = await answer.text();
+  if (turn !== asked || !box.isConnected) return;
+  // HTML này do máy chủ dựng và đã lọc, giống trang của chính ghi chú đó.
+  box.innerHTML = page;
+  if (!box.open) box.showModal();
+  box.scrollTop = 0;
+}
+
 document.addEventListener("input", ({ target }) => { if (target.matches("textarea[data-wiki]")) suggest(target); });
 
 document.addEventListener("click", (event) => {
@@ -64,6 +80,12 @@ document.addEventListener("click", (event) => {
     event.stopPropagation();
     openFinder();
   } else if (event.target === finder()) finder().close();
+  else if (event.target === peek() || event.target.closest("[data-close]")) peek().close();
+  else if (event.target.closest(".notes-map a, #xem-nhanh [data-peek]") && !(event.ctrlKey || event.metaKey || event.shiftKey)) {
+    event.preventDefault();
+    event.stopPropagation();
+    open(event.target.closest("a"));
+  }
 }, true);
 
 document.addEventListener("keydown", (event) => {

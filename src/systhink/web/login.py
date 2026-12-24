@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from systhink.domain.errors import RuleViolationError
+from systhink.domain.note import LESSONS
 from systhink.ports import MailError
 from systhink.services.access import (
     CODE_LIFE,
@@ -30,9 +31,12 @@ SYSTEMS = (
     ("Mac OS", "Mac"),
     ("Linux", "Linux"),
 )
-# Chỉ những địa chỉ này mở được khi chưa đăng nhập. Mọi trang thêm sau này tự động bị khóa.
+# Chỉ những địa chỉ trong hai danh sách này mở được khi chưa đăng nhập, ghi đủ từng địa chỉ. Mọi
+# trang thêm sau này tự động bị khóa.
 OPEN_PATHS = {"/login", "/login/code", "/login/waiting", "/healthz"}
 OPEN_FOLDER = "/static/"
+# Khách đọc được, còn người đã đăng nhập thì thấy thêm phần của mình.
+GUEST_PATHS = {"/", "/here", "/simulate", "/lessons", *(f"/lessons/{n}" for n in LESSONS)}
 
 # Không có giá trị mặc định: quên đặt thì báo lỗi, thay vì đọc nhầm dữ liệu của ai đó.
 _user: ContextVar[str] = ContextVar("systhink_user")
@@ -51,8 +55,20 @@ def acting_as(user_id: str) -> Iterator[None]:
         _user.reset(token)
 
 
+def is_guest() -> bool:
+    """Trang dành cho khách phải hỏi câu này trước khi đọc dữ liệu. Quên hỏi thì current_user báo
+    lỗi, chứ không bao giờ trả về dữ liệu của người khác."""
+    return _user.get(None) is None
+
+
 def is_open(path: str) -> bool:
     return path in OPEN_PATHS or path.startswith(OPEN_FOLDER)
+
+
+def lesson_of(raw: str) -> str:
+    """Bài đang đọc dở trước khi đăng nhập. Chỉ nhận đúng một số bài, nên không ai mượn được nó để
+    chuyển người dùng sang trang khác."""
+    return raw if raw in map(str, LESSONS) else ""
 
 
 def cookie_name(name: str, *, secure: bool) -> str:
@@ -125,27 +141,38 @@ def make_login(
         response.delete_cookie(name, httponly=True, secure=secure, samesite="lax")
 
     @login.get("/login")
-    def login_page(request: Request) -> Response:
-        return show(request, "login.html")
+    def login_page(request: Request, lesson: str = "") -> Response:
+        return show(request, "login.html", lesson=lesson_of(lesson))
 
     @login.post("/login")
-    def ask_for_code(request: Request, email: Annotated[str, Form()] = "") -> Response:
+    def ask_for_code(
+        request: Request,
+        email: Annotated[str, Form()] = "",
+        lesson: Annotated[str, Form()] = "",
+    ) -> Response:
+        typed = {"email": email, "lesson": lesson_of(lesson)}
         try:
             request_id = access.request_code(email, network_of(request, ip_header))
         except RuleViolationError as reason:
-            return show(request, "login.html", 409, error=str(reason), email=email)
+            return show(request, "login.html", 409, error=str(reason), **typed)
         except MailError as reason:
-            return show(request, "login.html", 502, error=str(reason), email=email)
-        response = RedirectResponse("/login/code", status_code=303)
+            return show(request, "login.html", 502, error=str(reason), **typed)
+        back = f"?lesson={typed['lesson']}" if typed["lesson"] else ""
+        response = RedirectResponse(f"/login/code{back}", status_code=303)
         remember(response, asked_cookie, request_id, CODE_LIFE.total_seconds())
         return response
 
     @login.get("/login/code")
-    def code_page(request: Request) -> Response:
-        return show(request, "code.html")
+    def code_page(request: Request, lesson: str = "") -> Response:
+        return show(request, "code.html", lesson=lesson_of(lesson))
 
     @login.post("/login/code")
-    def sign_in(request: Request, code: Annotated[str, Form()] = "") -> Response:
+    def sign_in(
+        request: Request,
+        code: Annotated[str, Form()] = "",
+        lesson: Annotated[str, Form()] = "",
+    ) -> Response:
+        lesson = lesson_of(lesson)
         asked = request.cookies.get(asked_cookie, "")
         try:
             session = access.sign_in(asked, code, device_of(request))
@@ -154,8 +181,10 @@ def make_login(
             forget(response, asked_cookie)
             return response
         if session is None:
-            return show(request, "code.html", 401, error="Mã không đúng hoặc đã hết hạn.")
-        response = RedirectResponse("/", status_code=303)
+            values = {"error": "Mã không đúng hoặc đã hết hạn.", "lesson": lesson}
+            return show(request, "code.html", 401, **values)
+        goto = f"/lessons/{lesson}#ghi-chu" if lesson else "/"
+        response = RedirectResponse(goto, status_code=303)
         remember(response, session_cookie, session, SESSION.total_seconds())
         forget(response, asked_cookie)
         return response
@@ -171,8 +200,11 @@ def make_login(
         return signed_out(secure=secure)
 
     @login.get("/here")
-    def still_here() -> Response:
-        """Trình duyệt báo là app còn mở. Việc ghi giờ nằm ở chỗ kiểm tra phiên."""
+    def still_here(request: Request) -> Response:
+        """Trình duyệt báo là app còn mở. Người đã đăng nhập thì chỗ kiểm tra phiên đã ghi giờ."""
+        if is_guest():
+            agent = request.headers.get("user-agent", "")
+            access.guest_here(network_of(request, ip_header), agent)
         return Response(status_code=204)
 
     return login

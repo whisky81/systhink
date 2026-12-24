@@ -1,9 +1,10 @@
 """Chứng minh gate bắt được lỗi: cấy từng lỗi vào một bản sao rồi đòi đúng lớp đó phải đỏ.
 
 Một gate luôn xanh trông giống hệt một gate tốt. File này phân biệt hai trường hợp đó.
-    python scripts/prove_gate.py            mọi lỗi
-    python scripts/prove_gate.py --no-e2e   bỏ qua lỗi cần Docker
-    python scripts/prove_gate.py --anchors  chỉ kiểm rằng vẫn còn đủ chỗ để cấy
+    python scripts/prove_gate.py              mọi lỗi
+    python scripts/prove_gate.py --no-e2e     bỏ qua lỗi cần Docker
+    python scripts/prove_gate.py --shard 1/3  một phần ba số lỗi, để CI chia ra nhiều máy
+    python scripts/prove_gate.py --anchors    chỉ kiểm rằng vẫn còn đủ chỗ để cấy
 """
 
 import os
@@ -143,6 +144,49 @@ FAULTS = [
         "setInterval(refresh, REFRESH);",
         "",
         "test_the_dashboard_follows_who_is_here",
+    ),
+    Fault(
+        "khách được xem như chủ app",
+        "integration",
+        f"{SRC}/web/app.py",
+        """GUEST_PATHS:
+                    return await call_next(request)""",
+        """GUEST_PATHS:
+                    with acting_as(OWNER):
+                        return await call_next(request)""",
+        "test_a_visitor_sees_nothing_of_anyone",
+    ),
+    Fault(
+        "khách giả làm đầy database",
+        "integration",
+        f"{SRC}/services/access.py",
+        "len(here) < MAX_GUESTS",
+        "len(here) >= 0",
+        "test_fake_visitors_cannot_fill_the_database",
+    ),
+    Fault(
+        "đăng nhập xong bị đưa sang trang khác",
+        "integration",
+        f"{SRC}/web/login.py",
+        'return raw if raw in map(str, LESSONS) else ""',
+        "return raw",
+        "test_nobody_can_choose_where_a_sign_in_leads",
+    ),
+    Fault(
+        "chạm vào đảo mà không đọc được ghi chú",
+        "e2e",
+        f"{SRC}/web/static/3d/map.js",
+        "if (tapped >= 0) links[tapped].click();",
+        "",
+        "test_tap_a_note_in_the_graph_to_read_it",
+    ),
+    Fault(
+        "chữ trong hình bài học tràn ra ngoài",
+        "e2e",
+        f"{SRC}/web/templates/lessons/8.html",
+        '<text data-p="total" x="180"',
+        '<text data-p="total" x="60"',
+        "test_words_stay_inside_their_pictures",
     ),
     Fault(
         "bỏ qua chế độ chờ duyệt",
@@ -418,6 +462,9 @@ def plant_and_run(fault: Fault) -> str | None:
         env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
         # Tên riêng cho từng lỗi, vì các lỗi e2e chạy cùng lúc.
         env["SYSTHINK_IMAGE"] = f"systhink:prove-{FAULTS.index(fault)}"
+        if fault.evidence.startswith(("test_", "Test")):
+            # Lớp đầy đủ cũng chạy bài test này, nên nó đỏ là lớp đỏ. Khỏi chạy lại mọi bài khác.
+            env["PYTEST_ADDOPTS"] = f"-k {fault.evidence}"
         result = subprocess.run(
             ["scripts/gate.sh", fault.layer],
             cwd=copy,
@@ -442,12 +489,20 @@ def lost_anchors() -> list[str]:
     ]
 
 
+def chosen() -> list[Fault]:
+    faults = [f for f in FAULTS if f.layer not in {"e2e", "postgres"} or "--no-e2e" not in sys.argv]
+    if "--shard" not in sys.argv:
+        return faults
+    part, parts = map(int, sys.argv[sys.argv.index("--shard") + 1].split("/"))
+    # Xếp theo lớp trước khi chia, nên máy nào cũng nhận phần lỗi chậm bằng nhau.
+    return sorted(faults, key=lambda fault: fault.layer)[part - 1 :: parts]
+
+
 def main() -> int:
     if "--anchors" in sys.argv:
         print("\n".join(lost := lost_anchors()))
         return int(bool(lost))
-    faults = [f for f in FAULTS if f.layer not in {"e2e", "postgres"} or "--no-e2e" not in sys.argv]
-    missed = 0
+    faults, missed = chosen(), 0
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
         for fault, problem in zip(faults, pool.map(plant_and_run, faults), strict=True):
             missed += problem is not None

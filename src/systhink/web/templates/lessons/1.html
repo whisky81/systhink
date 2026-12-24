@@ -1,0 +1,24 @@
+{% import "lessons/_parts.html" as p %}
+<p>Vấn đề khó chịu nhất hiếm khi là vấn đề mới. Nó là chuyện cũ quay lại: vừa dọn xong đã bừa, vừa trả nợ xong đã lại thiếu. Phản xạ thường gặp là lần sau cố hơn, và lần sau nữa vẫn y như vậy.</p>
+<p>Một chuyện lặp lại nghĩa là có thứ gì đó đang đều đặn sinh ra nó. Tư duy hệ thống là thói quen đi tìm thứ đó, thay vì dọn hậu quả hết lần này tới lần khác.</p>
+{% call p.figure(250, "Tảng băng. Phần nổi là sự kiện: hết tiền lần này. Phần chìm gồm khuôn mẫu: tháng nào cũng hết, và dưới cùng là cấu trúc: chỉ có một tài khoản.", "Mắt chỉ thấy phần nổi. Phần chìm mới là thứ đẩy nó lên.", "iceberg") %}
+<rect class="f-water" x="0" y="78" width="360" height="172" rx="8"/>
+<path class="o f-card" d="M180 14L224 78H136z"/><path class="o f-tag" d="M136 78H224L268 118L294 168L242 232L128 236L64 172L96 112z"/>
+<path class="goal" d="M66 156H286"/>
+<text class="l" x="240" y="40">Sự kiện</text>
+<text class="l s" x="240" y="58">hết tiền lần này</text>
+<text class="l s" x="12" y="60">nhìn thấy</text>
+<text x="180" y="112">Khuôn mẫu</text>
+<text class="s" x="180" y="131">tháng nào cũng hết</text>
+<text x="180" y="182">Cấu trúc</text>
+<text class="s" x="180" y="201">chỉ có một tài khoản</text>
+<rect class="f-water" data-p="cover" x="0" y="78" width="360" height="0"/>
+<text class="l on-water" x="12" y="98">bị khuất</text>
+{% endcall %}
+<h2>Ba tầng của cùng một chuyện</h2>
+<p>Lấy một người cứ gần tới ngày lương là cạn túi. Nhìn riêng tháng này, đó là một <strong>sự kiện</strong>. Lật lại thấy tháng nào cũng thế, đó là một <strong>khuôn mẫu</strong>. Hỏi tiếp vì sao tháng nào cũng thế thì chạm tới <strong>cấu trúc</strong>: mọi đồng tiền nằm chung một tài khoản, nhìn thấy là tiêu được, và chẳng có gì chặn lại.</p>
+<p>Ở tầng sự kiện, bạn vay bạn bè vài trăm nghìn để qua ngày. Ở tầng khuôn mẫu, bạn biết trước tuần cuối tháng sẽ căng nên chuẩn bị tinh thần. Chỉ ở tầng cấu trúc, ví dụ tách tiền nhà sang chỗ khác ngay hôm nhận lương, thì tháng sau chuyện mới không xảy ra.</p>
+<h2>Vì sao ai cũng dừng ở phần nổi</h2>
+<p>Sự kiện ồn ào và đòi xử lý ngay, còn cấu trúc thì im lặng. Xử lý sự kiện cũng cho cảm giác đã làm được việc. Cái mất là lần sau bạn lại trả đúng từng ấy công sức, và không ai cộng các lần đó lại cho bạn thấy.</p>
+{% call p.rule() %}Chuyện gì xảy ra tới lần thứ hai thì đừng chỉ sửa nữa. Đặt hai lần cạnh nhau và xem ngay trước đó có gì giống nhau. Nguyên nhân thường nằm ở đấy.{% endcall %}
+{% call p.in_app() %}Một <a href="/">vấn đề</a> đã xảy ra từ hai lần thì phải điền phần “ngay trước đó” mới đóng được. App đặt các lần cạnh nhau cho bạn so.{% endcall %}

@@ -1,0 +1,17 @@
+{% import "lessons/_parts.html" as p %}
+<p>Anna làm thiết kế, chín tiếng một ngày, và tuần nào cũng kết thúc với một dãy dự án dang dở. Kết luận của cô nghe rất hợp lý: mình cần làm nhiều giờ hơn.</p>
+<p>Trước khi tin, hãy vẽ đường đi của một dự án.</p>
+{% call p.figure(178, "Bốn bước của một dự án theo ngày. Nhận yêu cầu 1 ngày, thiết kế 1 ngày, chờ khách duyệt 7 ngày, làm file cuối 1 ngày.", "Mười ngày cho một dự án. Anna làm ba ngày, bảy ngày còn lại là chờ.", "anna") %}
+<path class="axis" d="M120 14V152"/>
+<text class="r s" x="112" y="36">Nhận yêu cầu</text><rect class="o f-tag" data-p="bar" x="120" y="24" width="19" height="24" rx="5"/><text class="l s" data-p="days" x="145" y="36">1 ngày</text><text class="r s" x="112" y="70">Thiết kế</text><rect class="o f-tag" data-p="bar" x="139" y="58" width="19" height="24" rx="5"/><text class="l s" data-p="days" x="164" y="70">1 ngày</text><text class="r" x="112" y="104">Chờ duyệt</text><rect class="o f-hot" data-p="bar" x="158" y="92" width="133" height="24" rx="5"/><text data-p="days" x="224.5" y="104">7 ngày</text><text class="r s" x="112" y="138">Làm file cuối</text><rect class="o f-tag" data-p="bar" x="291" y="126" width="19" height="24" rx="5"/><text class="l s" data-p="days" x="316" y="138">1 ngày</text>
+<text class="s" x="120" y="166">ngày 0</text>
+<text class="s" data-p="end" x="310" y="166">ngày 10</text>
+{% endcall %}
+<h2>Đây là một quy trình, nên hãy tìm nút thắt</h2>
+<p>Ba bước của Anna mất chừng một ngày mỗi bước. Bước duyệt mất một tuần, và nó không nằm trong tay cô. Làm thêm giờ chỉ khiến các bản thiết kế tới chỗ chờ nhanh hơn, rồi nằm đó.</p>
+<p>Trong lúc chờ, cô nhận dự án mới để khỏi ngồi không. Mỗi dự án mới lại tới xếp hàng ở đúng chỗ ấy. Danh sách dang dở dài ra không phải vì cô chậm, mà vì cô bắt đầu nhanh hơn tốc độ khách duyệt.</p>
+<h2>Sửa ở chỗ chờ</h2>
+<p>Anna đổi hai việc. Một là đặt lịch cuộc gọi duyệt ngay ngày nhận dự án, nên khách đã giữ sẵn giờ. Hai là không nhận thêm khi đang có ba dự án chờ duyệt.</p>
+<p>Việc thứ hai trông như tự bớt thu nhập. Thật ra số dự án <em>hoàn thành</em> mỗi tháng không giảm, vì nó do khâu duyệt quyết định. Cái cô bỏ đi là số dự án <em>đang mở</em>, cùng với việc phải nhớ chúng. Giới hạn số pull request đang chờ review trong một nhóm lập trình là cùng ý đó.</p>
+{% call p.rule() %}Đặt giới hạn cho số việc đang chờ, và lo khâu chờ từ ngày đầu.{% endcall %}
+{% call p.in_app() %}App chỉ cho ba thay đổi chạy cùng lúc. Bản đồ mẫu Anna có vòng lặp này, và ô tìm nút thắt ở bài 8 dùng được cho mọi quy trình.{% endcall %}

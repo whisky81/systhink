@@ -1,0 +1,24 @@
+{% import "lessons/_parts.html" as p %}
+<p>Hệ thống nào đáng quan tâm cũng có nhiều kết nối hơn số thứ bạn giữ được trong đầu. Đưa nó ra giấy thì mắt làm thay trí nhớ. Chỉ cần một tờ giấy và chừng mười phút.</p>
+{% call p.figure(232, "Tiền tiết kiệm ở giữa. Lương và làm thêm ở bên trái làm nó tăng. Tiền nhà, ăn ngoài và nợ thẻ ở bên phải làm nó giảm. Ăn ngoài làm nợ thẻ tăng. Tiền tiết kiệm giảm thì nợ thẻ tăng, tạo thành một vòng lặp.", "Dấu cộng: cái này tăng thì cái kia tăng. Dấu trừ: cái này tăng thì cái kia giảm. Màu hồng là vòng lặp.", "trace") %}
+<path data-p="arrow" data-from="luong" data-to="tiet" class="way" d="M91 62L118 90"/><path data-p="arrow" data-from="them" data-to="tiet" class="way" d="M91 162L118 134"/><path data-p="arrow" data-from="nha" data-to="tiet" class="way" d="M264 46L228 86"/><path data-p="arrow" data-from="an" data-to="tiet" class="way" d="M264 112H242"/><path data-p="arrow" data-from="an" data-to="no" class="way" d="M308 131V160"/><path data-p="arrow" data-from="no" data-to="tiet" class="way loop" d="M264 176Q236 168 214 138"/><path data-p="arrow" data-from="tiet" data-to="no" class="way loop" d="M176 138Q190 208 262 192"/>
+<g data-item="luong"><rect class="o f-card" x="8" y="31" width="84" height="34" rx="10"/><text x="50" y="48">Lương</text></g><g data-item="them"><rect class="o f-card" x="8" y="159" width="84" height="34" rx="10"/><text x="50" y="176">Làm thêm</text></g><g data-item="tiet"><rect class="o f-go" x="122" y="90" width="116" height="44" rx="10"/><text class="on-go" x="180" y="112">Tiền tiết kiệm</text></g><g data-item="nha"><rect class="o f-card" x="266" y="15" width="84" height="34" rx="10"/><text x="308" y="32">Tiền nhà</text></g><g data-item="an"><rect class="o f-card" x="266" y="95" width="84" height="34" rx="10"/><text x="308" y="112">Ăn ngoài</text></g><g data-item="no"><rect class="o f-hot" x="266" y="163" width="84" height="34" rx="10"/><text x="308" y="180">Nợ thẻ</text></g>
+<text x="112" y="68">+</text>
+<text x="112" y="156">+</text>
+<text x="238" y="56">−</text>
+<text x="253" y="99">−</text>
+<text x="322" y="146">+</text>
+<text x="244" y="150">−</text>
+<text x="196" y="200">−</text>
+<text class="s" x="50" y="14">làm tăng</text>
+<text class="s" x="308" y="220">làm giảm</text>
+{% endcall %}
+<h2>Năm bước</h2>
+<ol><li><strong>Giữa trang</strong>, viết lượng bạn muốn thay đổi. Nên là thứ đếm được, như tiền tiết kiệm hay số giờ ngủ.</li><li><strong>Bên trái</strong>, viết mọi thứ làm nó tăng. <strong>Bên phải</strong>, viết mọi thứ làm nó giảm.</li><li><strong>Vẽ mũi tên</strong> từ mỗi mục tới mọi thứ nó tác động, kể cả tới những mục khác trên trang. Đây là bước hay bị làm vội nhất.</li><li><strong>Lần theo mũi tên</strong>. Đường nào quay về nơi nó bắt đầu là một vòng lặp, hãy đánh dấu lại.</li><li><strong>Khoanh mục có nhiều mũi tên đi ra nhất</strong>. Đó là chỗ đáng thử đầu tiên.</li></ol>
+<h2>Đọc bản đồ ở trên</h2>
+<p>Tiết kiệm cạn thì phải quẹt thẻ, nợ thẻ tăng thì tiền lãi ăn vào tiết kiệm, tiết kiệm lại cạn hơn. Đó là một vòng củng cố chạy theo hướng xấu, và danh sách thu chi thông thường không cho bạn thấy nó.</p>
+<p>Mục có nhiều mũi tên đi ra nhất ở bên phải là ăn ngoài: nó vừa rút tiết kiệm, vừa đẩy nợ thẻ lên. Tiền nhà có thể lớn hơn nhiều, nhưng chỉ có một mũi tên và khó đổi trong tháng này.</p>
+<h2>Mũi tên ở đây khác liên kết giữa hai ghi chú</h2>
+<p>Mũi tên trên bản đồ là một lời khẳng định: cái này đổi thì cái kia đổi theo, tăng hoặc giảm. Khẳng định thì có thể sai, và kiểm tra được. Liên kết trong ghi chú chỉ nói hai ý có liên quan. Nếu không trả lời được “tăng hay giảm” thì nên viết nó thành ghi chú, chưa nên vẽ thành mũi tên.</p>
+{% call p.rule() %}Vẽ xong mà không thấy vòng lặp nào thì thường là còn thiếu mũi tên. Hỏi thêm: khi mục ở giữa thay đổi, điều gì khác đổi theo?{% endcall %}
+{% call p.in_app() %}Mở một <a href="/">vấn đề</a> rồi chọn Bản đồ. App tự tìm vòng lặp và tự xếp hạng chỗ nên bắt đầu.{% endcall %}

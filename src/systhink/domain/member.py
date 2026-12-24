@@ -77,6 +77,16 @@ class OwnerMail:
 
 
 @dataclass(frozen=True, slots=True)
+class Guest:
+    """Một trình duyệt chưa đăng nhập đang mở app. Chỉ có chữ ký đổi mỗi ngày, không có địa chỉ
+    mạng, nên không dùng để nhận ra ai được."""
+
+    id: str
+    source: str
+    seen_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class SignUpRule:
     """Chỉ có tối đa một dòng."""
 

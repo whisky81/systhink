@@ -16,7 +16,7 @@ from systhink.web.markdown import render
 MAX_QUERY = 200
 
 
-def make_notebook(notebook: Notebook, templates: Jinja2Templates) -> APIRouter:
+def make_notebook(notebook: Notebook, templates: Jinja2Templates) -> APIRouter:  # noqa: PLR0915
     pages = APIRouter(include_in_schema=False)
     journal = notebook.journal
 
@@ -56,19 +56,25 @@ def make_notebook(notebook: Notebook, templates: Jinja2Templates) -> APIRouter:
         return RedirectResponse("/notes", status_code=303)
 
     @pages.post("/notes")
-    def write_note(
+    def write_note(  # noqa: PLR0913, PLR0917
         request: Request,
         body: Annotated[NoteBody, Form()],
         title: Annotated[str, Form()] = "",
         lesson: Annotated[Lesson | None, Form()] = None,
         problem_id: Annotated[str | None, Form()] = None,
+        stay: Annotated[bool, Form()] = False,
     ) -> Response:
+        """stay: viết ngay dưới bài học thì lưu xong vẫn ở lại bài đó."""
         try:
             note = journal.write_note(NoteDraft(body, lesson, problem_id, title=title))
         except (RuleViolationError, InvalidTitleError) as reason:
             values = {"title": title, "body": body, "lesson": lesson}
             return editor(request, None, 409, error=str(reason), **values)
-        goto = f"/problems/{problem_id}#ghi-chu" if problem_id else f"/notes/{note.id}"
+        goto = f"/notes/{note.id}"
+        if problem_id:
+            goto = f"/problems/{problem_id}#ghi-chu"
+        elif stay and lesson:
+            goto = f"/lessons/{lesson}#ghi-chu"
         return RedirectResponse(goto, status_code=303)
 
     @pages.get("/notes/new")
@@ -116,6 +122,11 @@ def make_notebook(notebook: Notebook, templates: Jinja2Templates) -> APIRouter:
         page = notebook.page(note_id)
         titles = problem_titles()
         return show(request, "note.html", page=page, titles=titles, **_drawing(page.graph))
+
+    @pages.get("/notes/{note_id}/peek")
+    def peek(request: Request, note_id: str) -> Response:
+        """Mảnh trang hiện khi chạm một ghi chú trên đồ thị."""
+        return show(request, "_peek.html", page=notebook.page(note_id), titles=problem_titles())
 
     @pages.get("/notes/{note_id}/edit")
     def edit_note(request: Request, note_id: str) -> Response:

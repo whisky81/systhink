@@ -1,10 +1,41 @@
 {% extends "base.html" %}{% set tab = "lessons" %}
-{% block title %}Bài học · systhink{% endblock %}
+{% block title %}{% if is_guest() %}systhink: tìm ra thứ khiến chuyện cũ cứ quay lại{% else %}Bài học · systhink{% endif %}{% endblock %}
+{% block hero %}
+{% if is_guest() %}
+<section class="hero">
+  <anime-hero>{% include "_scene.html" %}</anime-hero>
+  <div class="card capture">
+    <h1>Chuyện cũ cứ quay lại?</h1>
+    <p>17 bài học ngắn, hình nào cũng kéo thử được, để bạn tìm ra thứ đang tạo ra nó. Không cần tài khoản.</p>
+    <p class="row"><a class="button" href="/lessons/1">Đọc bài đầu tiên</a> <a class="button quiet" href="/simulate">Chạy mô phỏng</a></p>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
 {% block main %}
-<header class="page"><h1>17 bài học</h1> <a class="button quiet" href="/simulate">Mô phỏng</a></header>
-<ol class="lessons">
-  {% for number, name in LESSONS.items() %}
-  <li><a href="/lessons/{{ number }}">{{ name }}</a>{% if used[number] %} <span class="meta">{{ used[number] }} ghi chú</span>{% endif %}</li>
+<header class="page">
+  {% if is_guest() %}<h2>17 bài học</h2>{% else %}<h1>17 bài học</h1> <a class="button quiet" href="/simulate">Mô phỏng</a>{% endif %}
+</header>
+<lesson-trail>
+{% for title, numbers in PARTS %}
+<h2>{{ title }}</h2>
+<ol class="trail">
+  {% for number in numbers %}
+  <li data-lesson="{{ number }}"><a href="/lessons/{{ number }}">
+    <span class="number">{{ number }}</span>
+    <strong>{{ LESSONS[number] }}</strong>
+    <span class="hook">{{ HOOKS[number] }}</span>
+    {% if written[number] %}<span class="tag">{{ written[number] }} ghi chú</span>{% endif %}
+  </a></li>
   {% endfor %}
 </ol>
+{% endfor %}
+</lesson-trail>
+{% if is_guest() %}
+<section class="card">
+  <h2>Có một chuyện cứ lặp lại với bạn?</h2>
+  <p>Khi muốn ghi nó lại, vẽ thành bản đồ và thử một thay đổi, bạn đăng nhập bằng email. Không cần mật khẩu, và dữ liệu chỉ mình bạn thấy trong app.</p>
+  <a class="button quiet" href="/login">Đăng nhập</a>
+</section>
+{% endif %}
 {% endblock %}

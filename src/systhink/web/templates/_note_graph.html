@@ -5,9 +5,10 @@
     {% for a in scene.arrows %}<g class="arrow plain"><path d="M{{ a.x1 }} {{ a.y1 }}Q{{ a.cx }} {{ a.cy }} {{ a.x2 }} {{ a.y2 }}" marker-end="url(#tip-plain)"/></g>
     {% endfor %}
     {% for item in scene.nodes %}
-    <a href="/notes/{{ item.id }}" class="node {% if loop.first %}stock{% endif %}">
+    <a href="/notes/{{ item.id }}" class="node {% if loop.first %}stock{% endif %}" data-node="{{ item.id }}">
       <foreignObject x="{{ item.x - 85 }}" y="{{ item.y - 34 }}" width="170" height="68"><div class="box"><span>{{ names[item.id] }}</span></div></foreignObject>
     </a>
     {% endfor %}
   </svg>
 </anime-map>
+<dialog id="xem-nhanh" class="peek" aria-label="Nội dung ghi chú"></dialog>

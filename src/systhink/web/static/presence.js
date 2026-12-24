@@ -1,18 +1,17 @@
-// Báo cho máy chủ biết app đang mở, và làm mới ô "đang mở app" của trang quản trị.
+// Báo cho máy chủ biết app đang mở, kể cả khi chưa đăng nhập, và làm mới ô đếm của trang quản trị.
 // Vercel không giữ kết nối lâu, nên ở đây hỏi theo nhịp thay vì dùng WebSocket.
 const PING = 30_000, REFRESH = 10_000;
 // Tab bị ẩn hoặc bỏ quên thì ngừng hỏi, để database được ngủ và không tính nhầm người đã đi.
 const IDLE = 10 * 60_000;
-let touched = Date.now(), pinged = Date.now(), ended = false;
+let touched = Date.now(), pinged = 0;
 
-const away = () => ended || document.hidden || Date.now() - touched > IDLE;
+const away = () => document.hidden || Date.now() - touched > IDLE;
 
-async function ping() {
+function ping() {
   if (away() || Date.now() - pinged < PING) return;
   pinged = Date.now();
-  // Phiên đã hết thì máy chủ chuyển về trang đăng nhập. Không tự chuyển: có thể đang gõ dở ghi chú.
-  const answer = await fetch("/here", { redirect: "manual" }).catch(() => null);
-  if (answer?.type === "opaqueredirect") ended = true;
+  // Mất mạng thì thôi, nhịp sau báo lại.
+  fetch("/here").catch(() => {});
 }
 
 function refresh() {
@@ -33,5 +32,6 @@ document.addEventListener("visibilitychange", () => {
   back();
   refresh();
 });
+ping();
 setInterval(ping, 5_000);
 setInterval(refresh, REFRESH);

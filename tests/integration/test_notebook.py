@@ -155,6 +155,23 @@ def test_find_quickly(client: TestClient) -> None:
     assert "Tiền nhà" in find(client, " ", names=True).text
 
 
+def test_a_quick_look_at_a_note(client: TestClient) -> None:
+    pid = client.post("/api/problems", json={"title": "Nợ"}).json()["id"]
+    body = {"title": "A", "body": "**đậm** [[B]]", "lesson": 6, "problem_id": pid}
+    note = client.post("/api/notes", json=body).json()["id"]
+    other = client.post("/api/notes", json={"title": "B", "body": "về [[A]]"}).json()["id"]
+    look = client.get(f"/notes/{note}/peek").text
+    # Một mảnh trang, đủ để đọc hết ghi chú và đi tiếp mà không rời đồ thị.
+    assert "<html" not in look
+    assert "<strong>đậm</strong>" in look
+    for link in (f"/notes/{note}", f"/notes/{note}/edit", f"/notes/{other}", "/lessons/6"):
+        assert f'href="{link}"' in look
+    assert f'href="/problems/{pid}"' in look
+    assert client.get("/notes/khong-co/peek").status_code == 404
+    graph = client.get("/notes/graph").text
+    assert (graph.count("data-node="), graph.count('<dialog id="xem-nhanh"')) == (2, 1)
+
+
 def test_preview_and_graph(client: TestClient) -> None:
     assert "Chưa có liên kết nào" in client.get("/notes/graph").text
     client.post("/notes", data={"title": "A", "body": "[[B]]"})
@@ -184,6 +201,7 @@ class TagReader(HTMLParser):
 SCRIPTS = {
     "/static/htmx-2.0.11.min.js",
     "/static/notes.js",
+    "/static/toys.js",
     "/static/3d/main.js",
     "application/json",
 }
@@ -201,7 +219,7 @@ def test_links_and_names_cannot_carry_scripts(client: TestClient, attack: str) -
     title = attack.translate({ord(c): None for c in "[]|#^"})
     client.post("/notes", data={"title": title, "body": f"{attack} [[Kia]]"})
     client.post("/notes", data={"title": "Kia", "body": f"[[{title}]]"})
-    for url in ("/notes", "/notes/id-1", "/notes/id-2", "/notes/graph", "/"):
+    for url in ("/notes", "/notes/id-1", "/notes/id-1/peek", "/notes/id-2", "/notes/graph", "/"):
         reader = TagReader()
         reader.feed(client.get(url).text)
         assert reader.scripts <= SCRIPTS

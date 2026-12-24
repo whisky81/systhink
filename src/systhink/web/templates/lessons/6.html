@@ -1,0 +1,16 @@
+{% import "lessons/_parts.html" as p %}
+<p>Vào phòng tắm lạ, vặn nước nóng, nước vẫn lạnh. Vặn thêm chút nữa. Vài giây sau thì bỏng tay. Lần vặn đầu đã đủ, chỉ là nước nóng còn đang đi trong ống.</p>
+<p>Khoảng cách giữa lúc làm và lúc thấy tác dụng gọi là <strong>độ trễ</strong>. Nó là nguồn của rất nhiều quyết định tệ, vì trong khoảng đó mọi thứ trông y như chưa có gì xảy ra.</p>
+{% call p.figure(196, "Đường vặn vòi nhảy lên ngay lập tức. Đường nước ấm lên chỉ tăng sau một khoảng gọi là độ trễ.", "Hai đường cùng một việc. Quyết định sai thường rơi vào giữa hai đường.", "shower") %}
+<path class="axis" d="M40 166H344"/>
+<g data-p="still"><path class="line unchanged" d="M44 150H90V50H336"/><polyline class="line changed" points="44.0,150.0 48.9,150.0 53.7,150.0 58.6,150.0 63.5,150.0 68.3,150.0 73.2,150.0 78.1,150.0 82.9,150.0 87.8,150.0 92.7,150.0 97.5,150.0 102.4,150.0 107.3,150.0 112.1,150.0 117.0,150.0 121.9,150.0 126.7,149.9 131.6,149.9 136.5,149.9 141.3,149.8 146.2,149.8 151.1,149.7 155.9,149.5 160.8,149.3 165.7,149.0 170.5,148.5 175.4,147.8 180.3,146.9 185.1,145.5 190.0,143.7 194.9,141.0 199.7,137.5 204.6,132.8 209.5,126.8 214.3,119.4 219.2,111.0 224.1,101.8 228.9,92.5 233.8,83.7 238.7,75.9 243.5,69.4 248.4,64.2 253.3,60.2 258.1,57.3 263.0,55.1 267.9,53.6 272.7,52.5 277.6,51.7 282.5,51.2 287.3,50.8 292.2,50.6 297.1,50.4 301.9,50.3 306.8,50.2 311.7,50.1 316.5,50.1 321.4,50.1 326.3,50.0 331.1,50.0 336.0,50.0"/><text x="90" y="34">Vặn vòi</text><text class="l" x="250" y="120">Nước ấm lên</text><path class="way" d="M96 100H216"/><text x="155" y="86">Độ trễ</text></g>
+<g data-p="live" visibility="hidden"><path class="goal" d="M44 95.9H336"/><text class="r" x="38" y="95.9">38°</text><polyline class="line unchanged" data-p="tapped" points=""/><polyline class="line changed" data-p="warm" points=""/><path class="line unchanged" d="M60 16h20"/><text class="l s" x="88" y="16">tay bạn vặn</text><path class="line changed" d="M200 16h20"/><text class="l s" x="228" y="16">nước</text></g>
+<text class="r s" x="340" y="182">thời gian</text>
+{% endcall %}
+<h2>Hai cách sai trong lúc chờ</h2>
+<p><strong>Đẩy quá tay.</strong> Chưa thấy gì nên làm gấp đôi. Khi tác dụng của cả hai lần cùng tới thì đã quá đà. Thuê thêm người vì dự án chậm, rồi ba tháng sau thừa người, là phiên bản lớn của vòi nước nóng.</p>
+<p><strong>Bỏ cuộc ngay trước khi tới.</strong> Tập ba tuần chưa thấy khác nên nghỉ, trong khi thay đổi cần chừng hai tháng mới lộ ra. Tệ hơn, bạn rút ra kết luận sai là cách đó không có tác dụng với mình.</p>
+<h2>Đo cái gì trong lúc chờ</h2>
+<p>Trong khoảng trễ, kết quả không nói được gì. Thứ nói được là bạn có làm hay không. Vì vậy hãy tách hai câu hỏi: tuần này mình có làm đủ không, và tới ngày hẹn thì có đỡ không. Hỏi câu thứ hai quá sớm chỉ làm bạn nản.</p>
+{% call p.rule() %}Đổi xong thì cho nó thời gian. Lúc đầu chỉ chấm mình ở chỗ có giữ được hay không, đừng chấm ở kết quả.{% endcall %}
+{% call p.in_app() %}Khi tạo một thay đổi, bạn hẹn trước ngày chấm. App khóa phần chấm kết quả cho tới ngày đó, và chỉ hỏi bạn có làm hay không.{% endcall %}
