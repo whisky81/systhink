@@ -2,7 +2,7 @@
 {% block title %}Quản trị · systhink{% endblock %}
 {% macro person(row, action, label, kind="") %}
 {% set member = row.member %}
-<li><span><strong>{{ member.email }}</strong><br><span class="meta">
+<li><span><strong>{{ member.email }}</strong> <a class="mail" href="mailto:{{ member.email }}" title="Gửi email" aria-label="Gửi email cho {{ member.email }}"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M2 2h16v12H2zl8 7 8-7"/></svg></a><br><span class="meta">
     Từ {{ member.added_at | luc }}{% if member.seen_at %}, dùng gần nhất {{ member.seen_at | luc }}{% endif %}
     {%- if row.devices %}, {{ row.devices }} thiết bị{% endif %}
     {%- if row.usage.items %}, {{ row.usage.items | so }} mục, {{ row.usage.characters | so }} ký tự{% endif %}</span></span>
@@ -11,8 +11,9 @@
 {% block main %}
 {% set waiting, active, blocked = view.having(Standing.WAITING), view.having(Standing.ACTIVE), view.having(Standing.BLOCKED) %}
 <h1>Quản trị</h1>
+<section class="card live" data-live hx-get="/admin/live" hx-trigger="live">{% include "_live.html" %}</section>
 <dl class="tiles">
-  <div><dt>Đang dùng</dt><dd>{{ active | length }}</dd></div>
+  <div><dt>Tài khoản</dt><dd>{{ active | length }}</dd></div>
   <div><dt>Vào trong 7 ngày</dt><dd>{{ view.seen_this_week }}</dd></div>
   <div><dt>Chờ duyệt</dt><dd>{{ waiting | length }}</dd></div>
   <div><dt>Mã đã gửi hôm nay</dt><dd>{{ view.codes_today }}</dd></div>
@@ -31,7 +32,7 @@
 </section>
 {% endif %}
 <section>
-  <h2>Đang dùng</h2>
+  <h2>Mọi tài khoản</h2>
   <ul class="uses">
     {% for row in active %}{{ person(row, "block", "Khóa", "link") }}{% else %}<li>Chưa có ai ngoài bạn.</li>{% endfor %}
   </ul>
@@ -51,8 +52,8 @@
 <form class="card" method="post" action="/admin/rule">
   <h2>Người lạ đăng ký thì sao?</h2>
   {% for value, title, detail in [
-    (SignUp.APPROVAL, "Chờ tôi duyệt", "Họ xác nhận email trước, rồi bạn quyết định."),
     (SignUp.OPEN, "Cho vào luôn", "Ai có email cũng vào được và dùng chung hạn mức thư, database của bạn."),
+    (SignUp.APPROVAL, "Chờ tôi duyệt", "Họ xác nhận email trước, rồi bạn quyết định."),
     (SignUp.CLOSED, "Không nhận", "Chỉ email bạn tự thêm."),
   ] %}
   <label class="check"><input type="radio" name="mode" value="{{ value }}" {% if view.mode == value %}checked{% endif %}> <span><strong>{{ title }}</strong><br><span class="meta">{{ detail }}</span></span></label>

@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Protocol
 
 from systhink.domain.intervention import CheckIn, Intervention
-from systhink.domain.member import LoginCode, LoginSession, Member, SignUpRule, Usage
+from systhink.domain.member import LoginCode, LoginSession, Member, OwnerMail, SignUpRule, Usage
 from systhink.domain.note import Note
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
@@ -26,6 +26,7 @@ type Entity = (
     | LoginCode
     | LoginSession
     | SignUpRule
+    | OwnerMail
 )
 
 
@@ -42,7 +43,7 @@ class MailError(Exception):
 
 
 class Mailer(Protocol):
-    def send(self, email: str, subject: str, text: str) -> None:
+    def send(self, email: str, subject: str, text: str, reply_to: str = "") -> None:
         """Chỉ trả về khi thư đã được nhận để gửi. Hỏng thì ném MailError."""
         ...
 
@@ -58,6 +59,10 @@ class Transaction(Protocol):
 
     def all[T: Entity](self, kind: type[T]) -> Sequence[T]:
         """Theo thứ tự được thêm vào."""
+        ...
+
+    def wipe(self) -> None:
+        """Xóa mọi thứ người này đã viết. Không lấy lại được."""
         ...
 
 

@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% set tab = "contact" %}
+{% block title %}Nhắn admin · systhink{% endblock %}
+{% block main %}
+<h1>Nhắn admin</h1>
+{% if sent %}
+<p class="hint" role="status">Đã gửi. Admin trả lời thì thư sẽ tới {{ request.state.person.email }}.</p>
+<p><a class="button" href="/">Về trang chính</a></p>
+{% else %}
+<form class="card" method="post" action="/contact">
+  <label>Bạn gặp chuyện gì, hoặc muốn có thêm gì? <textarea class="tall" name="text" rows="5" maxlength="{{ MAX_MESSAGE }}" required>{{ text }}</textarea></label>
+  <button>Gửi</button>
+</form>
+<p class="meta">Admin thấy email của bạn để trả lời, và không xem được dữ liệu của bạn qua app. Cần cho xem gì thì bạn tự chép vào đây.</p>
+{% endif %}
+{% endblock %}

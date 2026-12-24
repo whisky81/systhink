@@ -15,7 +15,15 @@ from sqlalchemy import Engine, event
 
 from systhink.adapters import database
 from systhink.adapters.mail import GmailMailer
-from systhink.domain.member import LoginCode, LoginSession, Member, SignUp, Standing, Usage
+from systhink.domain.member import (
+    LoginCode,
+    LoginSession,
+    Member,
+    OwnerMail,
+    SignUp,
+    Standing,
+    Usage,
+)
 from systhink.ports import MailError
 from systhink.services import access as rules
 from systhink.services.access import OWNER, NotAllowedError, Person
@@ -191,6 +199,7 @@ def test_one_network_cannot_ask_for_many_members(site: Site) -> None:
 
 
 def test_the_waiting_list_cannot_grow_forever(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    site.access.set_sign_up(OWNER_PERSON, SignUp.APPROVAL)
     monkeypatch.setattr(rules, "MAX_WAITING", 1)
     register(site, FRIEND)
     assert ask(site, 1, "la@example.com", "") == 0
@@ -264,8 +273,23 @@ def standing(site: Site, email: str) -> Standing | None:
     return next((m.standing for m in everyone if m.email == email), None)
 
 
+def test_anyone_with_a_mailbox_gets_in_at_once(site: Site) -> None:
+    newcomer = visitor(site)
+    newcomer.post("/login", data={"email": FRIEND})
+    # Mở đăng ký không có nghĩa là bỏ bước chứng minh hộp thư.
+    assert newcomer.post("/login/code", data={"code": "99999999"}).status_code == 401
+    assert standing(site, FRIEND) is None
+    entered = newcomer.post("/login/code", data={"code": site.mailer.sent[-1][1]})
+    assert entered.headers["location"] == "/"
+    assert newcomer.get("/").status_code == 200
+    assert newcomer.get("/admin").status_code == 403
+    assert standing(site, FRIEND) is Standing.ACTIVE
+    assert site.mailer.notices == []
+
+
 def test_a_newcomer_waits_for_the_owner(site: Site) -> None:
     newcomer, owner = visitor(site), signed_in(site, OWNER_EMAIL)
+    owner.post("/admin/rule", data={"mode": "approval"})
     newcomer.post("/login", data={"email": FRIEND})
     # Chưa nhập đúng mã thì chưa chứng minh được gì, nên chưa có ai trong danh sách.
     assert newcomer.post("/login/code", data={"code": "99999999"}).status_code == 401
@@ -290,6 +314,7 @@ def test_a_newcomer_waits_for_the_owner(site: Site) -> None:
 
 
 def test_a_refused_person_gets_no_more_mail_and_is_not_told(site: Site) -> None:
+    site.access.set_sign_up(OWNER_PERSON, SignUp.APPROVAL)
     register(site, FRIEND)
     waiting = site.access.request_code(FRIEND)
     code = site.mailer.sent[-1][1]
@@ -311,6 +336,7 @@ def test_a_refused_person_gets_no_more_mail_and_is_not_told(site: Site) -> None:
 
 def test_the_owner_chooses_who_may_register(site: Site) -> None:
     owner = signed_in(site, OWNER_EMAIL)
+    owner.post("/admin/rule", data={"mode": "approval"})
     register(site, FRIEND)
     owner.post("/admin/rule", data={"mode": "open"})
     assert register(site, "moi@example.com")
@@ -324,7 +350,6 @@ def test_the_owner_chooses_who_may_register(site: Site) -> None:
 
 
 def test_closing_registration_stops_codes_already_sent(site: Site) -> None:
-    site.access.set_sign_up(OWNER_PERSON, SignUp.OPEN)
     request = site.access.request_code(FRIEND)
     site.access.set_sign_up(OWNER_PERSON, SignUp.CLOSED)
     with pytest.raises(rules.WaitingError):
@@ -332,6 +357,7 @@ def test_closing_registration_stops_codes_already_sent(site: Site) -> None:
 
 
 def test_registering_still_works_when_the_notice_cannot_be_sent(site: Site) -> None:
+    site.access.set_sign_up(OWNER_PERSON, SignUp.APPROVAL)
     request = site.access.request_code(FRIEND)
     site.mailer.broken = True
     with pytest.raises(rules.WaitingError):
@@ -343,7 +369,6 @@ def test_registering_still_works_when_the_notice_cannot_be_sent(site: Site) -> N
 
 def test_nobody_can_register_as_the_owner(site: Site) -> None:
     """Email chủ app chỉ mở được bằng mã gửi tới chính hộp thư đó, và không thành người thường."""
-    site.access.set_sign_up(OWNER_PERSON, SignUp.OPEN)
     for spelling in (OWNER_EMAIL.upper(), f" {OWNER_EMAIL} "):
         site.access.request_code(spelling)
         assert site.mailer.sent[-1][0] == OWNER_EMAIL
@@ -512,6 +537,7 @@ def test_only_the_owner_manages_people(site: Site) -> None:
     assert "/admin" in owner.get("/data").text
     assert "/admin" not in friend.get("/data").text
     assert friend.get("/admin").status_code == 403
+    assert friend.get("/admin/live").status_code == 403
     assert friend.post("/admin/people", data={"email": "x@example.com"}).status_code == 403
     [member] = members(site)
     for path in (
@@ -523,6 +549,7 @@ def test_only_the_owner_manages_people(site: Site) -> None:
     assert friend.get("/").status_code == 200
     for action in (
         site.access.overview,
+        site.access.online,
         lambda who: site.access.add_member(who, "x@example.com"),
         lambda who: site.access.block(who, member.id),
         lambda who: site.access.approve(who, member.id),
@@ -565,11 +592,49 @@ def test_removing_someone_locks_them_out_at_once_but_keeps_their_data(site: Site
     assert "Của bạn tôi" in signed_in(site, FRIEND).get("/").text
 
 
+# Rời đi
+
+
+def test_leaving_takes_everything_and_nothing_of_others(site: Site) -> None:
+    owner, phone, laptop = (
+        signed_in(site, OWNER_EMAIL),
+        with_friend(site),
+        signed_in(site, FRIEND),
+    )
+    for client in (owner, phone):
+        pid = client.post("/api/problems", json={"title": "Nợ", "happened_now": True}).json()["id"]
+        client.post(f"/api/problems/{pid}/map/nodes", json={"name": "Lương"})
+        client.post("/api/notes", json={"body": "riêng", "problem_id": pid})
+    before = owner.get("/data/systhink.json").text
+    [member] = members(site)
+
+    for typed in ("", "hỏng", OWNER_EMAIL):
+        assert phone.post("/account/delete", data={"email": typed}).status_code == 409
+    assert "Nợ" in phone.get("/").text
+
+    left = phone.post("/account/delete", data={"email": f" {FRIEND.upper()} "})
+    assert (left.status_code, left.headers["location"]) == (303, "/login")
+    assert {phone.get("/").status_code, laptop.get("/").status_code} == {303}
+    assert members(site) == []
+    assert member.id not in site.access.census.usage()
+    assert owner.get("/data/systhink.json").text == before
+    # Quay lại thì là người mới, bắt đầu từ trang trắng.
+    assert signed_in(site, FRIEND).get("/api/problems").json() == []
+
+
+def test_the_owner_cannot_leave_by_accident(site: Site) -> None:
+    owner = signed_in(site, OWNER_EMAIL)
+    assert "/account/delete" not in owner.get("/account").text
+    assert owner.post("/account/delete", data={"email": OWNER_EMAIL}).status_code == 409
+    assert owner.get("/").status_code == 200
+
+
 # Trang quản trị: thấy số, không thấy chữ
 
 
 def test_the_dashboard_counts_people_and_their_data(site: Site) -> None:
     owner, friend = signed_in(site, OWNER_EMAIL), with_friend(site)
+    site.access.set_sign_up(OWNER_PERSON, SignUp.APPROVAL)
     register(site, "la@example.com")
     friend.post("/api/notes", json={"body": "mười ký tự"})
     pid = friend.post("/api/problems", json={"title": "Nợ"}).json()["id"]
@@ -586,6 +651,93 @@ def test_the_dashboard_counts_people_and_their_data(site: Site) -> None:
     assert (view.codes_today, view.seen_this_week) == (0, 0)
     friend.get("/")
     assert site.access.overview(OWNER_PERSON).seen_this_week == 1
+
+
+def test_who_is_here_right_now(site: Site) -> None:
+    owner, phone, laptop = (
+        signed_in(site, OWNER_EMAIL),
+        with_friend(site),
+        signed_in(site, FRIEND),
+    )
+    everyone = [owner, phone, laptop]
+    # Đăng nhập xong mà chưa mở trang nào thì chưa tính.
+    assert site.access.online(OWNER_PERSON) == []
+    for client in everyone:
+        client.get("/")
+    assert site.access.online(OWNER_PERSON) == [
+        rules.Online(OWNER_EMAIL, 1, is_owner=True),
+        rules.Online(FRIEND, 2, is_owner=False),
+    ]
+    panel = " ".join(owner.get("/admin/live").text.split())
+    assert "<strong>2</strong> người đang mở app" in panel
+    assert f"{FRIEND}, 2 thiết bị" in panel
+    assert "<html" not in panel
+
+    # Chỉ một máy còn báo là đang mở. Máy kia đã đóng tab.
+    for _ in range(3):
+        site.clock.current += timedelta(seconds=30)
+        assert (owner.get("/here").status_code, laptop.get("/here").content) == (204, b"")
+    assert [one.devices for one in site.access.online(OWNER_PERSON)] == [1, 1]
+    laptop.post("/logout")
+    assert [one.email for one in site.access.online(OWNER_PERSON)] == [OWNER_EMAIL]
+
+
+def test_being_here_is_not_written_on_every_request(site: Site) -> None:
+    client = signed_in(site, OWNER_EMAIL)
+    written: list[str] = []
+
+    def spy(_c: Any, _cursor: Any, statement: str, _p: Any, _context: Any, _m: Any) -> None:
+        if statement.startswith("UPDATE"):
+            written.append(statement)
+
+    event.listen(Engine, "after_cursor_execute", spy)
+    try:
+        for _ in range(5):
+            client.get("/here")
+        assert len(written) == 1
+        site.clock.current += rules.MARK_EVERY
+        client.get("/here")
+        assert len(written) == 2
+    finally:
+        event.remove(Engine, "after_cursor_execute", spy)
+
+
+# Nhắn chủ app
+
+
+def test_people_can_write_to_the_owner(site: Site) -> None:
+    owner, friend = signed_in(site, OWNER_EMAIL), with_friend(site)
+    assert 'href="/contact"' in friend.get("/").text
+    assert 'href="/contact"' not in owner.get("/").text
+    page = friend.get("/contact").text
+    # Địa chỉ của chủ app không hiện ra cho ai.
+    assert OWNER_EMAIL not in page
+    sent = friend.post("/contact", data={"text": " Nút \x00Sửa bị mờ\r\nxem giúp "})
+    assert (sent.status_code, "Đã gửi" in sent.text, OWNER_EMAIL in sent.text) == (200, True, False)
+    [(reply_to, text)] = site.mailer.letters
+    assert reply_to == FRIEND
+    assert f"{FRIEND} viết:\n\nNút Sửa bị mờ\nxem giúp\n" in text
+    with site.access.store.reading() as tx:
+        assert "Sửa" not in repr(tx.all(OwnerMail))
+
+
+def test_writing_to_the_owner_has_limits(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    friend = with_friend(site)
+    for text in ("", "  ", "x" * (rules.MAX_MESSAGE + 1)):
+        assert friend.post("/contact", data={"text": text}).status_code == 409
+    answers = [friend.post("/contact", data={"text": "chào"}).status_code for _ in range(4)]
+    assert answers == [200, 200, 200, 409]
+    monkeypatch.setattr(rules, "MAX_MAILS_A_DAY", 4)
+    others = [signed_in(site, f"ban{number}@example.com") for number in range(2)]
+    refused = [other.post("/contact", data={"text": "giữ lại"}) for other in others]
+    assert [answer.status_code for answer in refused] == [200, 409]
+    # Hết lượt thì chữ đã gõ vẫn còn trong ô.
+    assert "giữ lại" in refused[1].text
+    site.clock.skip(1)
+    site.mailer.broken = True
+    assert friend.post("/contact", data={"text": "chào"}).status_code == 502
+    site.mailer.broken = False
+    assert friend.post("/contact", data={"text": "chào"}).status_code == 200
 
 
 def test_the_dashboard_never_reads_what_people_wrote(site: Site) -> None:
@@ -672,6 +824,19 @@ def test_one_person_cannot_fill_the_database(site: Site, monkeypatch: pytest.Mon
     assert friend.post("/api/notes", json={"body": "x"}).status_code == 201
 
 
+def test_one_person_cannot_fill_the_disk(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(database, "MAX_CHARACTERS", 20)
+    owner, friend = signed_in(site, OWNER_EMAIL), with_friend(site)
+    note = owner.post("/api/notes", json={"body": "x" * 15}).json()["id"]
+    assert owner.post("/api/notes", json={"body": "x" * 6}).status_code == 409
+    # Sửa một ghi chú cho dài ra cũng là chiếm chỗ.
+    longer = owner.post(f"/notes/{note}", data={"body": "x" * 21})
+    assert (longer.status_code, "hết chỗ lưu" in longer.text) == (409, True)
+    assert owner.get(f"/api/notes/{note}").json()["body"] == "x" * 15
+    assert owner.post("/api/notes", json={"body": "x" * 5}).status_code == 201
+    assert friend.post("/api/notes", json={"body": "x" * 20}).status_code == 201
+
+
 def test_forgetting_to_say_who_is_an_error() -> None:
     with pytest.raises(LookupError):
         current_user()
@@ -706,11 +871,12 @@ def test_gmail(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSmtp)
     mailer = GmailMailer("toi@gmail.com", "abcd efgh ijkl mnop")
     assert "abcd" not in repr(mailer)
-    mailer.send(FRIEND, "Tiêu đề", "Mã là 01234567")
+    mailer.send(FRIEND, "Tiêu đề", "Mã là 01234567", reply_to="ban2@example.com")
     server, login, message = FakeSmtp.seen
     assert server == ("smtp.gmail.com", 465)
     assert login == ("toi@gmail.com", "abcdefghijklmnop")
     assert message["To"] == FRIEND
+    assert message["Reply-To"] == "ban2@example.com"
     assert message["Subject"] == "Tiêu đề"
     assert "01234567" in message.get_content()
     monkeypatch.setattr(FakeSmtp, "fails", True)
@@ -728,7 +894,8 @@ LOGIN = dict.fromkeys(LOGIN_SETTINGS, "chu@example.com") | {"SYSTHINK_SECRET": "
     [
         ({"SYSTHINK_HOSTS": "127.0.0.1,a.example"}, "SYSTHINK_OWNER_EMAIL"),
         ({"SYSTHINK_SECRET": "x" * 32}, "SYSTHINK_GMAIL"),
-        ({"VERCEL": "1", "DATABASE_URL": "postgresql://x/y"}, "SYSTHINK_SECRET"),
+        ({"VERCEL": "1", "DATABASE_URL": "postgresql://u:p@x/y"}, "SYSTHINK_SECRET"),
+        (LOGIN | {"VERCEL": "1", "DATABASE_URL": "postgresql://u@x/y"}, "OIDC"),
         (LOGIN | {"VERCEL": "1"}, "Postgres"),
     ],
 )

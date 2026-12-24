@@ -20,13 +20,13 @@ App gửi mã đăng nhập bằng chính Gmail của bạn.
 
 ## 2. Nhập repo vào Vercel
 
-1. Mở [vercel.com/new](https://vercel.com/new), đăng nhập bằng GitHub, chọn repo `systhink`.
+1. Mở [vercel.com/new](https://vercel.com/new), đăng nhập bằng GitHub, chọn repo `systhink`. Vercel tự nhận ra FastAPI, nên giữ nguyên mọi ô về build.
 2. Mở phần **Environment Variables** và thêm bốn biến cho môi trường **Production**:
 
 | Tên | Giá trị |
 | --- | --- |
-| `SYSTHINK_OWNER_EMAIL` | Email của chủ app (admin). Chỉ người này duyệt, thêm và khóa được người khác |
-| `SYSTHINK_SECRET` | Chuỗi ngẫu nhiên từ 32 ký tự, ví dụ kết quả của `openssl rand -hex 32` |
+| `SYSTHINK_OWNER_EMAIL` | Email của chủ app (admin). Chỉ người này mở được trang Quản trị |
+| `SYSTHINK_SECRET` | Chuỗi ngẫu nhiên từ 32 ký tự, ví dụ kết quả của `openssl rand -hex 32`. Trên điện thoại thì dùng trình tạo mật khẩu của trình duyệt hoặc ứng dụng quản lý mật khẩu |
 | `SYSTHINK_GMAIL` | Địa chỉ Gmail ở bước 1 |
 | `SYSTHINK_GMAIL_APP_PASSWORD` | 16 ký tự ở bước 1 |
 
@@ -36,31 +36,58 @@ Repo này công khai, nên đừng ghi email hay mật khẩu vào file nào tro
 
 ## 3. Nối database
 
-1. Trong project, mở **Storage**, tạo một database **Neon**, chọn vùng **Singapore** cho gần với vùng chạy app (`sin1` trong `vercel.json`).
-2. Khi nối vào project, chỉ chọn môi trường **Production** và để trống phần tiền tố tên biến. Neon tự thêm `DATABASE_URL` và `DATABASE_URL_UNPOOLED`.
-3. Mở **Deployments**, chọn lần deploy đỏ, bấm **Redeploy**.
+1. Trong project, mở **Storage**, tạo một database **Neon** với gói **Free**, vùng **Singapore** cho gần với nơi chạy app (`sin1` trong `vercel.json`). Tắt **Auth**, vì app tự lo phần đăng nhập.
+2. Ở trang xác nhận, nếu có mục **Credential Types** thì **bỏ chọn OIDC tokens**. Với lựa chọn đó, địa chỉ database không kèm mật khẩu, và app này không nối được. Build sẽ báo rõ nếu bạn lỡ chọn: xóa database đó rồi tạo lại.
+3. Khi nối vào project, chỉ chọn môi trường **Production**, và để trống **Connection Name** (phần tiền tố tên biến). Neon tự thêm `DATABASE_URL` và `DATABASE_URL_UNPOOLED`.
+4. Mở **Deployments**, chọn lần deploy đỏ, bấm **Redeploy**.
 
 Mỗi lần build, Vercel chạy migration rồi thử khởi động app. Một trong hai bước hỏng thì bản đang chạy vẫn giữ nguyên.
 
-## 4. Đăng nhập và thêm người
+## 4. Kiểm tra sau khi lên
 
-1. Mở tên miền `….vercel.app`, nhập email chủ app, lấy mã trong hộp thư. Lần đầu hãy xem cả mục Spam.
-2. Vào **Quản trị** để chọn cách nhận người mới:
+1. Mở `https://TÊN-MIỀN.vercel.app/healthz`. Thấy `{"status":"ok"}` là app đã đọc được database.
+2. Mở tên miền, nhập email chủ app, lấy mã trong hộp thư. Lần đầu hãy xem cả mục Spam.
+3. Có nút **Quản trị** ở góc trên là bạn đã vào đúng vai chủ app.
+4. Mở một cửa sổ ẩn danh, đăng ký bằng một email khác. Số người đang mở app ở trang Quản trị phải lên 2 trong khoảng 10 giây.
+
+Nếu người khác mở link mà bị đòi đăng nhập Vercel: vào **Settings → Deployment Protection**, chọn **Standard Protection**, và gửi họ tên miền chính chứ không phải link của một lần deploy.
+
+## 5. Người dùng và trang Quản trị
+
+Ai có email cũng tự đăng ký được: nhập đúng mã là vào luôn, không cần duyệt. Ở cuối trang Quản trị, bạn đổi được bất cứ lúc nào:
 
 | Chế độ | Người lạ nhập email thì |
 | --- | --- |
-| **Chờ tôi duyệt** (mặc định) | Nhận mã, nhập đúng mã rồi nằm trong danh sách chờ. Bạn nhận một email báo, và họ nhận một email khi được duyệt |
-| **Cho vào luôn** | Nhập đúng mã là dùng được ngay |
+| **Cho vào luôn** (mặc định) | Nhập đúng mã là dùng được ngay |
+| **Chờ tôi duyệt** | Nhập đúng mã rồi nằm trong danh sách chờ. Bạn nhận một email báo, và họ nhận một email khi được duyệt |
 | **Không nhận** | Không nhận được gì. Chỉ email bạn tự thêm mới vào được |
 
-Trang Quản trị cho thấy ai đang dùng, lần dùng gần nhất, số thiết bị, số mục và số ký tự họ lưu. Nó **chỉ đếm**: câu truy vấn không kéo về cột nào có nội dung, và gate có test cho điều đó.
+Trang Quản trị cho thấy ai đang mở app ngay lúc này, lần dùng gần nhất, số thiết bị, số mục và số ký tự họ lưu. Nó **chỉ đếm**: câu truy vấn không kéo về cột nào có nội dung, và gate có test cho điều đó.
 
-Mỗi người có dữ liệu riêng. Khóa một người thì họ bị đăng xuất ngay, còn dữ liệu được giữ lại. Muốn mang ghi chú từ máy cá nhân lên: tải JSON ở trang Dữ liệu, rồi nhập vào tài khoản còn trống.
+Số người đang mở app tự cập nhật mỗi 10 giây. Trình duyệt của mỗi người báo lại mỗi 30 giây khi tab đang hiện, và ngừng khi tab bị ẩn hoặc không ai chạm vào trong 10 phút. Người vừa đóng app còn được tính thêm khoảng một phút. Người chưa đăng nhập thì không được đếm.
+
+Mỗi người có dữ liệu riêng. Khóa một người thì họ bị đăng xuất ngay, còn dữ liệu được giữ lại. Người dùng tự xóa được tài khoản cùng mọi dữ liệu ở trang Tài khoản, và nhắn bạn bằng nút **Nhắn admin** mà không thấy địa chỉ của bạn. Bạn trả lời thư đó thì họ sẽ thấy.
+
+Muốn mang ghi chú từ máy cá nhân lên: tải JSON ở trang Dữ liệu, rồi nhập vào tài khoản còn trống.
+
+## Giới hạn của gói miễn phí
+
+Số liệu xem ngày 24/12/2026, có thể đổi: [Vercel Hobby](https://vercel.com/docs/plans/hobby), [Neon Free](https://neon.com/docs/introduction/plans).
+
+| Hạn mức | Hết thì sao |
+| --- | --- |
+| Neon: 100 CU-giờ mỗi tháng, tức khoảng 400 giờ database thức | Database ngừng tới kỳ sau. Nó ngủ sau 5 phút không ai dùng, nên app cố ý không hỏi khi tab bị bỏ quên |
+| Neon: 1 GB dữ liệu | Không ghi thêm được. Mỗi người bị chặn ở 5.000 mục và 5 triệu ký tự cho mỗi loại dữ liệu |
+| Vercel: 1 triệu lượt gọi và 4 giờ CPU mỗi tháng | App tạm dừng. Một tab đang mở tốn khoảng 120 lượt mỗi giờ, trang Quản trị tốn thêm 360 |
+| Gmail: khoảng 500 thư mỗi ngày | Không ai xin được mã. Người mới chỉ được dùng 60 thư mỗi ngày, nên tối đa khoảng 60 người đăng ký một ngày |
+
+Gói Hobby của Vercel dành cho việc cá nhân, không dành cho kiếm tiền.
 
 ## Khi có lỗi
 
 | Thấy | Nguyên nhân thường gặp |
 | --- | --- |
+| Build đỏ, "DATABASE_URL không có mật khẩu" | Database được tạo với OIDC tokens. Xóa đi, tạo lại và bỏ chọn mục đó |
 | Build đỏ, "còn thiếu: …" | Chưa đặt đủ bốn biến ở bước 2, hoặc đặt sai môi trường |
 | Trang báo "Invalid host header" | Tên miền riêng chưa được khai. Thêm biến `SYSTHINK_HOSTS` bằng tên miền đó rồi redeploy |
 | "Không gửi được thư" | Mật khẩu ứng dụng sai hoặc đã bị thu hồi |
@@ -77,14 +104,16 @@ Mã 8 số gửi qua Gmail, không phải nút "Đăng nhập với Google". App
 | Lấy trộm cookie | JavaScript không đọc được cookie, và nó chỉ đi qua HTTPS. Trang Tài khoản cho đăng xuất từng thiết bị |
 | Dò xem ai có tài khoản | Mọi email nhận cùng một câu trả lời |
 | Bắt app gửi thư rác | Mỗi giờ 5 mã cho một email từ một mạng, 15 mã cho một email, 20 mã từ một mạng. Người lạ có tổng 60 mã mỗi ngày, nên không dùng hết hạn mức Gmail của người đã có tài khoản |
+| Đăng ký hàng loạt để phá | Người lạ từ một mạng chỉ xin được 10 mã mỗi ngày, và mỗi tài khoản có giới hạn chỗ lưu |
+| Dùng nút Nhắn admin để dội thư | 3 lời nhắn mỗi người mỗi ngày, 30 lời nhắn cho cả app |
 | Đọc trộm database | Mã và phiên chỉ có ở dạng chữ ký. **Nhưng ghi chú thì đọc được**, vì app không mã hóa nội dung |
 | Đọc log máy chủ | Chữ đang tìm, tên thẻ, thu nhập không nằm trên địa chỉ trang, và lỗi database không in giá trị ra log |
 
-Những gì app không chặn được: người biết email của chủ app có thể xin mã liên tục từ nhiều mạng để bạn tạm không nhận được mã mới (thiết bị đang đăng nhập vẫn dùng bình thường), Gmail của bạn bị chiếm, mật khẩu database bị lộ, tài khoản Vercel hay GitHub bị chiếm. Hãy bật xác minh 2 bước ở cả bốn nơi.
+Những gì app không chặn được: kẻ xấu có nhiều mạng dùng hết 60 lượt đăng ký trong ngày (người đã có tài khoản vẫn vào được), người biết email của chủ app có thể xin mã liên tục từ nhiều mạng để bạn tạm không nhận được mã mới (thiết bị đang đăng nhập vẫn dùng bình thường), Gmail của bạn bị chiếm, mật khẩu database bị lộ, tài khoản Vercel hay GitHub bị chiếm. Hãy bật xác minh 2 bước ở cả bốn nơi.
 
 ## Sao lưu
 
-Service `backup` của Docker không chạy ở đây. Bạn có hai lớp khác: Neon cho lùi database về một thời điểm trước đó (thời gian giữ tùy gói), và nút **Tải JSON** để mỗi người tự giữ bản của mình ở ngoài.
+Service `backup` của Docker không chạy ở đây. Bạn có hai lớp khác: Neon cho lùi database về một thời điểm trước đó (gói Free giữ 6 giờ, nên dữ liệu của người vừa xóa tài khoản cũng còn ở đó chừng ấy lâu), và nút **Tải JSON** để mỗi người tự giữ bản của mình ở ngoài.
 
 ## Đánh đổi
 

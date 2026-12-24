@@ -32,9 +32,11 @@ START = datetime(2026, 1, 1, 5, tzinfo=UTC)
 @dataclass
 class FakeClock:
     current: datetime = START
+    # 0 thì đứng yên cho tới khi test tự đẩy.
+    step: timedelta = timedelta(seconds=1)
 
     def now(self) -> datetime:
-        self.current += timedelta(seconds=1)
+        self.current += self.step
         return self.current
 
     def skip(self, days: int) -> None:
@@ -92,12 +94,15 @@ def build_test_app(db: Path, clock: FakeClock | None = None) -> FastAPI:
 class FakeMailer:
     sent: list[tuple[str, str]] = field(default_factory=list)
     notices: list[tuple[str, str]] = field(default_factory=list)
+    letters: list[tuple[str, str]] = field(default_factory=list)
     broken: bool = False
 
-    def send(self, email: str, subject: str, text: str) -> None:
+    def send(self, email: str, subject: str, text: str, reply_to: str = "") -> None:
         if self.broken:
             raise MailError("Không gửi được thư.")
-        if code := re.search(r"\b\d{8}\b", text):
+        if reply_to:
+            self.letters.append((reply_to, text))
+        elif code := re.search(r"\b\d{8}\b", text):
             self.sent.append((email, code[0]))
         else:
             self.notices.append((email, subject))
@@ -129,5 +134,5 @@ def build_site(db: Path, *, ip_header: str | None = None) -> Site:
         secret="x" * MIN_SECRET,
     )
     journal = Journal(SqlStore(engine, current_user), clock, ids, ZoneInfo("Asia/Ho_Chi_Minh"))
-    app = create_app(journal, ["testserver"], access, https=True, ip_header=ip_header)
+    app = create_app(journal, ["testserver", "localhost"], access, https=True, ip_header=ip_header)
     return Site(app, access, clock, mailer)

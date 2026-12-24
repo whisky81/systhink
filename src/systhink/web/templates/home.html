@@ -13,6 +13,19 @@
 </section>
 {% endblock %}
 {% block main %}
+{% set events = problems | map(attribute="events") | sum(start=()) %}
+{% set changes = problems | map(attribute="changes") | sum(start=()) %}
+{% if not changes %}
+{% set newest = "/problems/" ~ problems[0].problem.id if problems else "" %}
+<section class="card start">
+  <h2>Ba bước đầu tiên</h2>
+  <ol>
+    <li {% if problems %}class="done"{% endif %}><strong>Ghi một chuyện cứ lặp lại</strong> vào ô phía trên. Vài chữ là đủ.</li>
+    <li {% if events | selectattr("just_before") | list %}class="done"{% endif %}><strong>{% if newest %}<a href="{{ newest }}">Điền chuyện xảy ra ngay trước đó</a>{% else %}Điền chuyện xảy ra ngay trước đó{% endif %}</strong>. Manh mối thường nằm ở đây.</li>
+    <li><strong>{% if newest %}<a href="{{ newest }}#thay-doi">Thử một thay đổi nhỏ</a>{% else %}Thử một thay đổi nhỏ{% endif %}</strong>. Mỗi ngày trả lời một câu là có làm hay không, tới hẹn thì chấm.</li>
+  </ol>
+</section>
+{% endif %}
 {% set running = problems | map(attribute="running") | select | list %}
 {% if running %}
 <section>
@@ -51,7 +64,7 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p>Chưa có vấn đề nào. Ghi chuyện đầu tiên ở ô phía trên, phần còn lại điền sau cũng được.</p>
+  <p>Chưa có vấn đề nào.</p>
   {% endif %}
 </section>
 {% if closed %}

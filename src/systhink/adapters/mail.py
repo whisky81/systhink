@@ -17,11 +17,13 @@ class GmailMailer:
     host: str = "smtp.gmail.com"
     port: int = 465
 
-    def send(self, email: str, subject: str, text: str) -> None:
+    def send(self, email: str, subject: str, text: str, reply_to: str = "") -> None:
         message = EmailMessage()
         message["Subject"] = subject
         message["From"] = f"systhink <{self.address}>"
         message["To"] = email
+        if reply_to:
+            message["Reply-To"] = reply_to
         message.set_content(text)
         try:
             with smtplib.SMTP_SSL(

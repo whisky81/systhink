@@ -63,6 +63,17 @@ class LoginSession:
     signature: str
     device: str
     started_at: datetime
+    # Lần cuối thiết bị này mở app, để đếm ai đang ở đây. Lệch tối đa vài chục giây.
+    seen_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerMail:
+    """Một lần có người nhắn chủ app. Lời nhắn chỉ nằm trong thư, ở đây giữ đủ để đếm."""
+
+    id: str
+    person_id: str
+    sent_at: datetime
 
 
 @dataclass(frozen=True, slots=True)

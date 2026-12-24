@@ -20,11 +20,18 @@ def make_admin(access: Access, templates: Jinja2Templates) -> APIRouter:
         view = access.overview(request.state.person)
         values |= {"view": view, "SignUp": SignUp, "Standing": Standing}
         values["MAX_STRANGERS"] = MAX_STRANGERS_A_DAY
-        return show(request, "admin.html", status, **values)
+        return show(request, "admin.html", status, **live(request), **values)
+
+    def live(request: Request) -> dict[str, Any]:
+        return {"online": access.online(request.state.person), "now": access.clock.now()}
 
     @pages.get("/admin")
     def overview(request: Request) -> Response:
         return dashboard(request)
+
+    @pages.get("/admin/live")
+    def live_panel(request: Request) -> Response:
+        return show(request, "_live.html", **live(request))
 
     @pages.post("/admin/people")
     def add_member(request: Request, email: Annotated[str, Form()] = "") -> Response:

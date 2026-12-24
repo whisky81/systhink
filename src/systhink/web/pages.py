@@ -76,6 +76,7 @@ def make_templates(journal: Journal) -> Jinja2Templates:
     templates.env.filters |= {
         "ngay": lambda day: f"{day:%d/%m/%Y}",
         "luc": local_time,
+        "gio": lambda moment: f"{moment.astimezone(journal.zone):%H:%M:%S}",
         "markdown": render,
         "tien": money,
         "so": lambda number: f"{number:,}".replace(",", "."),

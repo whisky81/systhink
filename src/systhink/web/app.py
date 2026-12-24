@@ -18,6 +18,7 @@ from systhink.services.journal import Journal
 from systhink.services.lookup import NotFoundError
 from systhink.services.maps import Maps
 from systhink.services.notebook import Notebook
+from systhink.web.account import make_account
 from systhink.web.admin import make_admin
 from systhink.web.api import make_api
 from systhink.web.limits import BodyLimit
@@ -114,6 +115,7 @@ def create_app(
 
         app.include_router(make_login(access, templates, secure=https, ip_header=ip_header))
         app.include_router(make_admin(access, templates))
+        app.include_router(make_account(access, templates, journal.wipe, secure=https))
 
     # Thêm sau nên nằm ngoài: trang đăng nhập cũng được bảo vệ khỏi form của trang khác.
     @app.middleware("http")
