@@ -18,12 +18,6 @@ def test_record_a_problem(page: Page) -> None:
     expect(page.get_by_role("link", name="Hết tiền trước kỳ lương").first).to_be_visible()
 
 
-def test_blank_title_shows_reason(page: Page) -> None:
-    page.goto("/")
-    page.get_by_role("button", name="Ghi lại").click()
-    expect(page.get_by_role("alert")).to_have_text("Tên không được để trống.")
-
-
 def test_a_late_answer_does_not_undo_the_next_click(page: Page) -> None:
     record(page, "Người bấm nhanh")
 
@@ -66,7 +60,7 @@ def test_a_beginner_only_follows_the_next_step(page: Page) -> None:
     page.get_by_text("Quy tắc", exact=True).click()
     page.get_by_role("button", name="Bắt đầu").click()
     expect(here).to_have_text("Chấm kết quả")
-    expect(page.locator("#thay-doi").get_by_text("Chưa hết độ trễ.")).to_be_visible()
+    expect(page.locator("#thay-doi").get_by_text("Hẹn chấm")).to_be_visible()
     expect(page.get_by_role("button", name="Có tác dụng")).to_have_count(0)
 
     page.get_by_role("link", name="systhink").first.click()
@@ -165,7 +159,7 @@ def test_download_a_backup(page: Page, tmp_path: Path) -> None:
     record(page, "Có bản sao")
     page.goto("/data")
     with page.expect_download() as waiting:
-        page.get_by_role("link", name="Tải JSON").click()
+        page.get_by_role("link", name="Tải bản sao (.json)").click()
     waiting.value.save_as(tmp_path / "backup.json")
     saved = json.loads((tmp_path / "backup.json").read_text(encoding="utf-8"))
     assert "Có bản sao" in [problem["title"] for problem in saved["problems"]]
@@ -214,7 +208,6 @@ def test_run_tom_with_and_without_the_transfer(page: Page) -> None:
     expect(page.locator(".tip-box").nth(5)).to_be_visible()
     expect(page.locator(".tip-box").nth(4)).to_be_hidden()
     page.get_by_label("Tự động cất riêng mỗi tháng").fill("0")
-    page.get_by_role("button", name="Chạy thử").click()
     expect(page.get_by_role("heading", level=2).first).to_have_text(
         "Sau 12 tháng, thay đổi này không tạo ra khác biệt"
     )

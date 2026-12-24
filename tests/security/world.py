@@ -61,6 +61,10 @@ class World:
     ids: dict[str, str] = field(default_factory=dict)
     cookies: dict[str, dict[str, str]] = field(default_factory=dict)
 
+    def __repr__(self) -> str:
+        # Ca thử hỏng thì Hypothesis in mọi tham số ra. Cả một app thì dài tới mức che mất lỗi.
+        return "World"
+
     def remember(self) -> None:
         self.cookies = {who: dict(client.cookies) for who, client in self.people.items()}
         self.engine.dispose()

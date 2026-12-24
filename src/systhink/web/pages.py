@@ -1,5 +1,6 @@
 import re
 from collections import Counter
+from dataclasses import asdict
 from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -290,10 +291,8 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
     # Mô phỏng
 
     def simulation(request: Request, scenario: Scenario) -> Response:
-        result = compare(scenario)
-        return show(
-            request, "simulate.html", f=scenario, chart=draw(result), crossing=crossing(result)
-        )
+        result, form = compare(scenario), asdict(scenario)
+        return show(request, "simulate.html", f=form, chart=draw(result), crossing=crossing(result))
 
     @pages.get("/simulate")
     def tom(request: Request) -> Response:
@@ -314,22 +313,24 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
         transfer: Annotated[int, Form()] = TOM.transfer,
         transfer_from: Annotated[int, Form()] = TOM.transfer_from,
     ) -> Response:
+        typed = {
+            "months": months,
+            "start": start,
+            "income": income,
+            "spending": spending,
+            "later_from": later_from,
+            "drift": drift,
+            "interest": interest,
+            "transfer": transfer,
+            "transfer_from": transfer_from,
+        }
         try:
-            scenario = Scenario(
-                months=months,
-                start=start,
-                income=income,
-                spending=spending,
-                # Ô để trống gửi lên chuỗi rỗng, nghĩa là thu nhập không đổi.
-                later_income=_whole_number(later_income) if later_income.strip() else None,
-                later_from=later_from,
-                drift=drift,
-                interest=interest,
-                transfer=transfer,
-                transfer_from=transfer_from,
-            )
+            # Ô để trống gửi lên chuỗi rỗng, nghĩa là thu nhập không đổi.
+            later = _whole_number(later_income) if later_income.strip() else None
+            scenario = Scenario(**typed, later_income=later)
         except RuleViolationError as reason:
-            return show(request, "simulate.html", 409, f=TOM, chart=None, error=tell(reason))
+            form = typed | {"later_income": later_income}
+            return show(request, "simulate.html", 409, f=form, chart=None, error=tell(reason))
         return simulation(request, scenario)
 
     # Bài học

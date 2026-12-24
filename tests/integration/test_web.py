@@ -138,7 +138,7 @@ def test_every_page_of_a_full_round(client: TestClient, clock: FakeClock) -> Non
 
     plan = {"action": "Chuyển tự động", "level": "3", "review_after_days": "10", "one_time": "true"}
     text = client.post(f"{page}/changes", data=plan).text
-    assert "Từ 11/01/2026 mới chấm kết quả" in text
+    assert "từ 11/01/2026 mới chấm" in text
     assert "Có tác dụng" not in text
     change = re.search(r"changes/([\w-]+)/check-in", text)
     assert change is not None
@@ -149,9 +149,11 @@ def test_every_page_of_a_full_round(client: TestClient, clock: FakeClock) -> Non
     assert checked.url.path == "/"
     assert 'value="true" aria-pressed="true"' in checked.text
     clock.skip(10)
-    assert "Đã hết độ trễ" in client.get("/").text
+    assert "Tới hẹn rồi" in client.get("/").text
     text = client.post(f"{url}/review", data={"outcome": "worked", "learned": "tốt"}).text
-    assert "Có tác dụng" in text
+    assert "Có tác dụng rồi!" in text
+    assert 'aria-current="step"' not in text
+    assert "Có tác dụng, xem bước cuối" in client.get("/").text
     assert "làm 1 ngày" in text
 
     for day, amount in (("2025-11-01", "1000"), ("2025-12-20", "2000"), ("2026-01-05", "3000")):
@@ -206,6 +208,35 @@ def test_notes_pages(client: TestClient) -> None:
     assert ">Độ trễ</textarea>" in client.get("/notes/id-1/edit").text
     assert "Đã sửa" in client.post("/notes/id-1", data={"body": "Đã sửa", "lesson": "1"}).text
     assert "Đã sửa" not in client.post("/notes/id-1/delete").text
+
+
+def test_a_change_that_failed_is_a_clue(client: TestClient, clock: FakeClock) -> None:
+    pid = problem(client)
+    plan = {"action": "Ngủ sớm", "level": 1, "review_after_days": 1}
+    change = client.post(f"/api/problems/{pid}/changes", json=plan).json()["id"]
+    client.post(f"/problems/{pid}/events", data={"just_before": "x"})
+    client.post(f"/problems/{pid}/map/sample", data={"key": "tom"})
+    clock.skip(1)
+    text = client.post(
+        f"/problems/{pid}/changes/{change}/review", data={"outcome": "failed", "learned": ""}
+    ).text
+    assert "Lần trước không tác dụng, thử chỗ khác" in text
+
+
+FORM = re.compile(r"<form\b.*?</form>", re.S)
+BUTTON = re.compile(r"<button\b[^>]*>")
+
+
+def test_enter_never_deletes() -> None:
+    """Đang gõ mà bấm Enter thì trình duyệt bấm hộ nút đầu tiên của form đó."""
+    forms = [
+        (file.name, form)
+        for file in sorted((ROOT / "src/systhink/web/templates").rglob("*.html"))
+        for form in FORM.findall(file.read_text(encoding="utf-8"))
+    ]
+    several = [(name, found) for name, form in forms if len(found := BUTTON.findall(form)) > 1]
+    assert len(several) >= 5
+    assert [name for name, buttons in several if "delete" in buttons[0]] == []
 
 
 def test_page_errors_are_readable(client: TestClient) -> None:

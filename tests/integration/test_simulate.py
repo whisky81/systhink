@@ -1,3 +1,4 @@
+import re
 from dataclasses import asdict
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -57,6 +58,12 @@ def test_bad_numbers_show_the_reason(client: TestClient, query: str, reason: str
     assert response.status_code == 409
     assert reason in response.text
     assert 'class="plot"' not in response.text
+
+
+def test_a_bad_number_keeps_everything_typed(client: TestClient) -> None:
+    page = client.post("/simulate", data=filled("months=0&spending=4321&later_income=abc")).text
+    for name, value in (("months", "0"), ("spending", "4321"), ("later_income", "abc")):
+        assert re.search(f'name="{name}"[^>]* value="{value}"', page), name
 
 
 def test_not_even_a_number(client: TestClient) -> None:

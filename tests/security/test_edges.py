@@ -12,7 +12,7 @@ from systhink.adapters.database import make_engine
 from systhink.web.app import create_app
 from systhink.web.limits import MAX_BODY
 from systhink.web.shield import HEADERS, ONLY_HTTPS
-from tests.security.world import AN, SAME_SITE, browser, sign_in
+from tests.security.world import AN, SAME_SITE, addresses, browser, build_world, sign_in
 from tests.support import ENGINES, Site, build_journal, build_site
 
 ARMOUR = {**HEADERS, **ONLY_HTTPS, "cache-control": "no-store"}
@@ -69,7 +69,7 @@ def test_a_broken_api_answers_in_json(site: Site, monkeypatch: pytest.MonkeyPatc
 @pytest.mark.parametrize(
     ("method", "path", "sent", "status"),
     [
-        ("GET", "/khong-co-trang-nay", {}, 303),
+        ("GET", "/khong-co-trang-nay", {}, 404),
         ("GET", "/lessons/99", {}, 303),
         ("GET", "/static/x/khong-co.js", {}, 404),
         ("DELETE", "/login", {}, 405),
@@ -117,6 +117,21 @@ def test_unusual_methods_do_nothing(site: Site, method: str) -> None:
     ):
         for who in (an, visitor):
             assert who.request(method, path, headers=SAME_SITE).status_code in {303, 401, 403, 405}
+
+
+def test_reloading_the_address_of_a_form_is_never_a_dead_end(tmp_path: Path) -> None:
+    """Gửi form mà bị báo lỗi thì thanh địa chỉ còn địa chỉ của form. Bấm tải lại là mở nó ra."""
+    world = build_world(tmp_path / "world.db")
+    forms = [one for one in addresses(world.site) if one.method == "POST" and not one.is_json]
+    assert len(forms) > 40
+    for form in forms:
+        person = world.people["chủ app" if form.path.startswith("/admin") else "An"]
+        address = form.path.format_map(world.ids)
+        page = person.get(address, headers=SAME_SITE, follow_redirects=True)
+        assert (str(form), page.status_code) == (str(form), 200)
+        above = page.url.path.rstrip("/")
+        assert address.startswith(above)
+    ENGINES.pop().dispose()
 
 
 def test_a_method_cannot_be_smuggled_in_a_header(site: Site) -> None:

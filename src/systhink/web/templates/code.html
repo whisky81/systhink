@@ -4,12 +4,16 @@
 {% block side %}{% endblock %}
 {% block main %}
 <h1>{{ _("Nhập mã trong email") }}</h1>
-<p>{{ _("Mở hộp thư của bạn và tìm thư “{subject}”. Hãy xem cả mục Spam.", subject=_("Mã đăng nhập systhink")) }}</p>
+{% set subject = _("Mã đăng nhập systhink") %}
+{# Email vừa điền chỉ nằm trong trình duyệt, nên steady.js điền nó vào đây. Máy chủ không nói mã đã được gửi
+   hay chưa: câu đó sẽ lộ email nào đang bị khóa. #}
+<p data-typed hidden>{{ _("Mở hộp thư <strong>{email}</strong> và tìm thư “{subject}”. Hãy xem cả mục Spam.", email="", subject=subject) }}</p>
+<p>{{ _("Mở hộp thư của bạn và tìm thư “{subject}”. Hãy xem cả mục Spam.", subject=subject) }}</p>
 <form class="card" method="post" action="/login/code" hx-boost="false">
   <input type="hidden" name="lesson" value="{{ lesson }}">
   <label>{{ _("Mã 8 số") }} <input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus></label>
   <button>{{ _("Vào") }}</button>
 </form>
 <p class="meta">{{ _("Mã dùng được một lần, trong 10 phút, trên đúng trình duyệt này. Không ai của systhink hỏi mã của bạn.") }}</p>
-<p>{{ _("Không thấy thư?") }} <a href="/login{% if lesson %}?lesson={{ lesson }}{% endif %}">{{ _("Xin mã khác") }}</a>. {{ _("Mỗi giờ chỉ có vài mã, và email bị khóa thì không nhận được.") }}</p>
+<p>{{ _("Không thấy thư, hoặc điền nhầm email?") }} <a href="/login{% if lesson %}?lesson={{ lesson }}{% endif %}">{{ _("Xin mã khác") }}</a>. {{ _("Mỗi giờ chỉ có vài mã, và email bị khóa thì không nhận được.") }}</p>
 {% endblock %}

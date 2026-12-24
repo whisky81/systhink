@@ -9,10 +9,14 @@
   <label>{{ _("Tên") }} <input name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" value="{{ title }}" placeholder="{{ _("Có tên thì ghi chú khác nối tới được") }}"></label>
   {{ writing.writer(body, 14) }}
   {{ parts.lesson_select(lesson, _("Không gắn bài nào")) }}
-  <div class="row end">
-    {% if note_id %}<button class="quiet" formaction="/notes/{{ note_id }}/delete" formnovalidate>{{ _("Xóa") }}</button>{% endif %}
-    <button>{{ _("Lưu") }}</button>
-  </div>
+  <button>{{ _("Lưu") }}</button>
 </form>
-{% if note_id %}<p class="meta">{{ _("Đổi tên thì mọi liên kết tới ghi chú này tự đổi theo.") }}</p>{% endif %}
+{% if note_id %}
+<p class="meta">{{ _("Đổi tên thì mọi liên kết tới ghi chú này tự đổi theo.") }}</p>
+<details>
+  <summary>{{ _("Xóa ghi chú này") }}</summary>
+  <p>{{ _("Xóa rồi thì <strong>không lấy lại được</strong>.") }}</p>
+  <form method="post" action="/notes/{{ note_id }}/delete"><button class="quiet hot">{{ _("Xóa vĩnh viễn") }}</button></form>
+</details>
+{% endif %}
 {% endblock %}

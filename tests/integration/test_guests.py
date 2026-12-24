@@ -80,6 +80,25 @@ def test_a_visitor_sees_nothing_of_anyone(site: Site) -> None:
             assert private not in page.text
 
 
+@pytest.mark.parametrize(
+    "path", ["/khong-co", "/lesson/5", "/notes/graph/xa", "/a/b/c", "//", "/%00"]
+)
+def test_a_wrong_address_is_explained_not_locked(site: Site, path: str) -> None:
+    answer = visitor(site).get(f"https://testserver{path}")
+    assert answer.status_code == 404
+    assert "Không có trang này" in answer.text
+    assert '<a class="brand" href="/">' in answer.text
+
+
+def test_one_slash_too_many_still_opens_the_page(site: Site) -> None:
+    guest = visitor(site)
+    for path in ("/lessons/", "/lessons/5/", "/simulate/?x=1", "/notes/"):
+        right = path.partition("?")[0].rstrip("/")
+        assert guest.get(path).headers["location"] == right
+    # Đã chỉ đúng địa chỉ, nhưng trang bị khóa thì vẫn bị khóa.
+    assert guest.get("/notes").headers["location"] == "/login"
+
+
 def test_reading_as_a_visitor_never_asks_the_database(site: Site) -> None:
     client, asked = visitor(site), []
 

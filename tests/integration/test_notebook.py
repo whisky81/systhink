@@ -147,7 +147,8 @@ def test_todays_note_is_opened_not_duplicated(tmp_path: Path) -> None:
     assert notebook.open_today().title == "2026-01-02"
     client = TestClient(create_app(notebook.journal, ["testserver"]), follow_redirects=False)
     assert client.post("/notes/today").headers["location"] == "/notes/id-2/edit"
-    assert client.get("/notes/today").status_code == 404
+    # Mở địa chỉ thì không tạo gì, chỉ về danh sách.
+    assert client.get("/notes/today").headers["location"] == "/notes"
 
 
 def find(client: TestClient, query: str, *, names: bool = False) -> Response:
@@ -214,6 +215,7 @@ class TagReader(HTMLParser):
 
 SCRIPTS = {
     f"{STATIC}/htmx-2.0.11.min.js",
+    f"{STATIC}/steady.js",
     f"{STATIC}/notes.js",
     f"{STATIC}/sky.js",
     f"{STATIC}/toys.js",

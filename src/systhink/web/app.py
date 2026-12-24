@@ -10,6 +10,7 @@ from markupsafe import escape
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.routing import Match
 
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.problem import Problem
@@ -39,6 +40,7 @@ from systhink.web.login import (
 from systhink.web.notebook import make_notebook
 from systhink.web.pages import make_pages, make_templates
 from systhink.web.place import HERE, Place
+from systhink.web.respond import go
 from systhink.web.shield import HEADERS, ONLY_HTTPS, Shield
 from systhink.web.systems import make_systems
 from systhink.words import LANGUAGES, language, say, tell
@@ -67,12 +69,31 @@ def _wants_json(request: Request) -> bool:
     return request.url.path.startswith("/api/")
 
 
+def _found(request: Request, path: str) -> Match:
+    """FULL: mở được như một trang. PARTIAL: có địa chỉ này, nhưng nó chỉ nhận form. NONE: không có.
+
+    Hỏi chính bảng địa chỉ mà app dùng để chọn code sẽ chạy, nên hai nơi luôn nói giống nhau.
+    """
+    scope = dict(request.scope) | {"method": "GET", "path": path}
+    matches: list[Match] = [route.matches(scope)[0] for route in request.app.router.routes]
+    return max(matches, key=lambda match: match.value)
+
+
+def _page_above(request: Request) -> str:
+    """Trang gần nhất nằm trên một địa chỉ chỉ nhận form."""
+    path = request.url.path
+    while path and _found(request, path) is not Match.FULL:
+        path = path.rpartition("/")[0]
+    return path or "/"
+
+
 def _error_page(message: str, status: int) -> HTMLResponse:
     return HTMLResponse(
         f'<!doctype html><html lang="{LANGUAGES[language()].tag}"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f'<title>systhink</title><link rel="icon" href="{STATIC}/icon.svg">'
         f'<link rel="stylesheet" href="{STATIC}/app.css">'
+        '<header class="top"><a class="brand" href="/">systhink</a></header>'
         f'<main><section class="card"><p role="alert">{escape(message)}</p>'
         f'<p><a class="button" href="/">{escape(say("Về trang chính"))}</a></p></section></main>',
         status_code=status,
@@ -92,7 +113,14 @@ def _explain_errors(app: FastAPI) -> None:
     async def wrong_address(request: Request, error: HTTPException) -> Response:
         if _wants_json(request):
             return await http_exception_handler(request, error)
+        if error.status_code == HTTPStatus.METHOD_NOT_ALLOWED and request.method == "GET":
+            # Gửi form mà bị báo lỗi thì thanh địa chỉ còn địa chỉ của form. Tải lại là tới đây.
+            return go(_page_above(request))
         if error.status_code == HTTPStatus.NOT_FOUND:
+            path = request.url.path
+            # Thừa dấu "/" ở cuối thì vẫn là trang đó.
+            if path.endswith("/") and _found(request, path.rstrip("/")) is Match.FULL:
+                return go(path.rstrip("/"))
             message = say("Không có trang này. Có thể địa chỉ gõ nhầm, hoặc nó đã bị xóa.")
         else:
             message = say("Yêu cầu này không dùng được. Hãy quay lại và thử lần nữa.")
@@ -147,7 +175,9 @@ def create_app(  # noqa: PLR0913
     """
     # Trang /docs tải script từ nơi khác, nên không có mặt ở bản mở ra Internet.
     schema = "/openapi.json" if access is None else None
-    app = FastAPI(title="systhink", version="0.1.0", openapi_url=schema)
+    # redirect_slashes: mặc định app tự chuyển trang bằng tên miền lấy từ request. Ở đây chỉ go()
+    # được chuyển trang, và nó không bao giờ ghi tên miền.
+    app = FastAPI(title="systhink", version="0.1.0", openapi_url=schema, redirect_slashes=False)
     templates = make_templates(journal)
     if access is None:
 
@@ -166,7 +196,10 @@ def create_app(  # noqa: PLR0913
             session = request.cookies.get(cookie, "")
             person = await run_in_threadpool(keeper.person_of, session)
             if person is None:
-                if request.url.path in GUEST_PATHS:
+                # Địa chỉ không có thật thì không có gì để khóa. Nói "không có trang này" rõ hơn là
+                # đòi đăng nhập.
+                missing = _found(request, request.scope["path"]) is Match.NONE
+                if missing or request.url.path in GUEST_PATHS:
                     return await call_next(request)
                 return turn_away(request)
             request.state.person = person

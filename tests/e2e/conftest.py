@@ -23,10 +23,10 @@ EXPECTED = ("409", "htmx:afterRequest", "htmx:sendAbort")
 
 
 @pytest.fixture(autouse=True)
-def no_browser_errors(page: Page) -> Iterator[None]:
+def no_browser_errors(page: Page) -> Iterator[list[str]]:
     """Script lỗi hoặc bị CSP chặn thường không làm hỏng trang ngay, nên phải tự soi console."""
     errors: list[str] = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    yield
+    yield errors
     assert [e for e in errors if not any(known in e for known in EXPECTED)] == []

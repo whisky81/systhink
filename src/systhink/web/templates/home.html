@@ -7,12 +7,15 @@
   <form class="card capture" method="post" action="/problems">
     <h1><label for="title">{{ _("Chuyện gì cứ lặp lại với bạn?") }}</label></h1>
     <div class="row">
-      <input id="title" name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" value="{{ form.title or '' }}" placeholder="{{ _("Ví dụ: hết tiền trước kỳ lương") }}">
+      <input id="title" name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" required value="{{ form.title or '' }}" placeholder="{{ _("Ví dụ: hết tiền trước kỳ lương") }}">
       <button>{{ _("Ghi lại") }}</button>
     </div>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   </form>
 </section>
 {% endblock %}
+{# Báo lỗi ngay cạnh ô vừa điền, thay vì ở đầu phần dưới. #}
+{% block alert %}{% endblock %}
 {% block main %}
 {% if not problems %}
 <section class="card start">
@@ -31,14 +34,15 @@
 {% endif %}
 {% set running = problems | map(attribute="running") | select | list %}
 {% if running %}
-<section>
+<section id="hom-nay" data-stay="#hom-nay">
   <h2>{{ _("Hôm nay") }}</h2>
   {% for change in running %}
   {% set i = change.intervention %}
   <article class="card today">
     <h3><a href="/problems/{{ i.problem_id }}#thay-doi">{{ i.action }}</a></h3>
     {% if change.can_review %}
-    <p>{{ _("Đã hết độ trễ.") }} <a class="button" href="/problems/{{ i.problem_id }}#thay-doi">{{ _("Đánh giá kết quả") }}</a></p>
+    <p>{{ _("Tới hẹn rồi: có tác dụng không?") }}</p>
+    <p><a class="button" href="/problems/{{ i.problem_id }}#thay-doi">{{ _("Chấm kết quả") }}</a></p>
     {% else %}
     {{ parts.check_in(change, today, "home") }}
     <p class="meta">{{ _("Chấm từ {day}. Trước đó chỉ cần giữ nhịp.", day=i.review_on | ngay) }}</p>

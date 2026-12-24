@@ -71,6 +71,7 @@ def give_email(site: Site, page: Page, email: str) -> None:
     page.get_by_role("button", name="Gửi mã cho tôi").click()
     code = page.get_by_label("Mã 8 số")
     expect(code).to_be_focused()
+    expect(page.get_by_text(f"Mở hộp thư {email}")).to_be_visible()
     assert site.mailer.sent[-1][0] == email
     code.fill(site.mailer.sent[-1][1])
     page.get_by_role("button", name="Vào", exact=True).click()
@@ -101,6 +102,21 @@ def test_read_first_and_sign_in_only_to_write(site: Site, visit: Callable[[], Pa
     page.get_by_label("Bạn thấy bài này ở đâu trong đời mình?").fill("Ở chỗ làm")
     page.get_by_role("button", name="Lưu ghi chú").click()
     expect(page.locator(".note")).to_contain_text("Ở chỗ làm")
+
+
+def test_a_typo_in_the_email_is_easy_to_fix(site: Site, visit: Callable[[], Page]) -> None:
+    page = visit()
+    page.get_by_role("link", name="Đăng nhập").first.click()
+    page.get_by_label("Vào bằng email của bạn").fill("bann@example.com")
+    page.get_by_role("button", name="Gửi mã cho tôi").click()
+    expect(page.get_by_text("Mở hộp thư bann@example.com")).to_be_visible()
+    page.get_by_role("link", name="Xin mã khác").click()
+    # Sửa chữ vừa gõ, không phải gõ lại từ đầu.
+    expect(page.get_by_label("Vào bằng email của bạn")).to_have_value("bann@example.com")
+    give_email(site, page, FRIEND)
+    expect(page.get_by_label(ASK)).to_be_visible()
+    # Vào được rồi thì máy này không giữ email đó nữa.
+    assert page.evaluate("sessionStorage.getItem('email')") is None
 
 
 def test_visitors_are_counted_live(site: Site, sign_up: Open, visit: Callable[[], Page]) -> None:

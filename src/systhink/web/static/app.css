@@ -119,6 +119,7 @@ textarea.tall { min-height: 9rem; }
 
 .card { background: var(--card); border: var(--line); border-radius: 18px; box-shadow: 5px 5px 0 var(--shadow); padding: 1rem 1.15rem; margin: 0 0 1.25rem; }
 .card > :last-child, .card form > :last-child { margin-bottom: 0; }
+.card details:last-child:not([open]) > summary { margin-bottom: 0; }
 .cards, .timeline, .past, .uses { list-style: none; padding: 0; margin: 0; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 1.25rem; }
 .cards .card { margin: 0; display: flex; flex-direction: column; }
@@ -131,6 +132,17 @@ textarea.tall { min-height: 9rem; }
 .tag { display: inline-block; background: var(--tag); border-radius: 99px; padding: .1rem .7rem; font-size: .9375rem; }
 .tag.worked { background: var(--hint); } .tag.failed { background: var(--hot); }
 [role="alert"] { background: var(--hot); border: var(--line); border-radius: 14px; padding: .6rem .9rem; font-weight: 800; }
+
+.card > .row + [role="alert"] { margin: .9rem 0 0; }
+
+/* Đang chờ máy chủ: một vạch chạy ở mép trên, và nút vừa bấm mờ đi. Chờ quá 1/4 giây mới hiện, để
+   mạng nhanh thì không có gì nháy lên. */
+body::before { content: ""; position: fixed; z-index: 9; inset: 0 0 auto; height: 5px; background: light-dark(#3b5bff, #8fb4ff); transform: scaleX(0); transform-origin: 0 0; }
+body:has(:is(a, form):is(.htmx-request, [data-sent]))::before { animation: waiting 12s .25s cubic-bezier(.08, .8, .2, 1) forwards; }
+@keyframes waiting { from { transform: scaleX(.08); } to { transform: scaleX(.96); } }
+:is(a, form):is(.htmx-request, [data-sent]) { cursor: progress; }
+form:is(.htmx-request, [data-sent]) button, a.button.htmx-request { opacity: .5; transition: opacity .15s .25s; }
+.toast { position: fixed; z-index: 9; inset: auto 1rem 1rem; max-width: 34rem; margin: 0 auto; box-shadow: 5px 5px 0 var(--shadow); }
 
 label { display: block; margin-bottom: .75rem; font-weight: 800; }
 input, textarea, select { display: block; width: 100%; font: inherit; font-weight: 500; color: inherit; background: var(--card); border: 2px solid var(--ink); border-radius: 12px; padding: .5rem .75rem; margin-top: .25rem; }
@@ -147,7 +159,9 @@ button[aria-pressed="true"] { background: light-dark(#8ee6bf, #2f8f6c); color: v
 main > section:first-child > h2 { margin-top: .5rem; }
 .timeline summary { margin: 0; } .timeline details[open] summary { margin-bottom: .75rem; }
 input.code { font-size: 1.6rem; font-weight: 800; letter-spacing: .3em; max-width: 14rem; }
-.end { justify-content: flex-end; }
+/* Nút lưu đứng trước trong HTML, vì phím Enter luôn bấm nút đầu tiên. Nhìn thì nó nằm bên phải, cách
+   xa nút xóa. */
+.save { flex-direction: row-reverse; justify-content: space-between; align-items: center; }
 .inline { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-bottom: 1rem; }
 .inline label { flex: 1 1 11rem; margin: 0; }
 .inline span { align-self: center; font-weight: 800; }
@@ -244,6 +258,10 @@ anime-hero .toggle { bottom: auto; top: 1rem; }
 .now-row { display: flex; flex-wrap: wrap; gap: 0 2rem; } .now.guest::before { background: var(--go); }
 .pager { justify-content: space-between; margin-top: 2rem; } .pager .button { white-space: normal; }
 
+/* Các ô số nằm hai cột trên điện thoại, và ô thẳng hàng dù nhãn dài ngắn khác nhau. */
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 45%), 1fr)); gap: .25rem .9rem; align-items: end; }
+.fields label { line-height: 1.35; } .fields + details > summary { margin: .25rem 0 0; } .fields + details[open] > summary { margin-bottom: .9rem; }
+
 /* Hai màu của biểu đồ đã kiểm bằng bộ kiểm màu cho người mù màu, cả nền sáng và nền tối. */
 :root { --changed: light-dark(#1674d1, #3d8fe0); --unchanged: light-dark(#d1507a, #d9608a); }
 .plot { overflow-x: auto; } .plot svg { display: block; width: 100%; min-width: 34rem; height: auto; }
@@ -253,13 +271,14 @@ anime-hero .toggle { bottom: auto; top: 1rem; }
 .line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .line.changed { stroke: var(--changed); } .line.unchanged { stroke: var(--unchanged); }
 .wash { fill: var(--changed); opacity: .1; }
+@media (prefers-reduced-motion: no-preference) { .plot [id] { transition: d .35s ease-out, cy .35s ease-out; } }
 .end { stroke: var(--card); stroke-width: 2; } .end.changed { fill: var(--changed); } .end.unchanged { fill: var(--unchanged); }
 .hit { fill: transparent; } .tip-box { visibility: hidden; pointer-events: none; } .month:hover .tip-box { visibility: visible; }
 .tip-back { fill: var(--card); stroke: var(--ink); stroke-width: 2; }
 .legend { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; list-style: none; padding: 0; margin: 0 0 .5rem; }
 .key { display: inline-block; width: 1.2rem; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: .5rem; }
 .key.changed { background: var(--changed); } .key.unchanged { background: var(--unchanged); }
-.numbers { overflow-wrap: normal; border-collapse: collapse; font-variant-numeric: tabular-nums; } .numbers th, .numbers td { text-align: right; padding: .25rem .9rem; border-top: 1.5px solid var(--soft); }
+.numbers { overflow-wrap: normal; border-collapse: collapse; font-variant-numeric: tabular-nums; } .numbers th, .numbers td { text-align: right; padding: .25rem clamp(.3rem, 1.6vw, .9rem); border-top: 1.5px solid var(--soft); }
 
 /* Hình trong bài học. Mọi màu là biến, nên hình tự đổi theo nền sáng và nền tối. */
 .shared { position: absolute; }
@@ -343,6 +362,9 @@ input[type="range"]::-moz-range-thumb { width: 1.4rem; height: 1.4rem; backgroun
   .step-2 { margin-right: 6%; } .step-1 { margin-right: 0; }
   .step-3 { margin-right: 12%; } .step-4 { margin-right: 18%; }
 }
-@media (prefers-reduced-motion: reduce) { button:active, .button:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  button:active, .button:active { transform: none; }
+  body:has(:is(a, form):is(.htmx-request, [data-sent]))::before { animation-duration: 1ms; }
+}
 
 @media (max-width: 22rem) { .top nav a { font-size: .85rem; } .top { padding-inline: .6rem; } }
