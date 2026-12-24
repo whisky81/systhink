@@ -1,13 +1,23 @@
 {% extends "base.html" %}{% set tab = "notes" %}
-{% block title %}Đồ thị ghi chú · systhink{% endblock %}
-{% block wide %}{% if graph.links %}{% include "_note_graph.html" %}{% endif %}{% endblock %}
+{% block title %}{{ _("Bầu trời ghi chú") }} · systhink{% endblock %}
+{% block wide %}{% if graph.notes %}{% include "_sky.html" %}{% endif %}{% endblock %}
 {% block main %}
-<h1>Đồ thị ghi chú</h1>
-{% if graph.links %}
-<p>Mỗi hòn đảo là một ghi chú, mỗi mũi tên là một liên kết. Đảo ở giữa có nhiều liên kết nhất. Chạm vào một hòn đảo để đọc ghi chú, kéo ngang để xoay.</p>
-{% if graph.hidden %}<p class="meta">Đang vẽ {{ MAX_LINKED }} ghi chú nối nhiều nhất. Còn {{ graph.hidden }} ghi chú khác: mở một ghi chú bất kỳ để thấy phần đồ thị quanh nó.</p>{% endif %}
-{% else %}
-<p>Chưa có liên kết nào. Trong một ghi chú, gõ <code>[[</code> rồi chọn ghi chú khác. Hai ghi chú nối nhau sẽ thành hai hòn đảo ở đây.</p>
+<header class="page">
+  <h1>{{ _("Bầu trời ghi chú") }}</h1>
+  <a class="button quiet" href="/notes">{{ _("Về danh sách") }}</a>
+</header>
+{% if graph.notes %}
+<p class="lead">{{ _("Mỗi ngôi sao là một ghi chú. Ghi chú này nhắc tới ghi chú kia thì có một tia sáng nối hai ngôi sao. Chạm một ngôi sao để đọc, kéo để xoay.") }}</p>
+{% if not graph.links %}
+<p class="hint">{{ _("Các ngôi sao chưa nối với nhau. Khi viết ghi chú, gõ <code>[[</code> rồi chọn một ghi chú khác là có tia sáng đầu tiên.") }}</p>
 {% endif %}
-<p><a class="button" href="/notes">Về danh sách ghi chú</a></p>
+{% if graph.hidden %}<p class="meta">{{ _("Đang vẽ {n} ghi chú nối nhiều nhất.", n=graph.notes | length) }} {{ _("Còn {n} ghi chú khác: mở một ghi chú bất kỳ để thấy phần trời quanh nó.", n=graph.hidden) }}</p>{% endif %}
+<details>
+  <summary>{{ _("Xem dạng danh sách") }}</summary>
+  <ul>{% for note in graph.notes %}<li><a href="/notes/{{ note.id }}">{{ name_of(note) }}</a></li>{% endfor %}</ul>
+</details>
+{% else %}
+<p class="lead">{{ _("Bầu trời còn trống. Viết ghi chú đầu tiên là có ngôi sao đầu tiên.") }}</p>
+<p><a class="button" href="/notes">{{ _("Viết ghi chú") }}</a></p>
+{% endif %}
 {% endblock %}

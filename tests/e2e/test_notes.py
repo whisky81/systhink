@@ -22,7 +22,7 @@ def test_link_two_notes(page: Page) -> None:
     page.locator(".prose .wiki").click()
     expect(page.get_by_role("heading", level=1)).to_have_text("Đích đến")
     expect(page.locator(".note", has_text="Nơi đi")).to_be_visible()
-    expect(page.locator("anime-map .node")).to_have_count(2)
+    expect(page.locator("note-sky .star")).to_have_count(2)
 
 
 def test_suggestions_with_the_keyboard(page: Page) -> None:
@@ -59,33 +59,21 @@ def test_a_missing_link_becomes_a_note(page: Page) -> None:
     expect(page.get_by_label("Tên", exact=True)).to_have_value("Sẽ viết sau")
 
 
-def test_notes_are_islands(page: Page) -> None:
-    write(page, "Đảo một", "x")
-    write(page, "Đảo hai", "[[Đảo một]]")
-    page.emulate_media(reduced_motion="no-preference")
-    page.reload()
-    scene = page.locator("anime-map")
-    expect(scene).to_have_attribute("data-state", "3d")
-    assert scene.evaluate("(it) => [it.world.islands, it.world.arrows]") == [2, 1]
-    expect(scene.locator(".sign3d")).to_have_count(0)
-
-
 @pytest.mark.parametrize("width", [390, 1280])
-def test_tap_a_note_in_the_graph_to_read_it(page: Page, width: int) -> None:
+def test_tap_a_star_to_read_it(page: Page, width: int) -> None:
     page.set_viewport_size({"width": width, "height": 780})
     write(page, f"Gốc {width}", "**Đọc được ngay**")
     write(page, f"Nhánh {width}", f"[[Gốc {width}]]")
-    page.emulate_media(reduced_motion="no-preference")
-    page.reload()
-    scene, look = page.locator("anime-map"), page.get_by_role("dialog", name="Nội dung ghi chú")
-    expect(scene).to_have_attribute("data-state", "3d")
-    target = scene.locator(".name3d", has_text=f"Gốc {width}").get_attribute("data-node")
-    # Chạm đúng vào hòn đảo, không phải vào nhãn tên.
-    x, y = scene.evaluate("(it, id) => it.world.spot(id)", target)
-    scene.locator("canvas").click(position={"x": x, "y": y})
+    sky, look = page.locator("note-sky"), page.get_by_role("dialog", name="Xem nhanh")
+    expect(sky).to_have_attribute("data-state", "sky")
+    assert sky.evaluate("(it) => [it.stars.length, it.rays.length]") == [2, 1]
+    # Chạm đúng vào ngôi sao, không phải vào tên của nó.
+    sky.scroll_into_view_if_needed()
+    x, y = sky.evaluate("(it) => it.spot(it.stars[1].id)")
+    sky.locator("canvas").click(position={"x": x, "y": y})
     expect(look.get_by_role("heading", level=2)).to_have_text(f"Gốc {width}")
     expect(look.locator("strong")).to_have_text("Đọc được ngay")
-    # Đi tiếp sang ghi chú nhắc tới nó mà không rời đồ thị.
+    # Đi tiếp sang ghi chú nhắc tới nó mà không rời bầu trời.
     look.get_by_role("link", name=f"Nhánh {width}").click()
     expect(look.get_by_role("heading", level=2)).to_have_text(f"Nhánh {width}")
     look.get_by_role("button", name="Đóng").click()
@@ -93,11 +81,49 @@ def test_tap_a_note_in_the_graph_to_read_it(page: Page, width: int) -> None:
     expect(page.get_by_role("heading", level=1)).to_have_text(f"Nhánh {width}")
 
     # Kéo để xoay thì không mở gì.
-    scene.locator("canvas").hover(position={"x": x, "y": y})
+    sky.locator("canvas").hover(position={"x": x, "y": y})
     page.mouse.down()
     page.mouse.move(x + 60, y + 40, steps=4)
     page.mouse.up()
     expect(look).to_be_hidden()
+    assert sky.evaluate("(it) => it.spot(it.stars[1].id)") != [x, y]
+
+
+# Số điểm sáng trên khung vẽ, để biết có vẽ ra thật chứ không phải một khung trống.
+BRIGHT = """(sky) => {
+  const { data } = sky.pen.getImageData(0, 0, sky.canvas.width, sky.canvas.height);
+  let bright = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 3] > 200) bright++;
+  return bright;
+}"""
+
+
+def test_the_sky_moves_and_leaves_nothing_behind(page: Page) -> None:
+    write(page, "Sao một", "x")
+    write(page, "Sao hai", "[[Sao một]]")
+    page.emulate_media(reduced_motion="no-preference")
+    page.goto("/notes/graph")
+    sky = page.locator("note-sky")
+    expect(sky).to_have_attribute("data-state", "sky")
+    before = sky.evaluate("(it) => it.turn")
+    page.wait_for_function("(old) => document.querySelector('note-sky').turn > old", arg=before)
+    assert sky.evaluate(BRIGHT) > 0
+    page.get_by_role("link", name="Bài học", exact=True).click()
+    expect(page.locator(".star")).to_have_count(0)
+    page.go_back()
+    expect(page.locator("note-sky .stars")).to_have_count(1)
+    expect(page.locator("note-sky .sky-tools")).to_have_count(1)
+
+
+def test_zoom_the_sky(page: Page) -> None:
+    write(page, "Gần xa hai", "x")
+    write(page, "Gần xa", "[[Gần xa hai]]")
+    page.goto("/notes/graph")
+    sky = page.locator("note-sky")
+    page.get_by_role("button", name="Lại gần").click()
+    assert sky.evaluate("(it) => it.zoom") > 1
+    page.get_by_role("button", name="Ra xa").click()
+    assert round(sky.evaluate("(it) => it.zoom"), 6) == 1
 
 
 @pytest.mark.parametrize("width", [360, 1280])

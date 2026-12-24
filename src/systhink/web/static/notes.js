@@ -54,16 +54,17 @@ function wrap(button) {
 
 const peek = () => document.getElementById("xem-nhanh");
 let asked = 0;
-/** Chạm một ghi chú trên đồ thị thì đọc được ngay, không phải rời đồ thị. */
+/** Chạm một ngôi sao hay một hòn đảo thì xem được ngay, không phải rời trang đang mở. */
 async function open(link) {
-  const box = peek(), turn = ++asked;
-  const answer = await fetch(`${new URL(link.href).pathname}/peek`).catch(() => null);
+  const box = peek(), turn = ++asked, page = link.getAttribute("href");
+  const answer = await fetch(link.dataset.peek).catch(() => null);
   // Hết phiên đăng nhập hoặc mất mạng: mở trang như một liên kết thường, trang đó sẽ nói rõ.
-  if (!answer?.ok || answer.redirected) return location.assign(link.href);
-  const page = await answer.text();
+  if (!answer?.ok || answer.redirected) return location.assign(page);
+  const piece = await answer.text();
   if (turn !== asked || !box.isConnected) return;
-  // HTML này do máy chủ dựng và đã lọc, giống trang của chính ghi chú đó.
-  box.innerHTML = page;
+  // HTML này do máy chủ dựng và đã lọc, giống trang của chính thứ đó.
+  box.innerHTML = piece;
+  htmx.process(box);
   if (!box.open) box.showModal();
   box.scrollTop = 0;
 }
@@ -81,10 +82,10 @@ document.addEventListener("click", (event) => {
     openFinder();
   } else if (event.target === finder()) finder().close();
   else if (event.target === peek() || event.target.closest("[data-close]")) peek().close();
-  else if (event.target.closest(".notes-map a, #xem-nhanh [data-peek]") && !(event.ctrlKey || event.metaKey || event.shiftKey)) {
+  else if (event.target.closest("[data-peek]") && !(event.ctrlKey || event.metaKey || event.shiftKey)) {
     event.preventDefault();
     event.stopPropagation();
-    open(event.target.closest("a"));
+    open(event.target.closest("[data-peek]"));
   }
 }, true);
 

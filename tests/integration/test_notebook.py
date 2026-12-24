@@ -1,6 +1,8 @@
 """Ghi chú nối với nhau, và mang qua lại với Obsidian."""
 
 import io
+import json
+import re
 import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
@@ -28,6 +30,15 @@ def journal(tmp_path: Path) -> Journal:
 @pytest.fixture
 def client(journal: Journal) -> TestClient:
     return TestClient(create_app(journal, ["testserver"]), follow_redirects=False)
+
+
+def sky(page: str) -> tuple[list[str], list[list[int]]]:
+    """Tên các ngôi sao và các tia sáng mà trang đưa cho JavaScript vẽ."""
+    found = re.search(r'<script type="application/json">(.*?)</script>', page, re.DOTALL)
+    assert found
+    picture = json.loads(found[1])
+    assert all(star["peek"] == f"{star['url']}/peek" for star in picture["stars"])
+    return [star["name"] for star in picture["stars"]], picture["rays"]
 
 
 def write(journal: Journal, title: str, body: str) -> str:
@@ -67,7 +78,7 @@ def test_pages_follow_links_both_ways(client: TestClient) -> None:
     back = client.get("/notes/id-1").text
     assert 'id="muc-vi-sao"' in back
     assert '<a href="/notes/id-2"><strong>Lương</strong></a>' in back
-    assert "anime-map" in back
+    assert sky(back) == (["Độ trễ", "Lương"], [[1, 0]])
     assert client.get("/api/notes/id-1/mentions").json()[0]["note"]["title"] == "Lương"
     assert client.get("/api/notes/zz/mentions").status_code == 404
 
@@ -168,16 +179,18 @@ def test_a_quick_look_at_a_note(client: TestClient) -> None:
         assert f'href="{link}"' in look
     assert f'href="/problems/{pid}"' in look
     assert client.get("/notes/khong-co/peek").status_code == 404
-    graph = client.get("/notes/graph").text
-    assert (graph.count("data-node="), graph.count('<dialog id="xem-nhanh"')) == (2, 1)
 
 
 def test_preview_and_graph(client: TestClient) -> None:
-    assert "Chưa có liên kết nào" in client.get("/notes/graph").text
+    assert "Bầu trời còn trống" in client.get("/notes/graph").text
     client.post("/notes", data={"title": "A", "body": "[[B]]"})
-    client.post("/notes", data={"title": "B", "body": "x"})
+    assert "Các ngôi sao chưa nối với nhau" in client.get("/notes/graph").text
+    client.post("/notes", data={"title": "B", "body": "</script>"})
     page = client.get("/notes/graph").text
-    assert (page.count('class="node '), page.count('class="arrow plain"')) == (2, 1)
+    assert sky(page) == (["A", "B"], [[0, 1]])
+    assert "chưa nối" not in page
+    # Không có JavaScript hay chỉ dùng bàn phím thì vẫn đi tới được từng ghi chú.
+    assert page.count('<li><a href="/notes/id-') == 2
     preview = client.post("/notes/preview", data={"body": "[[a]] <script>x</script>"}).text
     assert 'href="/notes/id-1"' in preview
     assert "<script" not in preview
@@ -201,6 +214,7 @@ class TagReader(HTMLParser):
 SCRIPTS = {
     "/static/htmx-2.0.11.min.js",
     "/static/notes.js",
+    "/static/sky.js",
     "/static/toys.js",
     "/static/3d/main.js",
     "application/json",

@@ -1,15 +1,16 @@
 {% set note, find = page.note, note_finder() %}
 <header class="page">
   <h2>{{ name_of(note) }}</h2>
-  <button type="button" class="quiet" data-close autofocus>Đóng</button>
+  <button type="button" class="quiet" data-close autofocus>{{ _("Đóng") }}</button>
 </header>
-{% if note.lesson or note.problem_id %}<p class="meta">
-  {% if note.lesson %}<a class="tag" href="/lessons/{{ note.lesson }}">Bài {{ note.lesson }}: {{ LESSONS[note.lesson] }}</a>{% endif %}
+{% if note.lesson or note.problem_id or places %}<p class="meta">
+  {% if note.lesson %}<a class="tag" href="/lessons/{{ note.lesson }}">{{ _("Bài {n}: {name}", n=note.lesson, name=_(LESSONS[note.lesson])) }}</a>{% endif %}
   {% if note.problem_id %}<a class="tag" href="/problems/{{ note.problem_id }}">{{ titles[note.problem_id] }}</a>{% endif %}
+  {% for place in places %}<a class="tag" href="/problems/{{ place.problem.id }}/map?node={{ place.node.id }}#muc">{{ _("Gắn ở “{name}”", name=place.node.name) }}</a> {% endfor %}
 </p>{% endif %}
 <div class="prose">{{ note.body | markdown(find) }}</div>
 {% if page.mentions %}
-<h3>Được nhắc tới ở</h3>
-<p class="tags">{% for mention in page.mentions %}<a class="tag" href="/notes/{{ mention.note.id }}" data-peek>{{ name_of(mention.note) }}</a> {% endfor %}</p>
+<h3>{{ _("Ghi chú khác nhắc tới nó") }}</h3>
+<p class="tags">{% for mention in page.mentions %}<a class="tag" href="/notes/{{ mention.note.id }}" data-peek="/notes/{{ mention.note.id }}/peek">{{ name_of(mention.note) }}</a> {% endfor %}</p>
 {% endif %}
-<p class="row"><a class="button" href="/notes/{{ note.id }}">Mở cả trang</a> <a class="button quiet" href="/notes/{{ note.id }}/edit">Sửa</a></p>
+<p class="row"><a class="button" href="/notes/{{ note.id }}">{{ _("Mở cả trang") }}</a> <a class="button quiet" href="/notes/{{ note.id }}/edit">{{ _("Sửa") }}</a></p>

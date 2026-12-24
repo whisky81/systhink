@@ -2,7 +2,11 @@
 
 Web app cá nhân để thực hành systems thinking trên vấn đề thật: ghi sự kiện, vẽ hệ thống, chọn một thay đổi, chờ hết độ trễ rồi mới đánh giá.
 
-Hiện tại ghi được vấn đề và sự kiện, thử một thay đổi rồi chấm nó, theo dõi cách sửa nhanh, viết ghi chú nối với nhau kiểu Obsidian (`[[liên kết]]`, liên kết ngược, `#thẻ`, đồ thị, ghi chú hằng ngày, xuất và nhập file `.md`), tìm nhanh bằng Ctrl+K và không cần dấu, xuất và nhập dữ liệu. Mỗi vấn đề có một bản đồ hệ thống: app tự xếp chỗ, tìm vòng lặp và gợi ý nơi bắt đầu. Trang Mô phỏng vẽ mức nước theo tháng, có và không có một thay đổi.
+Hiện tại ghi được vấn đề và sự kiện, thử một thay đổi rồi chấm nó, theo dõi cách sửa nhanh, viết ghi chú nối với nhau kiểu Obsidian (`[[liên kết]]`, liên kết ngược, `#thẻ`, bầu trời ghi chú, ghi chú hằng ngày, xuất và nhập file `.md`), tìm nhanh bằng Ctrl+K và không cần dấu, xuất và nhập dữ liệu. Mỗi vấn đề có một hệ thống: trả lời hai câu hỏi là vẽ thêm được một mũi tên, app tự xếp chỗ, tìm vòng lặp và gợi ý nơi bắt đầu.
+
+Ghi chú và hệ thống là hai thứ khác nhau. Tia sáng giữa hai ghi chú chỉ nói "ghi chú này nhắc tới ghi chú kia". Mũi tên giữa hai mục nói "cái này tăng thì cái kia tăng hoặc giảm". Cầu nối giữa hai bên là gắn một ghi chú vào một mục.
+
+Trang Mô phỏng vẽ mức nước theo tháng, có và không có một thay đổi.
 
 Trang Bài học có 17 bài đầy đủ, mỗi bài có hình tự vẽ và một hình kéo thử được. Ai cũng đọc được bài học và chạy mô phỏng mà không cần đăng nhập.
 
@@ -51,7 +55,7 @@ Quy tắc của gate: cùng một commit thì luôn cùng kết quả. Vì vậy
 - `scripts/prove_gate.py` cấy từng lỗi vào một bản sao và đòi đúng lớp phải đỏ.
 - `scripts/check_repeatable.sh` chạy fuzz hai lần cùng lúc và so dấu vân tay bộ ca thử.
 
-Bản đồ và cảnh mở đầu có bản 3D bằng Three.js, nằm chồng lên bản phẳng. Python tính mọi vị trí, JavaScript chỉ vẽ lại. Máy không có WebGL hoặc bật giảm chuyển động thì dùng bản phẳng. File Three.js đã đóng gói sẵn trong repo (`scripts/vendor_three.sh`), nên Docker và CI không cần Node.
+Hệ thống và cảnh mở đầu có bản 3D bằng Three.js, nằm chồng lên bản phẳng. Python tính mọi vị trí, JavaScript chỉ vẽ lại. Bầu trời ghi chú vẽ bằng canvas (`static/sky.js`), và mỗi ngôi sao là một liên kết thật nên bàn phím và trình đọc màn hình vẫn dùng được. Máy không có WebGL hoặc bật giảm chuyển động thì dùng bản phẳng. File Three.js đã đóng gói sẵn trong repo (`scripts/vendor_three.sh`), nên Docker và CI không cần Node.
 
 Khi luồng ban đêm tìm ra lỗi: viết ca đó thành test cố định trước, rồi mới sửa code.
 

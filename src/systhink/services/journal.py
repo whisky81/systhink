@@ -7,8 +7,9 @@ from datetime import date, datetime, timedelta, tzinfo
 from systhink.domain import intervention as changes
 from systhink.domain import problem as problems
 from systhink.domain.errors import RuleViolationError
+from systhink.domain.guide import Step, next_step
 from systhink.domain.intervention import CheckIn, Intervention, Level, LevelAdvice, Outcome
-from systhink.domain.note import Note
+from systhink.domain.note import Note, Pin
 from systhink.domain.pattern import Event, PatternCheck, check_pattern
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixAlarm, QuickFixUse, check_quick_fix
@@ -46,6 +47,7 @@ class ProblemView:
     quick_fix_uses: tuple[QuickFixUse, ...]
     alarm: QuickFixAlarm
     notes: tuple[Note, ...]
+    step: Step
 
     @property
     def running(self) -> ChangeView | None:
@@ -72,6 +74,8 @@ class NoteDraft:
     problem_id: str | None = None
     intervention_id: str | None = None
     title: str = ""
+    # Mục của hệ thống mà ghi chú này nói về.
+    node_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +120,34 @@ class Journal:
             )
             tx.replace(closed)
         return closed
+
+    def delete_problem(self, problem_id: str) -> None:
+        """Xóa vấn đề cùng hệ thống của nó. Ghi chú là thứ riêng nên được giữ lại."""
+        with self.store.transaction() as tx:
+            problem = need(tx, Problem, problem_id)
+            nodes = {n.id for n in tx.all(MapNode) if n.problem_id == problem_id}
+            changed = {i.id for i in tx.all(Intervention) if i.problem_id == problem_id}
+            for pin in tx.all(Pin):
+                if pin.node_id in nodes:
+                    tx.remove(pin)
+            for note in tx.all(Note):
+                if note.problem_id == problem_id:
+                    tx.replace(replace(note, problem_id=None, intervention_id=None))
+            for check in tx.all(CheckIn):
+                if check.intervention_id in changed:
+                    tx.remove(check)
+            # Thứ trỏ tới thứ khác thì xóa trước.
+            owned: Sequence[MapLink | MapNode | QuickFixUse | Intervention | Event] = (
+                *tx.all(MapLink),
+                *tx.all(MapNode),
+                *tx.all(QuickFixUse),
+                *tx.all(Intervention),
+                *tx.all(Event),
+            )
+            for item in owned:
+                if item.problem_id == problem_id:
+                    tx.remove(item)
+            tx.remove(problem)
 
     def record_event(
         self, problem_id: str, what: str, just_before: str = "", occurred_at: datetime | None = None
@@ -219,9 +251,14 @@ class Journal:
             clean_note_title(draft.title),
         )
         with self.store.transaction() as tx:
+            if draft.node_id is not None:
+                node = need(tx, MapNode, draft.node_id)
+                note = replace(note, problem_id=note.problem_id or node.problem_id)
             _check_links(tx, note)
             _check_title(tx, note)
             tx.add(note)
+            if draft.node_id is not None:
+                tx.add(Pin(self.ids.new_id(), note.id, draft.node_id))
         return note
 
     def rewrite_note(
@@ -263,7 +300,11 @@ class Journal:
 
     def delete_note(self, note_id: str) -> None:
         with self.store.transaction() as tx:
-            tx.remove(need(tx, Note, note_id))
+            note = need(tx, Note, note_id)
+            for pin in tx.all(Pin):
+                if pin.note_id == note_id:
+                    tx.remove(pin)
+            tx.remove(note)
 
     def note(self, note_id: str) -> Note:
         with self.store.transaction() as tx:
@@ -293,6 +334,7 @@ class Journal:
     def _views(self, tx: Transaction) -> Sequence[ProblemView]:
         today = self.today()
         data = _read(tx)
+        drawn = {link.problem_id for link in data.map_links}
         views = []
         for problem in reversed(data.problems):
             mine = [i for i in data.interventions if i.problem_id == problem.id]
@@ -308,6 +350,7 @@ class Journal:
                     quick_fix_uses=tuple(sorted(uses, key=lambda u: u.used_on, reverse=True)),
                     alarm=check_quick_fix(uses),
                     notes=tuple(n for n in reversed(data.notes) if n.problem_id == problem.id),
+                    step=next_step(problem, events, mine, drawn=problem.id in drawn, today=today),
                 )
             )
         return views
@@ -335,6 +378,7 @@ class Journal:
                 snapshot.notes,
                 snapshot.map_nodes,
                 snapshot.map_links,
+                snapshot.pins,
             )
             for group in groups:
                 for entity in group:
@@ -393,4 +437,5 @@ def _read(tx: Transaction) -> Snapshot:
         notes=tuple(tx.all(Note)),
         map_nodes=tuple(tx.all(MapNode)),
         map_links=tuple(tx.all(MapLink)),
+        pins=tuple(tx.all(Pin)),
     )

@@ -796,17 +796,28 @@ def test_nobody_can_reach_the_data_of_another(site: Site) -> None:
     pid = owner.post("/api/problems", json={"title": "Bí mật", "happened_now": True}).json()["id"]
     note = owner.post("/api/notes", json={"body": "riêng tư", "problem_id": pid}).json()["id"]
     node = owner.post(f"/api/problems/{pid}/map/nodes", json={"name": "Nợ"}).json()["id"]
+    pin = owner.post(f"/api/map/nodes/{node}/pins", json={"note_id": note}).json()["id"]
     before = owner.get("/data/systhink.json").text
 
     assert friend.get("/api/problems").json() == []
     assert friend.get("/api/notes").json() == []
     mine = friend.post("/api/problems", json={"title": "Của tôi"}).json()["id"]
+    my_note = friend.post("/api/notes", json={"body": "của tôi"}).json()["id"]
+    my_node = friend.post(f"/api/problems/{mine}/map/nodes", json={"name": "Của tôi"}).json()["id"]
     for method, path, body in (
         ("GET", f"/api/problems/{pid}", None),
+        ("DELETE", f"/api/problems/{pid}", None),
         ("GET", f"/problems/{pid}", None),
         ("GET", f"/problems/{pid}/map", None),
+        ("GET", f"/problems/{pid}/map/nodes/{node}/peek", None),
+        ("GET", f"/problems/{mine}/map/nodes/{node}/peek", None),
         ("GET", f"/api/notes/{note}", None),
         ("DELETE", f"/api/notes/{note}", None),
+        # Gắn ghi chú của mình vào mục của người khác, hoặc ngược lại, đều là vượt rào.
+        ("POST", f"/api/map/nodes/{node}/pins", {"note_id": my_note}),
+        ("POST", f"/api/map/nodes/{my_node}/pins", {"note_id": note}),
+        ("POST", "/api/notes", {"body": "x", "node_id": node}),
+        ("DELETE", f"/api/map/pins/{pin}", None),
         ("POST", f"/api/problems/{pid}/events", {}),
         ("POST", "/api/notes", {"body": "x", "problem_id": pid}),
         (

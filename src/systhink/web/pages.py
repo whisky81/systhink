@@ -1,6 +1,5 @@
 import re
 from collections import Counter
-from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -8,29 +7,29 @@ from typing import Annotated, Any
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from pydantic import TypeAdapter, ValidationError
 
 from systhink.content.lessons import HOOKS, PARTS
 from systhink.domain.bottleneck import find_bottleneck, parse_steps
-from systhink.domain.causal import Loop, LoopKind
+from systhink.domain.causal import LoopKind
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import Level, Outcome
 from systhink.domain.note import LESSONS
 from systhink.domain.simulation import MAX_MONEY, TOM, Scenario, compare
 from systhink.domain.snapshot import Snapshot
 from systhink.domain.system_map import MAX_NAME, SAMPLES, Relation
-from systhink.domain.text import MAX_TITLE_LENGTH, InvalidTitleError
+from systhink.domain.text import MAX_TITLE_LENGTH
 from systhink.domain.wiki import by_key, code_of, name_of, tags_in
 from systhink.services.journal import ChangePlan, Journal
 from systhink.services.lookup import NotFoundError
-from systhink.services.maps import Maps, MapView
+from systhink.services.maps import Maps
 from systhink.web.api import (
     MAX_DELAY_DAYS,
     MAX_NOTE,
     MAX_TEXT,
     Amount,
     DelayDays,
-    NodeName,
     Text,
     Title,
 )
@@ -38,6 +37,7 @@ from systhink.web.chart import crossing, draw, money
 from systhink.web.export import to_markdown
 from systhink.web.login import is_guest
 from systhink.web.markdown import Find, render
+from systhink.web.respond import act
 from systhink.web.vault import Upload, pack, unpack
 
 MAX_IMPORT_BYTES = 20_000_000
@@ -65,6 +65,12 @@ MAX_STEPS_TEXT = 4_000
 _SNAPSHOT = TypeAdapter(Snapshot)
 
 
+def words(message: str, /, **values: object) -> Markup:
+    """Câu viết sẵn trong app nên được phép có thẻ HTML. Giá trị điền vào thì luôn thoát ký tự."""
+    text = Markup(message)  # noqa: S704
+    return text.format(**values) if values else text
+
+
 def make_templates(journal: Journal) -> Jinja2Templates:
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
@@ -84,6 +90,7 @@ def make_templates(journal: Journal) -> Jinja2Templates:
         "so": lambda number: f"{number:,}".replace(",", "."),
     }
     templates.env.globals |= {
+        "_": words,
         "note_finder": note_finder,
         "is_guest": is_guest,
         "name_of": name_of,
@@ -118,18 +125,12 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
         return show(request, "home.html", problems=journal.problems(), **extra)
 
     def problem_page(request: Request, problem_id: str, **extra: Any) -> Response:
-        return show(request, "problem.html", view=journal.problem(problem_id), **extra)
+        values: dict[str, Any] = {"map": maps.view(problem_id)}
+        values["view"] = journal.problem(problem_id)
+        return show(request, "problem.html", **values, **extra)
 
     def data_page(request: Request, **extra: Any) -> Response:
         return show(request, "data.html", empty=journal.export() == Snapshot(), **extra)
-
-    def act(action: Callable[[], object], goto: str, again: Callable[..., Response]) -> Response:
-        """Xong thì chuyển trang. Trái luật thì hiện lại đúng trang đó kèm lý do."""
-        try:
-            action()
-        except (RuleViolationError, InvalidTitleError) as reason:
-            return again(error=str(reason), status=409)
-        return RedirectResponse(goto, status_code=303)
 
     # Trang chính
 
@@ -148,8 +149,9 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
     # Một vấn đề
 
     @pages.get("/problems/{problem_id}")
-    def problem(request: Request, problem_id: str) -> Response:
-        return problem_page(request, problem_id)
+    def problem(request: Request, problem_id: str, change: str = "") -> Response:
+        """change: muốn thử thay đổi luôn dù chưa vẽ, nên mở sẵn form đó."""
+        return problem_page(request, problem_id, trying=bool(change))
 
     @pages.post("/problems/{problem_id}/again")
     def happened_again(request: Request, problem_id: str) -> Response:
@@ -206,6 +208,11 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
             lambda **extra: problem_page(request, problem_id, **extra),
         )
 
+    @pages.post("/problems/{problem_id}/delete")
+    def delete_problem(problem_id: str) -> Response:
+        journal.delete_problem(problem_id)
+        return RedirectResponse("/", status_code=303)
+
     @pages.post("/problems/{problem_id}/changes")
     def start_change(  # noqa: PLR0913, PLR0917
         request: Request,
@@ -223,7 +230,7 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
         return act(
             lambda: journal.start_change(problem_id, plan),
             f"/problems/{problem_id}#thay-doi",
-            lambda **extra: problem_page(request, problem_id, form=typed, **extra),
+            lambda **extra: problem_page(request, problem_id, form=typed, trying=True, **extra),
         )
 
     @pages.post("/problems/{problem_id}/changes/{change_id}/check-in")
@@ -272,87 +279,6 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
     def delete_quick_fix(problem_id: str, use_id: str) -> Response:
         journal.delete_quick_fix(use_id)
         return RedirectResponse(f"/problems/{problem_id}#sua-nhanh", status_code=303)
-
-    # Bản đồ
-
-    def map_page(
-        request: Request, problem_id: str, loop: str = "", node: str = "", **extra: Any
-    ) -> Response:
-        view = maps.view(problem_id)
-        loops = view.reading.loops
-        picked = loops[int(loop)] if loop in map(str, range(len(loops))) else None
-        values: dict[str, Any] = {
-            "problem": journal.problem(problem_id).problem,
-            "view": view,
-            "names": {n.id: n.name for n in view.system.nodes},
-            "links": {link.id: link for link in view.system.links},
-            "picked": picked,
-            "pairs": picked.pairs if picked else set(),
-            "picture": picture(problem_id, view, picked),
-            "chosen": next((n for n in view.system.nodes if n.id == node), None),
-        }
-        return show(request, "map.html", **values, **extra)
-
-    def map_act(request: Request, problem_id: str, action: Callable[[], object]) -> Response:
-        return act(
-            action,
-            f"/problems/{problem_id}/map",
-            lambda **extra: map_page(request, problem_id, **extra),
-        )
-
-    @pages.get("/problems/{problem_id}/map")
-    def show_map(request: Request, problem_id: str, loop: str = "", node: str = "") -> Response:
-        return map_page(request, problem_id, loop, node)
-
-    @pages.post("/problems/{problem_id}/map/nodes")
-    def add_node(  # noqa: PLR0913, PLR0917
-        request: Request,
-        problem_id: str,
-        name: Annotated[NodeName, Form()],
-        stock: Annotated[bool, Form()] = False,
-        relation: Annotated[Relation | None, Form()] = None,
-        target_id: Annotated[str, Form()] = "",
-    ) -> Response:
-        # Mục đứng một mình chưa nói lên điều gì, nên form cho nối luôn.
-        towards = (relation, target_id) if relation and target_id else None
-        return map_act(request, problem_id, lambda: maps.add_node(problem_id, name, stock, towards))
-
-    @pages.post("/problems/{problem_id}/map/nodes/{node_id}")
-    def edit_node(
-        request: Request,
-        problem_id: str,
-        node_id: str,
-        name: Annotated[NodeName, Form()],
-        stock: Annotated[bool, Form()] = False,
-    ) -> Response:
-        return map_act(request, problem_id, lambda: maps.edit_node(node_id, name, stock))
-
-    @pages.post("/problems/{problem_id}/map/nodes/{node_id}/delete")
-    def remove_node(request: Request, problem_id: str, node_id: str) -> Response:
-        return map_act(request, problem_id, lambda: maps.remove_node(node_id))
-
-    @pages.post("/problems/{problem_id}/map/links")
-    def add_link(  # noqa: PLR0913, PLR0917
-        request: Request,
-        problem_id: str,
-        source_id: Annotated[str, Form()],
-        target_id: Annotated[str, Form()],
-        relation: Annotated[Relation, Form()],
-        delayed: Annotated[bool, Form()] = False,
-    ) -> Response:
-        return map_act(
-            request,
-            problem_id,
-            lambda: maps.add_link(problem_id, source_id, target_id, relation, delayed),
-        )
-
-    @pages.post("/problems/{problem_id}/map/links/{link_id}/delete")
-    def remove_link(request: Request, problem_id: str, link_id: str) -> Response:
-        return map_act(request, problem_id, lambda: maps.remove_link(link_id))
-
-    @pages.post("/problems/{problem_id}/map/sample")
-    def use_sample(request: Request, problem_id: str, key: Annotated[str, Form()]) -> Response:
-        return map_act(request, problem_id, lambda: maps.use_sample(problem_id, key))
 
     # Mô phỏng
 
@@ -479,46 +405,6 @@ def _whole_number(text: str) -> int:
     if not re.fullmatch(r"[0-9]{1,13}", text):
         raise RuleViolationError("Thu nhập mới phải là một số nguyên không âm.")
     return int(text)
-
-
-def picture(problem_id: str, view: MapView, picked: Loop | None) -> dict[str, Any]:
-    """Mô tả cảnh cho bản 3D. JavaScript chỉ vẽ lại, nên gate kiểm được nội dung ở đây."""
-    nodes = {node.id: node for node in view.system.nodes}
-    links = {link.id: link for link in view.system.links}
-    pairs = picked.pairs if picked else set()
-    scene = view.scene
-    return {
-        "left": scene.left,
-        "top": scene.top,
-        "width": scene.width,
-        "height": scene.height,
-        "nodes": [
-            {
-                "id": spot.id,
-                "x": spot.x,
-                "y": spot.y,
-                "name": nodes[spot.id].name,
-                "stock": nodes[spot.id].stock,
-                "url": f"/problems/{problem_id}/map?node={spot.id}#muc",
-                "on": picked is None or spot.id in picked.nodes,
-            }
-            for spot in scene.nodes
-        ],
-        "arrows": [
-            {
-                **{name: getattr(arrow, name) for name in ("x1", "y1", "cx", "cy", "x2", "y2")},
-                "relation": links[arrow.id].relation,
-                "delayed": links[arrow.id].delayed,
-                "loop": arrow.loop or "plain",
-                "on": picked is None
-                or (
-                    links[arrow.id].relation is not Relation.FLOW
-                    and (links[arrow.id].source_id, links[arrow.id].target_id) in pairs
-                ),
-            }
-            for arrow in scene.arrows
-        ],
-    }
 
 
 def read_snapshot(content: bytes) -> Snapshot:

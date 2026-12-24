@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.system_map import Relation, SystemMap
-from systhink.services.journal import Journal
+from systhink.services.journal import Journal, NoteDraft
 from systhink.services.lookup import NotFoundError
 from systhink.services.maps import Maps
 from tests.support import build_journal, build_test_app
@@ -32,7 +32,7 @@ def client(tmp_path: Path) -> TestClient:
 def test_draw_then_remove(journal: Journal, maps: Maps) -> None:
     pid = journal.create_problem("x").id
     savings = maps.add_node(pid, " Tiết  kiệm ", stock=True)
-    debt = maps.add_node(pid, "Nợ", towards=(Relation.LESS, savings.id))
+    debt = maps.tie(pid, "Nợ", Relation.LESS, savings.id)
     maps.add_link(pid, savings.id, debt.id, Relation.LESS, delayed=True)
     view = maps.view(pid)
     assert [node.name for node in view.system.nodes] == ["Tiết kiệm", "Nợ"]
@@ -56,7 +56,8 @@ def test_a_broken_rule_changes_nothing(journal: Journal, maps: Maps) -> None:
     for action in (
         lambda: maps.add_node(pid, "A"),
         lambda: maps.edit_node(b.id, "a", stock=False),
-        lambda: maps.add_node(pid, "c", towards=(Relation.MORE, far.id)),
+        lambda: maps.tie(pid, "c", Relation.MORE, far.id),
+        lambda: maps.tie(pid, "a", Relation.MORE, a.id),
         lambda: maps.add_link(pid, a.id, b.id, Relation.LESS),
         lambda: maps.add_link(pid, a.id, far.id, Relation.MORE),
         lambda: maps.add_link(pid, a.id, a.id, Relation.FLOW),
@@ -68,7 +69,7 @@ def test_a_broken_rule_changes_nothing(journal: Journal, maps: Maps) -> None:
     for missing in (
         lambda: maps.view("zz"),
         lambda: maps.add_node("zz", "c"),
-        lambda: maps.add_node(pid, "c", towards=(Relation.MORE, "zz")),
+        lambda: maps.tie(pid, "c", Relation.MORE, "zz"),
         lambda: maps.edit_node("zz", "c", stock=False),
         lambda: maps.remove_node("zz"),
         lambda: maps.remove_link("zz"),
@@ -104,28 +105,51 @@ def test_map_api(client: TestClient) -> None:
     assert [n["id"] for n in client.get(url).json()["system"]["nodes"]] == [b]
 
 
+def test_naming_an_item_again_closes_the_loop(journal: Journal, maps: Maps) -> None:
+    """Người mới trả lời hai câu hỏi. Gõ lại một tên đã có thì mũi tên nối vào chính mục đó."""
+    pid = journal.create_problem("x").id
+    sleep = maps.add_node(pid, "Giờ ngủ", stock=True)
+    phone = maps.tie(pid, "Lướt điện thoại", Relation.LESS, sleep.id)
+    awake = maps.tie(pid, "Tỉnh táo", Relation.MORE, sleep.id, outward=True, delayed=True)
+    assert maps.tie(pid, "LƯỚT  điện thoại", Relation.LESS, awake.id, outward=True) == phone
+    system = maps.view(pid).system
+    assert [node.name for node in system.nodes] == ["Giờ ngủ", "Lướt điện thoại", "Tỉnh táo"]
+    assert [(a.source_id, a.target_id, a.delayed) for a in system.links] == [
+        (phone.id, sleep.id, False),
+        (sleep.id, awake.id, True),
+        (awake.id, phone.id, False),
+    ]
+    assert len(maps.view(pid).reading.loops) == 1
+
+
 def test_map_page(client: TestClient) -> None:
     pid = client.post("/api/problems", json={"title": "x"}).json()["id"]
     url = f"/problems/{pid}/map"
-    assert "Bắt đầu bằng thứ bạn muốn thay đổi" in client.get(url).text
+    assert "Bạn muốn thứ gì thay đổi?" in client.get(url).text
     page = client.post(f"{url}/nodes", data={"name": "Tiết kiệm", "stock": "true"}).text
-    assert "<svg" in page
-    assert "Thêm mũi tên" not in page
+    assert "anime-map" in page
+    assert "Cái gì làm “Tiết kiệm” thay đổi?" in page
+    assert "Nối hai mục đã có" not in page
     savings = client.get(f"/api{url}").json()["system"]["nodes"][0]["id"]
     # Tên trùng: hiện lý do, giữ nguyên trang bản đồ.
     again = client.post(f"{url}/nodes", data={"name": "tiết kiệm"})
-    assert again.status_code == 409
-    assert "Bản đồ đã có mục" in again.text
-    form = {"name": "Nợ", "relation": "less", "target_id": savings}
-    assert "Chưa có đường nào quay về" in client.post(f"{url}/nodes", data=form).text
-    alone = {"name": "Lương", "relation": "more", "target_id": ""}
-    client.post(f"{url}/nodes", data=alone)
+    assert (again.status_code, "Bản đồ đã có mục" in again.text) == (409, True)
+    form = {"name": "Nợ", "relation": "less", "other_id": savings}
+    assert "Chưa có đường nào quay về" in client.post(f"{url}/ties", data=form).text
+    # Trái luật thì ô đang gõ còn nguyên, ở đúng câu hỏi đó.
+    wrong = client.post(f"{url}/ties", data=form | {"outward": "true", "name": "Tiết kiệm"})
+    assert (wrong.status_code, wrong.text.count('value="Tiết kiệm" placeholder')) == (409, 1)
+    page = client.post(
+        f"{url}/ties", data=form | {"outward": "true", "name": "nợ", "delayed": "true"}
+    ).text
+    chain = re.search(r'<span class="chain">.*?</span>\n', page, re.DOTALL)
+    assert chain
+    words = re.sub(r"<[^>]*>", "", chain[0])
+    assert " ".join(words.split()) == "Tiết kiệm ▲ → Nợ ▼ → Tiết kiệm ▲"
     debt = client.get(f"/api{url}").json()["system"]["nodes"][1]["id"]
     ends = {"source_id": savings, "target_id": debt}
-    page = client.post(f"{url}/links", data=ends | {"relation": "less", "delayed": "true"}).text
-    assert "Tiết kiệm → Nợ → Tiết kiệm" in page
     page = client.post(f"{url}/links", data=ends | {"relation": "flow"}).text
-    assert "chảy vào" in page
+    assert "Tiết kiệm chảy vào Nợ" in page
     assert client.get(f"{url}?loop=0").text.count('class="arrow reinforcing less on"') == 2
     assert client.get(f"{url}?loop=9&node=zz").status_code == 200
     assert "Xóa cùng mũi tên" in client.get(f"{url}?node={debt}").text
@@ -135,6 +159,120 @@ def test_map_page(client: TestClient) -> None:
     assert "Mọi mũi tên (2)" in client.post(f"{url}/links/{link}/delete").text
     client.post(f"{url}/nodes/{debt}/delete")
     assert client.get(f"/api{url}").json()["system"]["links"] == []
+
+
+# Ghi chú gắn vào mục
+
+
+def test_notes_stay_when_the_system_goes(journal: Journal, maps: Maps) -> None:
+    """Hai thứ riêng nhau: gắn chỉ là một cây cầu, bỏ đầu này thì đầu kia còn nguyên."""
+    pid = journal.create_problem("Hết tiền").id
+    savings, debt = maps.add_node(pid, "Tiết kiệm"), maps.add_node(pid, "Nợ")
+    loose = journal.write_note(NoteDraft("viết từ trước"))
+    written = journal.write_note(NoteDraft("viết ngay tại mục", node_id=debt.id))
+    assert written.problem_id == pid
+    pin = maps.pin(debt.id, loose.id)
+    # Gắn lại vẫn là cái cũ, không thành hai.
+    assert maps.pin(debt.id, loose.id) == pin
+    assert [item.note for item in maps.view(pid).notes_on(debt.id)] == [loose, written]
+    assert maps.view(pid).notes_on(savings.id) == ()
+    assert [(p.node, p.problem.id) for p in maps.places_of(loose.id)] == [(debt, pid)]
+    maps.unpin(pin.id)
+    assert maps.places_of(loose.id) == []
+
+    maps.pin(savings.id, loose.id)
+    maps.remove_node(debt.id)
+    assert {note.id for note in journal.notes()} == {loose.id, written.id}
+    journal.delete_note(loose.id)
+    assert journal.export().pins == ()
+
+    maps.pin(savings.id, written.id)
+    journal.delete_problem(pid)
+    left = journal.export()
+    assert [note.id for note in left.notes] == [written.id]
+    assert (left.notes[0].problem_id, left.pins, left.map_nodes, left.problems) == (
+        None,
+        (),
+        (),
+        (),
+    )
+    with pytest.raises(NotFoundError):
+        maps.pin(savings.id, written.id)
+
+
+def test_notes_on_an_island(client: TestClient) -> None:
+    client.post("/problems", data={"title": "Hết tiền"})
+    client.post("/problems/id-1/map/nodes", data={"name": "Nợ thẻ"})
+    client.post("/notes", data={"title": "Quẹt thẻ", "body": "xem [[Nợ]]"})
+    at = "/problems/id-1/map/nodes/id-3"
+    page = client.post(f"{at}/notes", data={"body": "trả <b>một phần"}).text
+    assert ("trả &lt;b một phần" in page, 'id="muc"' in page) == (True, True)
+    client.post(f"{at}/pins", data={"note_id": "id-4"})
+    look = client.get(f"{at}/peek").text
+    assert "<html" not in look
+    assert re.findall(r'data-peek="([^"]*)"', look) == ["/notes/id-4/peek", "/notes/id-5/peek"]
+    # Đã gắn rồi thì không mời gắn lần nữa.
+    assert "Gắn một ghi chú đã có" not in look
+    assert client.get("/problems/id-1/map/nodes/zz/peek").status_code == 404
+    pictures = client.get("/problems/id-1/map").text
+    assert '"notes": 2' in pictures
+
+    # Nhìn từ phía ghi chú cũng thấy đúng cây cầu đó.
+    note = client.get("/notes/id-4").text
+    assert 'href="/problems/id-1/map?node=id-3#muc">Nợ thẻ</a>' in note
+    assert "Gắn ở “Nợ thẻ”" in client.get("/notes/id-4/peek").text
+    pin = re.search(r"/notes/id-4/pins/([^/]+)/delete", note)
+    assert pin
+    assert "Gắn vào mục" in client.post(f"/notes/id-4/pins/{pin[1]}/delete").text
+    assert "Gỡ" in client.post("/notes/id-4/pins", data={"node_id": "id-3"}).text
+    assert client.post("/notes/id-4/pins", data={"node_id": "zz"}).status_code == 404
+    again = re.search(rf"{at}/pins/([^/]+)/delete", client.get(f"{at}/peek").text)
+    assert again
+    client.post(f"{at}/pins/{again[1]}/delete")
+    assert [p["note_id"] for p in client.get("/api/export").json()["pins"]] == ["id-5"]
+
+
+def test_pins_api(client: TestClient) -> None:
+    pid = client.post("/api/problems", json={"title": "x"}).json()["id"]
+    node = client.post(f"/api/problems/{pid}/map/nodes", json={"name": "a"}).json()["id"]
+    note = client.post("/api/notes", json={"body": "x"}).json()["id"]
+    pin = client.post(f"/api/map/nodes/{node}/pins", json={"note_id": note}).json()
+    assert (pin["note_id"], pin["node_id"]) == (note, node)
+    assert client.get(f"/api/problems/{pid}/map").json()["pinned"][0]["note"]["id"] == note
+    assert client.delete(f"/api/map/pins/{pin['id']}").status_code == 204
+    assert client.delete(f"/api/map/pins/{pin['id']}").status_code == 404
+    born = client.post("/api/notes", json={"body": "y", "node_id": node}).json()
+    assert born["problem_id"] == pid
+    assert client.delete(f"/api/problems/{pid}").status_code == 204
+    assert client.get("/api/export").json()["pins"] == []
+
+
+# Mọi hệ thống
+
+
+def test_systems_page(client: TestClient) -> None:
+    page = client.get("/systems").text
+    assert ("Vẽ một hệ thống mới" in page, "Xem một ví dụ làm sẵn" in page) == (True, True)
+    client.post("/problems", data={"title": "Chưa vẽ gì"})
+    page = client.post("/systems", data={"title": "Ngủ muộn"})
+    assert "Bạn muốn thứ gì thay đổi?" in page.text
+    # Vẽ trước thì chưa có lần nào xảy ra.
+    assert "Chưa ghi lần nào" in client.get("/").text
+    client.post(f"{page.url.path}/sample", data={"key": "tom"})
+    page = client.get("/systems").text
+    assert ("4 mục, 1 vòng lặp" in page, page.count('class="thumb"')) == (True, 1)
+    assert "Vấn đề chưa vẽ hệ thống" in page
+    empty = client.post("/systems", data={"title": " "})
+    assert (empty.status_code, 'role="alert"' in empty.text) == (409, True)
+
+
+def test_the_example_walks_the_whole_way(client: TestClient) -> None:
+    page = client.post("/example").text
+    assert "Việc tiếp theo: thử một thay đổi nhỏ" in page
+    assert "6 mục, 1 vòng lặp" in page
+    assert "quẹt thẻ" in page
+    saved = client.get("/api/export").json()
+    assert [len(saved[k]) for k in ("problems", "events", "notes", "pins")] == [1, 2, 1, 1]
 
 
 def test_sample_map_page(client: TestClient) -> None:

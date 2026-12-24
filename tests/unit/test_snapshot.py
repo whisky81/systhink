@@ -6,7 +6,7 @@ import pytest
 
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import CheckIn, Intervention, Level, Outcome
-from systhink.domain.note import Note
+from systhink.domain.note import Note, Pin
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixUse
@@ -39,6 +39,7 @@ def running(number: int, problem: str) -> Intervention:
 
 NODE, OTHER = MapNode("m1", "p1", "Lương"), MapNode("m2", "p1", "Tiết kiệm", stock=True)
 ARROW = MapLink("l1", "p1", "m1", "m2", Relation.MORE)
+PIN = Pin("g1", "n1", "m1")
 
 
 @pytest.mark.parametrize(
@@ -115,6 +116,19 @@ ARROW = MapLink("l1", "p1", "m1", "m2", Relation.MORE)
             {"notes": (Note("n1", "x", T1, T1, title="A"), Note("n2", "x", T1, T1, title="a"))},
             "Có hai ghi chú trùng tên.",
         ),
+        ({"map_nodes": (NODE,), "pins": (PIN, PIN)}, "Trùng mã chỗ gắn ghi chú: g1."),
+        (
+            {"map_nodes": (NODE,), "pins": (replace(PIN, note_id="zz"),)},
+            "g1 gắn một ghi chú không có.",
+        ),
+        (
+            {"map_nodes": (NODE,), "pins": (replace(PIN, node_id="zz"),)},
+            "g1 gắn vào một mục không có.",
+        ),
+        (
+            {"map_nodes": (NODE,), "pins": (PIN, replace(PIN, id="g2"))},
+            "Có ghi chú gắn hai lần vào một mục.",
+        ),
     ],
 )
 def test_bad_snapshots(change: dict[str, Any], reason: str) -> None:
@@ -139,7 +153,7 @@ def test_note_rules() -> None:
 
 
 def test_maps_must_be_valid() -> None:
-    verify(replace(GOOD, map_nodes=(NODE, OTHER), map_links=(ARROW,)))
+    verify(replace(GOOD, map_nodes=(NODE, OTHER), map_links=(ARROW,), pins=(PIN,)))
     elsewhere = replace(OTHER, problem_id="p2")
     with pytest.raises(RuleViolationError, match="Mũi tên phải nối hai mục có trên bản đồ"):
         verify(replace(GOOD, map_nodes=(NODE, elsewhere), map_links=(ARROW,)))
