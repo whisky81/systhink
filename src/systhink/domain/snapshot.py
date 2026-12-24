@@ -17,6 +17,8 @@ from systhink.domain.text import InvalidTitleError, clean_text, clean_title
 from systhink.domain.wiki import clean_note_title, key
 
 ID_PATTERN = re.compile(r"[A-Za-z0-9-]{1,36}")
+NOWHERE = "{id} trỏ tới một thứ không có trong file."
+UNCLEAN = "{id} có tên hoặc chữ không hợp lệ."
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,15 +42,15 @@ class Snapshot:
 
 def verify(snapshot: Snapshot) -> None:
     """File nhập vào phải là thứ mà app có thể đã tự tạo ra."""
-    problems = _by_id("vấn đề", snapshot.problems)
-    interventions = _by_id("thay đổi", snapshot.interventions)
-    _by_id("sự kiện", snapshot.events)
-    _by_id("lần điểm danh", snapshot.check_ins)
-    _by_id("lần sửa nhanh", snapshot.quick_fix_uses)
-    notes = _by_id("ghi chú", snapshot.notes)
-    nodes = _by_id("mục trên bản đồ", snapshot.map_nodes)
-    _by_id("mũi tên", snapshot.map_links)
-    _by_id("chỗ gắn ghi chú", snapshot.pins)
+    problems = _by_id(snapshot.problems)
+    interventions = _by_id(snapshot.interventions)
+    _by_id(snapshot.events)
+    _by_id(snapshot.check_ins)
+    _by_id(snapshot.quick_fix_uses)
+    notes = _by_id(snapshot.notes)
+    nodes = _by_id(snapshot.map_nodes)
+    _by_id(snapshot.map_links)
+    _by_id(snapshot.pins)
 
     children: tuple[Event | Intervention | QuickFixUse | MapNode | MapLink, ...] = (
         *snapshot.events,
@@ -58,22 +60,20 @@ def verify(snapshot: Snapshot) -> None:
         *snapshot.map_links,
     )
     for child in children:
-        _require(child.problem_id in problems, f"{child.id} trỏ tới một vấn đề không có.")
+        _require(child.problem_id in problems, NOWHERE, id=child.id)
     for note in snapshot.notes:
-        _require(note.problem_id in {None, *problems}, f"{note.id} trỏ tới một vấn đề không có.")
-        _require(
-            note.intervention_id in {None, *interventions},
-            f"{note.id} trỏ tới một thay đổi không có.",
-        )
+        _require(note.problem_id in {None, *problems}, NOWHERE, id=note.id)
+        _require(note.intervention_id in {None, *interventions}, NOWHERE, id=note.id)
         _require(
             note.intervention_id is None
             or interventions[note.intervention_id].problem_id == note.problem_id,
-            f"{note.id} nối với thay đổi của một vấn đề khác.",
+            "{id} nối với thay đổi của một vấn đề khác.",
+            id=note.id,
         )
 
     for pin in snapshot.pins:
-        _require(pin.note_id in notes, f"{pin.id} gắn một ghi chú không có.")
-        _require(pin.node_id in nodes, f"{pin.id} gắn vào một mục không có.")
+        _require(pin.note_id in notes, NOWHERE, id=pin.id)
+        _require(pin.node_id in nodes, NOWHERE, id=pin.id)
     pairs = Counter((pin.note_id, pin.node_id) for pin in snapshot.pins)
     _require(all(n == 1 for n in pairs.values()), "Có ghi chú gắn hai lần vào một mục.")
 
@@ -81,14 +81,15 @@ def verify(snapshot: Snapshot) -> None:
     _require(all(n == 1 for n in days.values()), "Có ngày được điểm danh hai lần.")
     for check in snapshot.check_ins:
         owner = interventions.get(check.intervention_id)
-        _require(owner is not None, f"{check.id} trỏ tới một thay đổi không có.")
+        _require(owner is not None, NOWHERE, id=check.id)
         _require(
             owner is not None and check.day >= owner.started_on,
-            f"{check.id} nằm trước ngày bắt đầu.",
+            "{id} nằm trước ngày bắt đầu.",
+            id=check.id,
         )
 
     running = Counter(i.problem_id for i in snapshot.interventions if i.running)
-    _require(running.total() <= MAX_ACTIVE, f"Có hơn {MAX_ACTIVE} thay đổi đang chạy.")
+    _require(running.total() <= MAX_ACTIVE, "Có hơn {n} thay đổi đang chạy.", n=MAX_ACTIVE)
     _require(all(n == 1 for n in running.values()), "Một vấn đề có hai thay đổi đang chạy.")
     _require(
         all(problems[id_].closed_at is None for id_ in running),
@@ -103,11 +104,11 @@ def verify(snapshot: Snapshot) -> None:
 
 def _verify_text(snapshot: Snapshot) -> None:
     for problem in snapshot.problems:
-        _require(_is_clean(clean_title, problem.title), f"{problem.id} có tên không hợp lệ.")
+        _require(_is_clean(clean_title, problem.title), UNCLEAN, id=problem.id)
     for node in snapshot.map_nodes:
-        _require(_is_clean(clean_name, node.name), f"{node.id} có tên không hợp lệ.")
+        _require(_is_clean(clean_name, node.name), UNCLEAN, id=node.id)
     for note in snapshot.notes:
-        _require(_is_clean(clean_note_title, note.title), f"{note.id} có tên không hợp lệ.")
+        _require(_is_clean(clean_note_title, note.title), UNCLEAN, id=note.id)
     names = Counter(key(note.title) for note in snapshot.notes if note.title)
     _require(all(n == 1 for n in names.values()), "Có hai ghi chú trùng tên.")
     long_texts = [
@@ -121,7 +122,7 @@ def _verify_text(snapshot: Snapshot) -> None:
         *((n.id, n.body) for n in snapshot.notes),
     ]
     for owner, text in long_texts:
-        _require(clean_text(text) == text, f"{owner} có chữ chứa ký tự không hợp lệ.")
+        _require(clean_text(text) == text, UNCLEAN, id=owner)
 
 
 def _is_clean(clean: Callable[[str], str], name: str) -> bool:
@@ -132,19 +133,20 @@ def _is_clean(clean: Callable[[str], str], name: str) -> bool:
 
 
 def _by_id[T: (Problem, Event, Intervention, CheckIn, QuickFixUse, Note, MapNode, MapLink, Pin)](
-    kind: str, items: Iterable[T]
+    items: Iterable[T],
 ) -> Mapping[str, T]:
     found: dict[str, T] = {}
     for item in items:
-        _require(ID_PATTERN.fullmatch(item.id) is not None, f"Mã {kind} không hợp lệ.")
-        _require(item.id not in found, f"Trùng mã {kind}: {item.id}.")
+        _require(ID_PATTERN.fullmatch(item.id) is not None, "Có mã không hợp lệ.")
+        _require(item.id not in found, "Có hai thứ trùng mã {id}.", id=item.id)
         found[item.id] = item
     return found
 
 
-def _require(condition: bool, message: str) -> None:
+def _require(condition: bool, message: str, **values: object) -> None:
     if not condition:
-        raise RuleViolationError(f"File không dùng được. {message}")
+        reason = RuleViolationError(message, **values)
+        raise RuleViolationError("File không dùng được. {reason}", reason=reason)
 
 
 def times_of(snapshot: Snapshot) -> tuple[datetime, ...]:

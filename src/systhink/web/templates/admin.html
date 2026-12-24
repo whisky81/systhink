@@ -1,66 +1,66 @@
 {% extends "base.html" %}{% set tab = "admin" %}
-{% block title %}Quản trị · systhink{% endblock %}
+{% block title %}{{ _("Quản trị") }} · systhink{% endblock %}
 {% macro person(row, action, label, kind="") %}
 {% set member = row.member %}
-<li><span><strong>{{ member.email }}</strong> <a class="mail" href="mailto:{{ member.email }}" title="Gửi email" aria-label="Gửi email cho {{ member.email }}"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M2 2h16v12H2zl8 7 8-7"/></svg></a><br><span class="meta">
-    Từ {{ member.added_at | luc }}{% if member.seen_at %}, dùng gần nhất {{ member.seen_at | luc }}{% endif %}
-    {%- if row.devices %}, {{ row.devices }} thiết bị{% endif %}
-    {%- if row.usage.items %}, {{ row.usage.items | so }} mục, {{ row.usage.characters | so }} ký tự{% endif %}</span></span>
+<li><span><strong>{{ member.email }}</strong> <a class="mail" href="mailto:{{ member.email }}" title="{{ _("Gửi email") }}" aria-label="{{ _("Gửi email cho {email}", email=member.email) }}"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M2 2h16v12H2zl8 7 8-7"/></svg></a><br><span class="meta">
+    {{ _("Từ {when}", when=member.added_at | luc) }}{% if member.seen_at %}, {{ _("dùng gần nhất {when}", when=member.seen_at | luc) }}{% endif %}
+    {%- if row.devices %}, {{ _("{n} thiết bị", n=row.devices) }}{% endif %}
+    {%- if row.usage.items %}, {{ _("{n} mục", n=row.usage.items) }}, {{ _("{n} ký tự", n=row.usage.characters) }}{% endif %}</span></span>
   <span class="row">{{ caller() if caller }}<form method="post" action="/admin/people/{{ member.id }}/{{ action }}"><button class="{{ kind }}">{{ label }}</button></form></span></li>
 {% endmacro %}
 {% block main %}
 {% set waiting, active, blocked = view.having(Standing.WAITING), view.having(Standing.ACTIVE), view.having(Standing.BLOCKED) %}
-<h1>Quản trị</h1>
+<h1>{{ _("Quản trị") }}</h1>
 <section class="card live" data-live hx-get="/admin/live" hx-sync="this:drop" hx-trigger="live">{% include "_live.html" %}</section>
 <dl class="tiles">
-  <div><dt>Tài khoản</dt><dd>{{ active | length }}</dd></div>
-  <div><dt>Vào trong 7 ngày</dt><dd>{{ view.seen_this_week }}</dd></div>
-  <div><dt>Chờ duyệt</dt><dd>{{ waiting | length }}</dd></div>
-  <div><dt>Mã đã gửi hôm nay</dt><dd>{{ view.codes_today }}</dd></div>
-  <div><dt>Trong đó cho người lạ</dt><dd>{{ view.strangers_today }}<small> / {{ MAX_STRANGERS }}</small></dd></div>
-  <div><dt>Mục đang lưu</dt><dd>{{ view.total.items | so }}</dd></div>
+  <div><dt>{{ _("Tài khoản") }}</dt><dd>{{ active | length }}</dd></div>
+  <div><dt>{{ _("Vào trong 7 ngày") }}</dt><dd>{{ view.seen_this_week }}</dd></div>
+  <div><dt>{{ _("Chờ duyệt") }}</dt><dd>{{ waiting | length }}</dd></div>
+  <div><dt>{{ _("Mã đã gửi hôm nay") }}</dt><dd>{{ view.codes_today }}</dd></div>
+  <div><dt>{{ _("Trong đó cho người lạ") }}</dt><dd>{{ view.strangers_today }}<small> / {{ MAX_STRANGERS }}</small></dd></div>
+  <div><dt>{{ _("Mục đang lưu") }}</dt><dd>{{ view.total.items | so }}</dd></div>
 </dl>
 {% if place.app or place.database %}
-<p {% if place.apart %}class="hint hot"{% else %}class="meta"{% endif %}>App chạy ở {{ place.app_name or "nơi chưa rõ" }}, database ở {{ place.database_name or "nơi chưa rõ" }}.{% if place.apart %} Hai nơi xa nhau nên mỗi trang chờ lâu hơn. Cách chuyển database nằm trong docs/vercel.md, mục “App chạy ở nước nào”.{% endif %}</p>
+<p {% if place.apart %}class="hint hot"{% else %}class="meta"{% endif %}>{{ _("App chạy ở {app}, database ở {database}.", app=place.app_name or _("nơi chưa rõ"), database=place.database_name or _("nơi chưa rõ")) }}{% if place.apart %} {{ _("Hai nơi xa nhau nên mỗi trang chờ lâu hơn. Cách chuyển database nằm trong docs/vercel.md.") }}{% endif %}</p>
 {% endif %}
-<p class="meta">Trang này chỉ đếm, không đọc nội dung của ai, và app không có chỗ nào cho bạn mở dữ liệu của người khác. Riêng người giữ mật khẩu database thì vẫn đọc trực tiếp được, nên hãy nói trước điều đó với người dùng.</p>
+<p class="meta">{{ _("Trang này chỉ đếm, không đọc nội dung của ai, và app không có chỗ nào cho bạn mở dữ liệu của người khác. Riêng người giữ mật khẩu database thì vẫn đọc trực tiếp được, nên hãy nói trước điều đó với người dùng.") }}</p>
 {% if waiting %}
 <section class="card">
-  <h2>Đang chờ bạn duyệt ({{ waiting | length }})</h2>
+  <h2>{{ _("Đang chờ bạn duyệt ({n})", n=waiting | length) }}</h2>
   <ul class="uses">
     {% for row in waiting %}
-    {% call person(row, "block", "Từ chối", "link") %}<form method="post" action="/admin/people/{{ row.member.id }}/approve"><button>Duyệt</button></form>{% endcall %}
+    {% call person(row, "block", _("Từ chối"), "link") %}<form method="post" action="/admin/people/{{ row.member.id }}/approve"><button>{{ _("Duyệt") }}</button></form>{% endcall %}
     {% endfor %}
   </ul>
 </section>
 {% endif %}
 <section>
-  <h2>Mọi tài khoản</h2>
+  <h2>{{ _("Mọi tài khoản") }}</h2>
   <ul class="uses">
-    {% for row in active %}{{ person(row, "block", "Khóa", "link") }}{% else %}<li>Chưa có ai ngoài bạn.</li>{% endfor %}
+    {% for row in active %}{{ person(row, "block", _("Khóa"), "link") }}{% else %}<li>{{ _("Chưa có ai ngoài bạn.") }}</li>{% endfor %}
   </ul>
 </section>
 {% if blocked %}
 <section>
-  <h2>Đã khóa</h2>
-  <ul class="uses">{% for row in blocked %}{{ person(row, "approve", "Mở khóa", "link") }}{% endfor %}</ul>
+  <h2>{{ _("Đã khóa") }}</h2>
+  <ul class="uses">{% for row in blocked %}{{ person(row, "approve", _("Mở khóa"), "link") }}{% endfor %}</ul>
 </section>
 {% endif %}
-<p class="meta">Khóa có tác dụng ngay. Dữ liệu của họ được giữ, và trở lại khi bạn mở khóa.</p>
+<p class="meta">{{ _("Khóa có tác dụng ngay. Dữ liệu của họ được giữ, và trở lại khi bạn mở khóa.") }}</p>
 <form class="card" method="post" action="/admin/people">
-  <h2>Thêm người</h2>
-  <label>Email <input type="email" name="email" value="{{ email }}" maxlength="254" required></label>
-  <button>Thêm</button>
+  <h2>{{ _("Thêm người") }}</h2>
+  <label>{{ _("Email") }} <input type="email" name="email" value="{{ email }}" maxlength="254" required></label>
+  <button>{{ _("Thêm") }}</button>
 </form>
 <form class="card" method="post" action="/admin/rule">
-  <h2>Người lạ đăng ký thì sao?</h2>
+  <h2>{{ _("Người lạ đăng ký thì sao?") }}</h2>
   {% for value, title, detail in [
-    (SignUp.OPEN, "Cho vào luôn", "Ai có email cũng vào được và dùng chung hạn mức thư, database của bạn."),
-    (SignUp.APPROVAL, "Chờ tôi duyệt", "Họ xác nhận email trước, rồi bạn quyết định."),
-    (SignUp.CLOSED, "Không nhận", "Chỉ email bạn tự thêm."),
+    (SignUp.OPEN, _("Cho vào luôn"), _("Ai có email cũng vào được và dùng chung hạn mức thư, database của bạn.")),
+    (SignUp.APPROVAL, _("Chờ tôi duyệt"), _("Họ xác nhận email trước, rồi bạn quyết định.")),
+    (SignUp.CLOSED, _("Không nhận"), _("Chỉ email bạn tự thêm.")),
   ] %}
   <label class="check"><input type="radio" name="mode" value="{{ value }}" {% if view.mode == value %}checked{% endif %}> <span><strong>{{ title }}</strong><br><span class="meta">{{ detail }}</span></span></label>
   {% endfor %}
-  <button>Lưu</button>
+  <button>{{ _("Lưu") }}</button>
 </form>
 {% endblock %}

@@ -19,6 +19,7 @@ from systhink.domain.system_map import (
 )
 from systhink.ports import IdGenerator, Store, Transaction
 from systhink.services.lookup import NotFoundError, need
+from systhink.words import say
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,7 +198,7 @@ class Maps:
         delayed: bool,
     ) -> MapLink:
         if any(need(tx, MapNode, end).problem_id != problem_id for end in ends):
-            raise RuleViolationError("Mũi tên phải nối hai mục có trên bản đồ.")
+            raise RuleViolationError("Mũi tên phải nối hai mục có trong hệ thống này.")
         link = MapLink(self.ids.new_id(), problem_id, *ends, relation, delayed)
         tx.add(link)
         return link
@@ -208,13 +209,13 @@ class Maps:
 
     def use_sample(self, problem_id: str, key: str) -> None:
         if (sample := SAMPLES.get(key)) is None:
-            raise NotFoundError("Không có bản đồ mẫu này.")
+            raise NotFoundError("Không có hệ thống mẫu này.")
         with self.store.transaction() as tx:
             need(tx, Problem, problem_id)
             if _load(tx, problem_id) != SystemMap():
-                raise RuleViolationError("Chỉ mở được bản đồ mẫu khi bản đồ đang trống.")
+                raise RuleViolationError("Chỉ mở được mẫu khi hệ thống đang trống.")
             nodes = {
-                name: MapNode(self.ids.new_id(), problem_id, name, stock)
+                name: MapNode(self.ids.new_id(), problem_id, say(name), stock)
                 for name, stock in sample.nodes.items()
             }
             for node in nodes.values():

@@ -1,18 +1,18 @@
 {% import "lessons/_parts.html" as p %}
-<p>Không gì lớn mãi. Tăng trưởng nào cũng đang ăn vào một thứ có hạn, và khi thứ đó gần cạn thì đường đi lên cong dần rồi nằm ngang, dù bạn đẩy mạnh tới đâu.</p>
-{% call p.figure(200, "Đường tăng trưởng đi lên nhanh, rồi cong dần và dừng lại sát vạch giới hạn.", "Đoạn dốc nhất hay làm người ta tin là nó sẽ dốc mãi.", "limit") %}
+<p>{{ _("Không gì lớn mãi. Tăng trưởng nào cũng đang ăn vào một thứ có hạn, và khi thứ đó gần cạn thì đường đi lên cong dần rồi nằm ngang, dù bạn đẩy mạnh tới đâu.") }}</p>
+{% call p.figure(200, _("Đường tăng trưởng đi lên nhanh, rồi cong dần và dừng lại sát vạch giới hạn."), _("Đoạn dốc nhất hay làm người ta tin là nó sẽ dốc mãi."), "limit") %}
 <path class="axis" d="M40 170H344"/>
 <path class="goal" data-p="goal" d="M44 40H336"/>
 <polyline class="line changed" data-p="curve" points="44.0,154.7 48.9,154.4 53.7,154.0 58.6,153.6 63.5,153.0 68.3,152.4 73.2,151.6 78.1,150.7 82.9,149.5 87.8,148.2 92.7,146.6 97.5,144.7 102.4,142.5 107.3,139.8 112.1,136.8 117.0,133.4 121.9,129.5 126.7,125.2 131.6,120.5 136.5,115.4 141.3,110.0 146.2,104.4 151.1,98.8 155.9,93.1 160.8,87.6 165.7,82.3 170.5,77.4 175.4,72.9 180.3,68.7 185.1,65.0 190.0,61.8 194.9,59.0 199.7,56.5 204.6,54.4 209.5,52.7 214.3,51.2 219.2,49.9 224.1,48.9 228.9,48.0 233.8,47.3 238.7,46.7 243.5,46.2 248.4,45.8 253.3,45.5 258.1,45.2 263.0,45.0 267.9,44.8 272.7,44.7 277.6,44.5 282.5,44.4 287.3,44.4 292.2,44.3 297.1,44.2 301.9,44.2 306.8,44.2 311.7,44.1 316.5,44.1 321.4,44.1 326.3,44.1 331.1,44.1 336.0,44.0"/>
-<text class="l" data-p="ceiling" x="44" y="24">Giới hạn</text>
-<g data-p="still"><text class="l" x="172" y="104">Tăng trưởng</text><text class="r" x="330" y="62">Dừng lại</text></g>
-<text class="r s" x="340" y="186">thời gian</text>
+<text class="l" data-p="ceiling" x="44" y="24">{{ _("Giới hạn") }}</text>
+<g data-p="still"><text class="l" x="172" y="104">{{ _("Tăng trưởng") }}</text><text class="r" x="330" y="62">{{ _("Dừng lại") }}</text></g>
+<text class="r s" x="340" y="186">{{ _("thời gian") }}</text>
 {% endcall %}
-<h2>Thứ đưa bạn tới đây không đưa bạn đi tiếp</h2>
-<p>Một quán nhỏ chỉ có người chủ. Năm đầu, làm thêm giờ là đông khách thêm. Rồi một ngày chỉ còn từng ấy giờ, và quán đứng lại. Phản xạ của người chủ là làm thêm giờ, vì cách đó đã luôn đúng. Nhưng giờ chính là thứ vừa hết.</p>
-<p>Đó là phần bực mình nhất của giới hạn: cách làm từng tạo ra tăng trưởng lại là cách vô dụng nhất để phá nó. Một server Node chạy hết một nhân CPU cũng vậy. Tối ưu thêm vài hàm thì được một chút, nhưng muốn đi tiếp phải chạy thêm tiến trình, tức là đổi cách làm.</p>
-<h2>Nhận ra mình đã chạm trần</h2>
-<p>Dấu hiệu là công sức vẫn tăng mà kết quả đi ngang. Lúc đó câu hỏi có ích không còn là “làm sao cố thêm” mà là “mình vừa dùng hết cái gì”. Câu trả lời thường là một trong vài thứ: thời gian, sức lực, tiền, sự chú ý, hoặc số người biết tới bạn.</p>
-<p>Gỡ xong một giới hạn thì giới hạn kế tiếp lộ ra. Điều đó bình thường, và nó cho biết bạn vừa đi thêm được một đoạn.</p>
-{% call p.rule() %}Khi tiến độ dừng lại, đừng làm nhiều hơn theo cách cũ. Tìm xem bạn đã cạn thứ gì và lo đúng thứ đó.{% endcall %}
-{% call p.in_app() %}Thêm giới hạn thành một mục trên bản đồ và nối nó tới thứ nó đang kìm lại.{% endcall %}
+<h2>{{ _("Thứ đưa bạn tới đây không đưa bạn đi tiếp") }}</h2>
+<p>{{ _("Một quán nhỏ chỉ có người chủ. Năm đầu, làm thêm giờ là đông khách thêm. Rồi một ngày chỉ còn từng ấy giờ, và quán đứng lại. Phản xạ của người chủ là làm thêm giờ, vì cách đó đã luôn đúng. Nhưng giờ chính là thứ vừa hết.") }}</p>
+<p>{{ _("Đó là phần bực mình nhất của giới hạn: cách làm từng tạo ra tăng trưởng lại là cách vô dụng nhất để phá nó. Một server Node chạy hết một nhân CPU cũng vậy. Tối ưu thêm vài hàm thì được một chút, nhưng muốn đi tiếp phải chạy thêm tiến trình, tức là đổi cách làm.") }}</p>
+<h2>{{ _("Nhận ra mình đã chạm trần") }}</h2>
+<p>{{ _("Dấu hiệu là công sức vẫn tăng mà kết quả đi ngang. Lúc đó câu hỏi có ích không còn là “làm sao cố thêm” mà là “mình vừa dùng hết cái gì”. Câu trả lời thường là một trong vài thứ: thời gian, sức lực, tiền, sự chú ý, hoặc số người biết tới bạn.") }}</p>
+<p>{{ _("Gỡ xong một giới hạn thì giới hạn kế tiếp lộ ra. Điều đó bình thường, và nó cho biết bạn vừa đi thêm được một đoạn.") }}</p>
+{% call p.rule() %}{{ _("Khi tiến độ dừng lại, đừng làm nhiều hơn theo cách cũ. Tìm xem bạn đã cạn thứ gì và lo đúng thứ đó.") }}{% endcall %}
+{% call p.in_app() %}{{ _("Thêm giới hạn thành một mục trong hệ thống và nối nó tới thứ nó đang kìm lại.") }}{% endcall %}

@@ -86,8 +86,11 @@ def build_journal(db: Path, clock: FakeClock | None = None) -> Journal:
     return Journal(store, clock or FakeClock(), SequentialIds(), ZoneInfo("Asia/Ho_Chi_Minh"))
 
 
-def build_test_app(db: Path, clock: FakeClock | None = None) -> FastAPI:
-    return create_app(build_journal(db, clock), ["testserver", "localhost"])
+def build_test_app(
+    db: Path, clock: FakeClock | None = None, *, country_header: str | None = None
+) -> FastAPI:
+    journal = build_journal(db, clock)
+    return create_app(journal, ["testserver", "localhost"], country_header=country_header)
 
 
 @dataclass
@@ -118,7 +121,9 @@ class Site:
     mailer: FakeMailer
 
 
-def build_site(db: Path, *, ip_header: str | None = None) -> Site:
+def build_site(
+    db: Path, *, ip_header: str | None = None, country_header: str | None = None
+) -> Site:
     command.upgrade(alembic_config(db), "head")
     engine, clock, ids, mailer = tracked_engine(db), FakeClock(), SequentialIds(), FakeMailer()
     codes, tokens = SequentialIds(), SequentialIds()
@@ -135,5 +140,6 @@ def build_site(db: Path, *, ip_header: str | None = None) -> Site:
         secret="x" * MIN_SECRET,
     )
     journal = Journal(SqlStore(engine, current_user), clock, ids, ZoneInfo("Asia/Ho_Chi_Minh"))
-    app = create_app(journal, ["testserver", "localhost"], access, https=True, ip_header=ip_header)
+    headers = {"ip_header": ip_header, "country_header": country_header}
+    app = create_app(journal, ["testserver", "localhost"], access, https=True, **headers)
     return Site(app, access, clock, mailer)

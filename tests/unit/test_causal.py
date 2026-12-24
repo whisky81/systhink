@@ -154,19 +154,19 @@ def test_stops_after_a_fixed_number_of_steps(monkeypatch: pytest.MonkeyPatch) ->
 def test_map_limits() -> None:
     names = [f"n{i:02}" for i in range(31)]
     assert CausalMap(frozenset(names[:30]), ())
-    with pytest.raises(RuleViolationError, match=r"^Bản đồ có tối đa 30 mục\.$"):
+    with pytest.raises(RuleViolationError, match=r"^Một hệ thống có tối đa 30 mục\.$"):
         CausalMap(frozenset(names), ())
     links = [Link(a, b, SAME) for a in names[:9] for b in names[:9] if a != b]
     assert CausalMap(frozenset(names[:9]), tuple(links[:60]))
-    with pytest.raises(RuleViolationError, match=r"^Bản đồ có tối đa 60 mũi tên\.$"):
+    with pytest.raises(RuleViolationError, match=r"^Một hệ thống có tối đa 60 mũi tên\.$"):
         CausalMap(frozenset(names[:9]), tuple(links[:61]))
 
 
 @pytest.mark.parametrize(
     ("links", "message"),
     [
-        ([("a", "x")], "Mũi tên phải nối hai mục có trên bản đồ."),
-        ([("x", "a")], "Mũi tên phải nối hai mục có trên bản đồ."),
+        ([("a", "x")], "Mũi tên phải nối hai mục có trong hệ thống này."),
+        ([("x", "a")], "Mũi tên phải nối hai mục có trong hệ thống này."),
         ([("a", "a")], "Một mục không thể tự trỏ vào chính nó."),
         ([("a", "b"), ("a", "b")], "Giữa hai mục chỉ có một mũi tên cho mỗi chiều."),
     ],

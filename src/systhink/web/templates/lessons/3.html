@@ -1,19 +1,19 @@
 {% import "lessons/_parts.html" as p %}
-<p>Có những thứ chỉ có thể dày lên hoặc vơi đi từ từ: tiền tiết kiệm, sức khỏe, vốn từ tiếng Anh, lòng tin. Chúng gọi là <strong>trữ lượng</strong>. Thứ làm chúng thay đổi gọi là <strong>dòng chảy</strong>.</p>
-<p>Bồn tắm là hình dễ nhớ nhất. Mực nước là trữ lượng, vòi là dòng vào, lỗ thoát là dòng ra. Nước chỉ dâng khi vòi chảy nhanh hơn lỗ thoát.</p>
-{% call p.figure(232, "Bồn tắm. Dòng vào từ vòi là lương và làm thêm. Mực nước trong bồn là trữ lượng tiền tiết kiệm. Dòng ra qua lỗ thoát là tiền nhà và ăn ngoài.", "Bạn không nắm được mực nước, chỉ nắm được vòi và lỗ thoát.", "tub") %}
+<p>{{ _("Có những thứ chỉ có thể dày lên hoặc vơi đi từ từ: tiền tiết kiệm, sức khỏe, vốn từ tiếng Anh, lòng tin. Chúng gọi là <strong>trữ lượng</strong>. Thứ làm chúng thay đổi gọi là <strong>dòng chảy</strong>.") }}</p>
+<p>{{ _("Bồn tắm là hình dễ nhớ nhất. Mực nước là trữ lượng, vòi là dòng vào, lỗ thoát là dòng ra. Nước chỉ dâng khi vòi chảy nhanh hơn lỗ thoát.") }}</p>
+{% call p.figure(232, _("Bồn tắm. Dòng vào từ vòi là lương và làm thêm. Mực nước trong bồn là trữ lượng tiền tiết kiệm. Dòng ra qua lỗ thoát là tiền nhà và ăn ngoài."), _("Bạn không nắm được mực nước, chỉ nắm được vòi và lỗ thoát."), "tub") %}
 <path class="f-water" data-p="water" d="M71 120V170Q71 189 90 189H270Q289 189 289 170V120z"/><path class="pour" data-p="in" d="M114 54V120"/><path class="pour" data-p="out" d="M240 202V228"/>
 <path class="o f-none" d="M70 88V170Q70 190 90 190H270Q290 190 290 170V88"/><path class="o f-sand" d="M56 28H122V56H106V44H56zM230 190H250V204H230z"/>
-<text class="l" x="136" y="34">Dòng vào</text>
-<text class="l s" x="136" y="52">lương, làm thêm</text>
-<g data-p="label" class="wet" transform="translate(0 0)"><text x="180" y="146">Trữ lượng</text><text class="thin" x="180" y="165">tiền tiết kiệm</text></g>
-<text class="l" x="258" y="217">Dòng ra</text>
-<text class="r s" x="222" y="217">tiền nhà, ăn ngoài</text>
+<text class="l" x="136" y="34">{{ _("Dòng vào") }}</text>
+<text class="l s" x="136" y="52">{{ _("lương, làm thêm") }}</text>
+<g data-p="label" class="wet" transform="translate(0 0)"><text x="180" y="146">{{ _("Trữ lượng") }}</text><text class="thin" x="180" y="165">{{ _("tiền tiết kiệm") }}</text></g>
+<text class="l" x="258" y="217">{{ _("Dòng ra") }}</text>
+<text class="r s" x="222" y="217">{{ _("tiền nhà, ăn ngoài") }}</text>
 {% endcall %}
-<h2>Vì sao cố gắng một tháng mà không thấy gì</h2>
-<p>Giả sử bạn muốn có 60 triệu và tháng này để ra thêm được 1 triệu. Mở app ngân hàng, con số gần như đứng yên. Cảm giác là công cốc, nhưng dòng chảy đã đổi thật. Giữ nguyên dòng đó thì mực nước chỉ còn là chuyện thời gian.</p>
-<p>Phần lớn người bỏ cuộc vì cứ soi mực nước, thứ họ không chỉnh được, và quên nhìn hai cái van, thứ họ chỉnh được ngay hôm nay.</p>
-<h2>Hai cách làm nước dâng</h2>
-<p>Mở vòi to hơn và bịt bớt lỗ thoát cho cùng một kết quả. Người ta hay chỉ nghĩ tới cách thứ nhất, như kiếm thêm hay học thêm giờ. Trong khi đó, ngủ thiếu đang làm rò mất nửa phần vừa học, và bịt chỗ rò thường rẻ hơn.</p>
-{% call p.rule() %}Chọn một thứ bạn muốn có nhiều hơn. Viết ra cái gì làm nó đầy, cái gì làm nó cạn. Lo hai danh sách đó, và thôi kiểm tra tổng số mỗi ngày.{% endcall %}
-{% call p.in_app() %}Trên bản đồ, đánh dấu một mục là “tích lũy theo thời gian” thì nó thành hồ nước ở giữa. Trang mô phỏng cho thấy mực nước sau nhiều tháng.{% endcall %}
+<h2>{{ _("Vì sao cố gắng một tháng mà không thấy gì") }}</h2>
+<p>{{ _("Giả sử bạn muốn có 60 triệu và tháng này để ra thêm được 1 triệu. Mở app ngân hàng, con số gần như đứng yên. Cảm giác là công cốc, nhưng dòng chảy đã đổi thật. Giữ nguyên dòng đó thì mực nước chỉ còn là chuyện thời gian.") }}</p>
+<p>{{ _("Phần lớn người bỏ cuộc vì cứ soi mực nước, thứ họ không chỉnh được, và quên nhìn hai cái van, thứ họ chỉnh được ngay hôm nay.") }}</p>
+<h2>{{ _("Hai cách làm nước dâng") }}</h2>
+<p>{{ _("Mở vòi to hơn và bịt bớt lỗ thoát cho cùng một kết quả. Người ta hay chỉ nghĩ tới cách thứ nhất, như kiếm thêm hay học thêm giờ. Trong khi đó, ngủ thiếu đang làm rò mất nửa phần vừa học, và bịt chỗ rò thường rẻ hơn.") }}</p>
+{% call p.rule() %}{{ _("Chọn một thứ bạn muốn có nhiều hơn. Viết ra cái gì làm nó đầy, cái gì làm nó cạn. Lo hai danh sách đó, và thôi kiểm tra tổng số mỗi ngày.") }}{% endcall %}
+{% call p.in_app() %}{{ _("Trong hệ thống của bạn, đánh dấu một mục là “tích lũy theo thời gian” thì nó thành hồ nước ở giữa. Trang mô phỏng cho thấy mực nước sau nhiều tháng.") }}{% endcall %}

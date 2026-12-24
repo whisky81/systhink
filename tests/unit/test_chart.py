@@ -3,7 +3,8 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from systhink.domain.simulation import Comparison
-from systhink.web.chart import BOTTOM, HEIGHT, LEFT, TOP, crossing, draw, money, short, step_for
+from systhink.web.chart import BOTTOM, HEIGHT, LEFT, TOP, crossing, draw, short, step_for
+from systhink.words import number
 
 LEVELS = st.lists(
     st.tuples(st.integers(-(10**15), 10**15), st.integers(-(10**15), 10**15)),
@@ -43,7 +44,7 @@ def test_higher_is_drawn_higher() -> None:
     ],
 )
 def test_money_is_written_the_vietnamese_way(amount: int, full: str, brief: str) -> None:
-    assert (money(amount), short(amount)) == (full, brief)
+    assert (number(amount), short(amount)) == (full, brief)
 
 
 @pytest.mark.parametrize(

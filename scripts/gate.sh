@@ -17,6 +17,7 @@ static() {
   run ruff check .
   run mypy
   run lint-imports --no-logo
+  run python scripts/words.py check
   # Lỗi cấy trỏ vào code đã đổi thì biết ngay ở đây, thay vì sau 20 phút.
   run python scripts/prove_gate.py --anchors
 }

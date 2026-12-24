@@ -55,7 +55,7 @@ def test_a_beginner_only_follows_the_next_step(page: Page) -> None:
 
     page.locator("#tiep").get_by_role("link", name="Vẽ hệ thống").click()
     page.get_by_label("Tên mục đầu tiên").fill("Giờ ngủ")
-    page.get_by_role("button", name="Đặt lên bản đồ").click()
+    page.get_by_role("button", name="Đặt hòn đảo đầu tiên").click()
     page.get_by_label("Cái gì làm “Giờ ngủ” thay đổi?").fill("Xem điện thoại")
     page.get_by_role("button", name="Làm nó giảm").click()
     expect(page.locator(".node", has_text="Xem điện thoại")).to_be_visible()
@@ -102,7 +102,7 @@ def test_draw_the_map_of_lesson_16(page: Page) -> None:
     page.get_by_label("Bạn muốn hiểu chuyện gì?").fill("Tiết kiệm mãi không lên")
     page.get_by_role("button", name="Bắt đầu vẽ").click()
     page.get_by_label("Tên mục đầu tiên").fill("Tiền tiết kiệm")
-    page.get_by_role("button", name="Đặt lên bản đồ").click()
+    page.get_by_role("button", name="Đặt hòn đảo đầu tiên").click()
     for name, effect in [
         ("Lương", "Làm nó tăng"),
         ("Việc làm thêm", "Làm nó tăng"),
@@ -193,7 +193,7 @@ def test_long_names_fit_everywhere(page: Page, width: int) -> None:
     assert too_wide(page) == 0
     page.locator("#he-thong").get_by_role("link", name="Vẽ hệ thống").click()
     page.get_by_label("Tên mục đầu tiên").fill("M" * 60)
-    page.get_by_role("button", name="Đặt lên bản đồ").click()
+    page.get_by_role("button", name="Đặt hòn đảo đầu tiên").click()
     page.get_by_label("Cái gì làm").fill("W" * 60)
     page.get_by_role("button", name="Làm nó tăng").click()
     expect(page.locator(".node")).to_have_count(2)

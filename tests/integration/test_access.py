@@ -27,6 +27,7 @@ from systhink.domain.member import (
 from systhink.ports import MailError
 from systhink.services import access as rules
 from systhink.services.access import OWNER, NotAllowedError, Person
+from systhink.web.assets import STATIC
 from systhink.web.limits import MAX_BODY
 from systhink.web.login import (
     ASKED,
@@ -449,7 +450,7 @@ def test_signing_out_other_devices(site: Site) -> None:
     [newest, oldest] = site.access.sessions(OWNER_PERSON)
     [theirs] = site.access.sessions(site.access.person_of(friend.cookies[SESSION_COOKIE]))
     page = laptop.get("/account").text
-    assert (page.count("máy này)"), "Trình duyệt khác trên máy không rõ" in page) == (1, True)
+    assert (page.count("máy này)"), "Thiết bị không rõ" in page) == (1, True)
     laptop.post(f"/account/sessions/{oldest.id}/end")
     assert (phone.get("/notes").status_code, laptop.get("/notes").status_code) == (303, 200)
     # Mã phiên của người khác thì không làm được gì.
@@ -488,10 +489,10 @@ def test_a_new_owner_address_ends_the_old_owners_sessions(site: Site) -> None:
 @pytest.mark.parametrize(
     ("agent", "name"),
     [
-        ("Mozilla/5.0 (Linux; Android 16) Chrome/160 Mobile Safari/537.36", "Chrome trên Android"),
-        ("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0) Version/19 Safari/604.1", "Safari trên iPhone"),
-        ("Mozilla/5.0 (Windows NT 10.0) Chrome/160 Safari/537.36 Edg/160", "Edge trên Windows"),
-        ("<script>alert(1)</script>", "Trình duyệt khác trên máy không rõ"),
+        ("Mozilla/5.0 (Linux; Android 16) Chrome/160 Mobile Safari/537.36", "Chrome, Android"),
+        ("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0) Version/19 Safari/604.1", "Safari, iPhone"),
+        ("Mozilla/5.0 (Windows NT 10.0) Chrome/160 Safari/537.36 Edg/160", "Edge, Windows"),
+        ("<script>alert(1)</script>", "Thiết bị không rõ"),
     ],
 )
 def test_devices_have_readable_names(site: Site, agent: str, name: str) -> None:
@@ -513,7 +514,7 @@ def test_private_pages_are_never_stored(site: Site) -> None:
         assert "max-age" in headers["strict-transport-security"]
         assert "camera=()" in headers["permissions-policy"]
         assert "frame-ancestors 'none'" in headers["content-security-policy"]
-    assert "no-store" not in client.get("/static/app.css").headers.get("cache-control", "")
+    assert "immutable" in client.get(f"{STATIC}/app.css").headers["cache-control"]
     assert '"historyCacheSize":0' in client.get("/").text
 
 
@@ -895,12 +896,12 @@ class FakeSmtp:
 
 def test_gmail(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSmtp)
-    mailer = GmailMailer("toi@gmail.com", "abcd efgh ijkl mnop")
+    mailer = GmailMailer("toi@example.com", "abcd efgh ijkl mnop")
     assert "abcd" not in repr(mailer)
     mailer.send(FRIEND, "Tiêu đề", "Mã là 01234567", reply_to="ban2@example.com")
     server, login, message = FakeSmtp.seen
     assert server == ("smtp.gmail.com", 465)
-    assert login == ("toi@gmail.com", "abcdefghijklmnop")
+    assert login == ("toi@example.com", "abcdefghijklmnop")
     assert message["To"] == FRIEND
     assert message["Reply-To"] == "ban2@example.com"
     assert message["Subject"] == "Tiêu đề"

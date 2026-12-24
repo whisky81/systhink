@@ -14,6 +14,7 @@ from systhink.services.notebook import FOUND, SHOWN, Notebook
 from systhink.web.api import MAX_NOTE, Lesson, NoteBody
 from systhink.web.markdown import render
 from systhink.web.respond import act
+from systhink.words import tell
 
 MAX_QUERY = 200
 
@@ -73,7 +74,7 @@ def make_notebook(  # noqa: PLR0915
             note = journal.write_note(NoteDraft(body, lesson, problem_id, title=title))
         except (RuleViolationError, InvalidTitleError) as reason:
             values = {"title": title, "body": body, "lesson": lesson}
-            return editor(request, None, 409, error=str(reason), **values)
+            return editor(request, None, 409, error=tell(reason), **values)
         goto = f"/notes/{note.id}"
         if problem_id:
             goto = f"/problems/{problem_id}#ghi-chu"
@@ -176,7 +177,7 @@ def make_notebook(  # noqa: PLR0915
             journal.rewrite_note(note_id, body, lesson, title)
         except (RuleViolationError, InvalidTitleError) as reason:
             values = {"title": title, "body": body, "lesson": lesson}
-            return editor(request, note_id, 409, error=str(reason), **values)
+            return editor(request, note_id, 409, error=tell(reason), **values)
         return RedirectResponse(f"/notes/{note_id}", status_code=303)
 
     @pages.post("/notes/{note_id}/delete")

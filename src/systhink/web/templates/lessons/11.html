@@ -1,21 +1,21 @@
 {% import "lessons/_parts.html" as p %}
-<p>Thấy ai làm ẩu, ta hay kết luận về con người họ: lười, cẩu thả. Nhưng đặt một người khác vào đúng chỗ ngồi, đúng áp lực và đúng công cụ ấy, thường họ cũng làm gần giống vậy. Hoàn cảnh quyết định nhiều hơn ta tưởng.</p>
-{% call p.figure(190, "Trên: việc chỉ có một bước thì làm xong. Dưới: việc có sáu bước thì bị bỏ qua.", "Cùng một người, cùng một việc. Chỉ khác số bước phải đi.", "steps") %}
-<text class="l" x="20" y="20">Một bước</text>
+<p>{{ _("Thấy ai làm ẩu, ta hay kết luận về con người họ: lười, cẩu thả. Nhưng đặt một người khác vào đúng chỗ ngồi, đúng áp lực và đúng công cụ ấy, thường họ cũng làm gần giống vậy. Hoàn cảnh quyết định nhiều hơn ta tưởng.") }}</p>
+{% call p.figure(190, _("Trên: việc chỉ có một bước thì làm xong. Dưới: việc có sáu bước thì bị bỏ qua."), _("Cùng một người, cùng một việc. Chỉ khác số bước phải đi."), "steps") %}
+<text class="l" x="20" y="20">{{ _("Một bước") }}</text>
 <rect class="o f-tag" x="23" y="39" width="22" height="22" rx="5"/>
 <path class="way" d="M52 50H84"/>
-<rect class="o f-hint" x="89" y="33" width="86" height="34" rx="10"/><text x="132" y="50">Làm xong</text>
-<text class="l" data-p="stepname" x="20" y="98">Sáu bước</text>
+<rect class="o f-hint" x="89" y="33" width="86" height="34" rx="10"/><text x="132" y="50">{{ _("Làm xong") }}</text>
+<text class="l" data-p="stepname" x="20" y="98">{{ _("Sáu bước") }}</text>
 <g data-p="step"><rect class="o f-tag" x="23" y="119" width="22" height="22" rx="5"/></g><g data-p="step"><path class="axis" d="M46 130h12"/><rect class="o f-tag" x="59" y="119" width="22" height="22" rx="5"/></g><g data-p="step"><path class="axis" d="M82 130h12"/><rect class="o f-tag" x="95" y="119" width="22" height="22" rx="5"/></g><g data-p="step"><path class="axis" d="M118 130h12"/><rect class="o f-tag" x="131" y="119" width="22" height="22" rx="5"/></g><g data-p="step"><path class="axis" d="M154 130h12"/><rect class="o f-tag" x="167" y="119" width="22" height="22" rx="5"/></g><g data-p="step"><path class="axis" d="M190 130h12"/><rect class="o f-tag" x="203" y="119" width="22" height="22" rx="5"/></g>
 <path class="way" d="M232 130H258"/>
-<rect class="o f-hot" data-p="fate" x="263" y="113" width="82" height="34" rx="10"/><text data-p="fatename" x="304" y="130">Bỏ qua</text>
-<g data-p="evenings" visibility="hidden"><text class="l s" x="20" y="172">10 buổi tối</text><circle class="o f-none" data-p="evening" cx="118" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="142" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="166" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="190" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="214" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="238" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="262" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="286" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="310" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="334" cy="172" r="7"/></g>
+<rect class="o f-hot" data-p="fate" x="263" y="113" width="82" height="34" rx="10"/><text data-p="fatename" x="304" y="130">{{ _("Bỏ qua") }}</text>
+<g data-p="evenings" visibility="hidden"><text class="l s" x="20" y="172">{{ _("10 buổi tối") }}</text><circle class="o f-none" data-p="evening" cx="118" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="142" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="166" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="190" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="214" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="238" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="262" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="286" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="310" cy="172" r="7"/><circle class="o f-none" data-p="evening" cx="334" cy="172" r="7"/></g>
 {% endcall %}
-<h2>Dễ bắt đầu thì thắng</h2>
-<p>Buổi tối mệt, bạn làm thứ gần tay nhất. Điện thoại nằm trên gối thì lướt điện thoại. Cuốn sách nằm trên gối thì đọc được vài trang. Đàn cất trong bao, trên nóc tủ, thì cả tháng không đụng tới.</p>
-<p>Mỗi bước thừa là một cơ hội để dừng lại. Ý chí phải thắng ở từng bước, còn cách sắp xếp căn phòng chỉ cần làm một lần. Vì vậy ý chí là một trong những công cụ yếu nhất bạn có, và môi trường là một trong những công cụ mạnh nhất.</p>
-<h2>Dùng cả hai chiều</h2>
-<p>Bớt bước cho việc muốn làm: quần áo tập để sẵn cạnh giường, lệnh chạy test gói thành một dòng. Thêm bước cho việc muốn tránh: đăng xuất mạng xã hội, để thẻ tín dụng ở nhà.</p>
-<p>Điều này cũng đổi cách bạn làm việc với người khác. Khi cả nhóm cứ quên một bước, hỏi vì sao bước đó dễ quên sẽ có ích hơn hỏi ai đã quên.</p>
-{% call p.rule() %}Làm cho việc bạn muốn trở nên dễ bắt đầu, và thứ bạn muốn tránh trở nên khó với tới.{% endcall %}
-{% call p.in_app() %}Khi tạo thay đổi, app hỏi bạn bớt được bước nào.{% endcall %}
+<h2>{{ _("Dễ bắt đầu thì thắng") }}</h2>
+<p>{{ _("Buổi tối mệt, bạn làm thứ gần tay nhất. Điện thoại nằm trên gối thì lướt điện thoại. Cuốn sách nằm trên gối thì đọc được vài trang. Đàn cất trong bao, trên nóc tủ, thì cả tháng không đụng tới.") }}</p>
+<p>{{ _("Mỗi bước thừa là một cơ hội để dừng lại. Ý chí phải thắng ở từng bước, còn cách sắp xếp căn phòng chỉ cần làm một lần. Vì vậy ý chí là một trong những công cụ yếu nhất bạn có, và môi trường là một trong những công cụ mạnh nhất.") }}</p>
+<h2>{{ _("Dùng cả hai chiều") }}</h2>
+<p>{{ _("Bớt bước cho việc muốn làm: quần áo tập để sẵn cạnh giường, lệnh chạy test gói thành một dòng. Thêm bước cho việc muốn tránh: đăng xuất mạng xã hội, để thẻ tín dụng ở nhà.") }}</p>
+<p>{{ _("Điều này cũng đổi cách bạn làm việc với người khác. Khi cả nhóm cứ quên một bước, hỏi vì sao bước đó dễ quên sẽ có ích hơn hỏi ai đã quên.") }}</p>
+{% call p.rule() %}{{ _("Làm cho việc bạn muốn trở nên dễ bắt đầu, và thứ bạn muốn tránh trở nên khó với tới.") }}{% endcall %}
+{% call p.in_app() %}{{ _("Khi tạo thay đổi, app hỏi bạn bớt được bước nào.") }}{% endcall %}

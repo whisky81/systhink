@@ -317,7 +317,7 @@ class SqlTransaction:
         table = TABLES[type(entity)]
         mine = select(func.count()).where(table.c.user_id == self._user_id)
         if self._connection.execute(mine).scalar_one() >= MAX_ROWS:
-            raise RuleViolationError(f"Mỗi loại dữ liệu chỉ chứa được {MAX_ROWS} mục.")
+            raise RuleViolationError("Mỗi loại dữ liệu chỉ chứa được {n} mục.", n=MAX_ROWS)
         self._written.add(table)
         values = {"user_id": self._user_id, **asdict(entity)}
         self._connection.execute(insert(table).values(values))

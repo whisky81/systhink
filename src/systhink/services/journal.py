@@ -365,7 +365,9 @@ class Journal:
         """Chỉ nhập vào app đang trống, để không bao giờ ghi đè dữ liệu đang có."""
         verify(snapshot)
         if not all(EARLIEST.year <= t.year <= LATEST_YEAR for t in times_of(snapshot)):
-            raise RuleViolationError("File không dùng được. Có thời điểm vô lý.")
+            raise RuleViolationError(
+                "File không dùng được. {reason}", reason=RuleViolationError("Có thời điểm vô lý.")
+            )
         with self.store.transaction() as tx:
             if _read(tx) != Snapshot():
                 raise RuleViolationError("Chỉ nhập được vào app đang trống.")
@@ -401,7 +403,7 @@ def _check_links(tx: Transaction, note: Note) -> None:
 def _check_title(tx: Transaction, note: Note) -> None:
     same = (n.id for n in tx.all(Note) if n.title and key(n.title) == key(note.title))
     if any(id_ != note.id for id_ in same):
-        raise RuleViolationError(f"Đã có ghi chú tên “{note.title}”.")
+        raise RuleViolationError("Đã có ghi chú tên “{title}”.", title=note.title)
 
 
 def _free_title(title: str, taken: Container[str]) -> str:
@@ -413,7 +415,7 @@ def _free_title(title: str, taken: Container[str]) -> str:
     )
     free = next((name for name in names if key(name) not in taken), None)
     if free is None:
-        raise RuleViolationError(f"Có quá nhiều ghi chú tên “{title}”.")
+        raise RuleViolationError("Có quá nhiều ghi chú tên “{title}”.", title=title)
     return free
 
 

@@ -42,13 +42,13 @@ class CausalMap:
 
     def __post_init__(self) -> None:
         if len(self.nodes) > MAX_NODES:
-            raise RuleViolationError(f"Bản đồ có tối đa {MAX_NODES} mục.")
+            raise RuleViolationError("Một hệ thống có tối đa {n} mục.", n=MAX_NODES)
         if len(self.links) > MAX_LINKS:
-            raise RuleViolationError(f"Bản đồ có tối đa {MAX_LINKS} mũi tên.")
+            raise RuleViolationError("Một hệ thống có tối đa {n} mũi tên.", n=MAX_LINKS)
         pairs = Counter((link.source, link.target) for link in self.links)
         for (source, target), count in pairs.items():
             if source not in self.nodes or target not in self.nodes:
-                raise RuleViolationError("Mũi tên phải nối hai mục có trên bản đồ.")
+                raise RuleViolationError("Mũi tên phải nối hai mục có trong hệ thống này.")
             if source == target:
                 raise RuleViolationError("Một mục không thể tự trỏ vào chính nó.")
             if count > 1:

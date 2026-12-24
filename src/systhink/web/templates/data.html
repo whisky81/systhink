@@ -1,38 +1,38 @@
 {% extends "base.html" %}{% set tab = "data" %}
-{% block title %}Dữ liệu · systhink{% endblock %}
+{% block title %}{{ _("Dữ liệu") }} · systhink{% endblock %}
 {% block main %}
-<h1>Dữ liệu</h1>
+<h1>{{ _("Dữ liệu") }}</h1>
 <section class="card" hx-boost="false">
-  <h2>Xuất</h2>
-  <p>Bản JSON mở được ở bất kỳ đâu và nhập lại được vào một app đang trống.</p>
-  <p class="row"><a class="button" href="/data/systhink.json">Tải JSON</a> <a class="button quiet" href="/data/systhink.md">Tải Markdown để đọc</a></p>
+  <h2>{{ _("Xuất") }}</h2>
+  <p>{{ _("Bản JSON mở được ở bất kỳ đâu và nhập lại được vào một app đang trống.") }}</p>
+  <p class="row"><a class="button" href="/data/systhink.json">{{ _("Tải JSON") }}</a> <a class="button quiet" href="/data/systhink.md">{{ _("Tải Markdown để đọc") }}</a></p>
 </section>
 <section class="card">
   <h2>Obsidian</h2>
-  <p>Mỗi ghi chú là một file Markdown, và liên kết <code>[[…]]</code> dùng được ở cả hai bên.</p>
-  <p hx-boost="false"><a class="button" href="/data/ghi-chu.zip">Tải mọi ghi chú (.zip)</a></p>
+  <p>{{ _("Mỗi ghi chú là một file Markdown, và liên kết <code>[[…]]</code> dùng được ở cả hai bên.") }}</p>
+  <p hx-boost="false"><a class="button" href="/data/ghi-chu.zip">{{ _("Tải mọi ghi chú (.zip)") }}</a></p>
   <form method="post" action="/data/notes" enctype="multipart/form-data" hx-boost="false">
-    <label>Thêm từ file .md hoặc .zip <input type="file" name="files" accept=".md,.zip" multiple required></label>
-    <button class="quiet">Thêm ghi chú</button>
+    <label>{{ _("Thêm từ file .md hoặc .zip") }} <input type="file" name="files" accept=".md,.zip" multiple required></label>
+    <button class="quiet">{{ _("Thêm ghi chú") }}</button>
   </form>
-  <p class="meta">Không ghi đè gì: trùng tên thì ghi chú mới có thêm số phía sau. Ảnh và thư mục không được mang theo.</p>
+  <p class="meta">{{ _("Không ghi đè gì: trùng tên thì ghi chú mới có thêm số phía sau. Ảnh và thư mục không được mang theo.") }}</p>
 </section>
 <section class="card">
-  <h2>Nhập</h2>
+  <h2>{{ _("Nhập") }}</h2>
   {% if empty %}
   <form method="post" action="/data/import" enctype="multipart/form-data" hx-boost="false">
-    <label>File JSON đã xuất <input type="file" name="file" accept="application/json,.json" required></label>
-    <button>Nhập</button>
+    <label>{{ _("File JSON đã xuất") }} <input type="file" name="file" accept="application/json,.json" required></label>
+    <button>{{ _("Nhập") }}</button>
   </form>
   {% else %}
-  <p>Chỉ nhập được khi app đang trống, để không ghi đè lên dữ liệu bạn đang có.</p>
+  <p>{{ _("Chỉ nhập được khi app đang trống, để không ghi đè lên dữ liệu bạn đang có.") }}</p>
   {% endif %}
 </section>
 {% if request.state.person %}
 <section class="card">
-  <h2>Tài khoản</h2>
+  <h2>{{ _("Tài khoản") }}</h2>
   <p>{{ request.state.person.email }}</p>
-  <p class="row"><a class="button" href="/account">Thiết bị và đăng xuất</a>{% if request.state.person.is_owner %} <a class="button quiet" href="/admin">Quản trị</a>{% endif %}</p>
+  <p class="row"><a class="button" href="/account">{{ _("Thiết bị và đăng xuất") }}</a>{% if request.state.person.is_owner %} <a class="button quiet" href="/admin">{{ _("Quản trị") }}</a>{% endif %}</p>
 </section>
 {% endif %}
 {% endblock %}

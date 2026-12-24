@@ -15,7 +15,7 @@ def browser_type_launch_args(browser_type_launch_args: dict[str, Any]) -> dict[s
 @pytest.fixture(scope="session")
 def browser_context_args(browser_context_args: dict[str, Any]) -> dict[str, Any]:
     """Mặc định giảm chuyển động, tức là dùng bản phẳng. Bản 3D có test riêng."""
-    return browser_context_args | {"reduced_motion": "reduce"}
+    return browser_context_args | {"reduced_motion": "reduce", "locale": "vi-VN"}
 
 
 # Trang tự báo những chuyện này: thao tác trái luật, và lần tải bị bỏ vì người dùng đã bấm tiếp.

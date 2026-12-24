@@ -1,8 +1,9 @@
+from systhink.domain.errors import SpokenError
 from systhink.ports import Entity, Transaction
 
 
-class NotFoundError(LookupError):
-    pass
+class NotFoundError(SpokenError, LookupError):
+    """Không có, hoặc có nhưng là của người khác. Hai trường hợp trả lời y như nhau."""
 
 
 def need[T: Entity](tx: Transaction, kind: type[T], entity_id: str) -> T:

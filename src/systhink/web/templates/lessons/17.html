@@ -1,19 +1,19 @@
 {% import "lessons/_parts.html" as p %}
-<p>Biết hệ thống rồi thì tác động vào đâu? Có bốn chỗ, và chúng không ngang nhau. Đi từ thấp lên cao, mỗi bậc khó đổi hơn một chút và mạnh hơn nhiều.</p>
-{% call p.figure(214, "Bậc thang bốn bậc từ thấp tới cao: lượng, thói quen, quy tắc, mục đích.", "Phần lớn công sức của mọi người nằm ở bậc thấp nhất.", "stairs") %}
-<g data-p="stair"><rect class="o f-card" x="18" y="134" width="81" height="46"/><text x="58.5" y="156">Lượng</text></g><g data-p="stair"><rect class="o f-tag" x="99" y="98" width="81" height="82"/><text x="139.5" y="120">Thói quen</text></g><g data-p="stair"><rect class="o f-hint" x="180" y="62" width="81" height="118"/><text x="220.5" y="84">Quy tắc</text></g><g data-p="stair"><rect class="o f-go" x="261" y="26" width="81" height="154"/><text class="on-go" x="301.5" y="48">Mục đích</text></g>
-<text class="l s" x="18" y="198">yếu nhất</text>
-<text class="r s" x="342" y="198">mạnh nhất</text>
+<p>{{ _("Biết hệ thống rồi thì tác động vào đâu? Có bốn chỗ, và chúng không ngang nhau. Đi từ thấp lên cao, mỗi bậc khó đổi hơn một chút và mạnh hơn nhiều.") }}</p>
+{% call p.figure(214, _("Bậc thang bốn bậc từ thấp tới cao: lượng, thói quen, quy tắc, mục đích."), _("Phần lớn công sức của mọi người nằm ở bậc thấp nhất."), "stairs") %}
+<g data-p="stair"><rect class="o f-card" x="18" y="134" width="81" height="46"/><text x="58.5" y="156">{{ _("Lượng") }}</text></g><g data-p="stair"><rect class="o f-tag" x="99" y="98" width="81" height="82"/><text x="139.5" y="120">{{ _("Thói quen") }}</text></g><g data-p="stair"><rect class="o f-hint" x="180" y="62" width="81" height="118"/><text x="220.5" y="84">{{ _("Quy tắc") }}</text></g><g data-p="stair"><rect class="o f-go" x="261" y="26" width="81" height="154"/><text class="on-go" x="301.5" y="48">{{ _("Mục đích") }}</text></g>
+<text class="l s" x="18" y="198">{{ _("yếu nhất") }}</text>
+<text class="r s" x="342" y="198">{{ _("mạnh nhất") }}</text>
 {% endcall %}
-<h2>1. Lượng</h2>
-<p>Làm nhiều hơn hoặc ít hơn một chút: tuần này tiêu bớt 200 nghìn, học thêm một giờ. Dễ bắt đầu nhất, và hệ thống thường nuốt trọn. Tuần sau mọi thứ về chỗ cũ.</p>
-<h2>2. Thói quen</h2>
-<p>Việc lặp lại mà không cần quyết. Nấu cơm mang đi làm mỗi sáng đổi hẳn một dòng chảy, nên mực nước tiếp tục dịch chuyển cả khi bạn không để ý tới nó nữa.</p>
-<h2>3. Quy tắc</h2>
-<p>Quyết một lần để khỏi phải quyết lại. “Không mang điện thoại vào phòng ngủ” xóa luôn cuộc tranh luận mỗi tối. Trong một nhóm lập trình, “chưa qua kiểm tra tự động thì không được gộp” cũng vậy: không ai phải canh, và không ai phải cãi.</p>
-<h2>4. Mục đích</h2>
-<p>Thứ mà cả hệ thống đang cố đạt. Một người làm việc để trông bận và một người làm việc để xong việc có thể ngồi cạnh nhau, cùng số giờ, và sắp xếp cả ngày khác hẳn nhau. Đổi mục đích thì quy tắc, thói quen và lượng đều tự xếp lại.</p>
-<h2>Vậy sao không bắt đầu từ trên cùng?</h2>
-<p>Vì cái giá cũng tăng theo bậc. Đổi mục đích có thể đồng nghĩa với đổi việc, đổi nhóm bạn, hoặc thừa nhận mình đã nhắm sai nhiều năm. Thử từ bậc thấp là hợp lý. Chỉ sai khi thử mãi ở đó.</p>
-{% call p.rule() %}Một thay đổi đã hỏng hai lần thì đừng cố thêm ở cùng bậc. Bước lên bậc kế tiếp.{% endcall %}
-{% call p.in_app() %}Mỗi thay đổi bạn tạo đều thuộc một trong bốn bậc. App khóa bậc đã thất bại hai lần, để bạn không thử lại lần thứ ba.{% endcall %}
+<h2>{{ _("1. Lượng") }}</h2>
+<p>{{ _("Làm nhiều hơn hoặc ít hơn một chút: tuần này tiêu bớt 200 nghìn, học thêm một giờ. Dễ bắt đầu nhất, và hệ thống thường nuốt trọn. Tuần sau mọi thứ về chỗ cũ.") }}</p>
+<h2>{{ _("2. Thói quen") }}</h2>
+<p>{{ _("Việc lặp lại mà không cần quyết. Nấu cơm mang đi làm mỗi sáng đổi hẳn một dòng chảy, nên mực nước tiếp tục dịch chuyển cả khi bạn không để ý tới nó nữa.") }}</p>
+<h2>{{ _("3. Quy tắc") }}</h2>
+<p>{{ _("Quyết một lần để khỏi phải quyết lại. “Không mang điện thoại vào phòng ngủ” xóa luôn cuộc tranh luận mỗi tối. Trong một nhóm lập trình, “chưa qua kiểm tra tự động thì không được gộp” cũng vậy: không ai phải canh, và không ai phải cãi.") }}</p>
+<h2>{{ _("4. Mục đích") }}</h2>
+<p>{{ _("Thứ mà cả hệ thống đang cố đạt. Một người làm việc để trông bận và một người làm việc để xong việc có thể ngồi cạnh nhau, cùng số giờ, và sắp xếp cả ngày khác hẳn nhau. Đổi mục đích thì quy tắc, thói quen và lượng đều tự xếp lại.") }}</p>
+<h2>{{ _("Vậy sao không bắt đầu từ trên cùng?") }}</h2>
+<p>{{ _("Vì cái giá cũng tăng theo bậc. Đổi mục đích có thể đồng nghĩa với đổi việc, đổi nhóm bạn, hoặc thừa nhận mình đã nhắm sai nhiều năm. Thử từ bậc thấp là hợp lý. Chỉ sai khi thử mãi ở đó.") }}</p>
+{% call p.rule() %}{{ _("Một thay đổi đã hỏng hai lần thì đừng cố thêm ở cùng bậc. Bước lên bậc kế tiếp.") }}{% endcall %}
+{% call p.in_app() %}{{ _("Mỗi thay đổi bạn tạo đều thuộc một trong bốn bậc. App khóa bậc đã thất bại hai lần, để bạn không thử lại lần thứ ba.") }}{% endcall %}

@@ -12,13 +12,12 @@ from pydantic import TypeAdapter, ValidationError
 
 from systhink.content.lessons import HOOKS, PARTS
 from systhink.domain.bottleneck import find_bottleneck, parse_steps
-from systhink.domain.causal import LoopKind
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import Level, Outcome
 from systhink.domain.note import LESSONS
 from systhink.domain.simulation import MAX_MONEY, TOM, Scenario, compare
 from systhink.domain.snapshot import Snapshot
-from systhink.domain.system_map import MAX_NAME, SAMPLES, Relation
+from systhink.domain.system_map import MAX_NAME, SAMPLES
 from systhink.domain.text import MAX_TITLE_LENGTH
 from systhink.domain.wiki import by_key, code_of, name_of, tags_in
 from systhink.services.journal import ChangePlan, Journal
@@ -33,64 +32,67 @@ from systhink.web.api import (
     Text,
     Title,
 )
-from systhink.web.chart import crossing, draw, money
+from systhink.web.assets import STATIC
+from systhink.web.chart import crossing, draw
 from systhink.web.export import to_markdown
 from systhink.web.login import is_guest
 from systhink.web.markdown import Find, render
+from systhink.web.names import LEVELS, LOOPS, OUTCOMES, RELATIONS
 from systhink.web.respond import act
 from systhink.web.vault import Upload, pack, unpack
+from systhink.words import (
+    LANGUAGES,
+    day,
+    language,
+    local,
+    moment,
+    number,
+    say,
+    sentence,
+    speaking,
+    tell,
+)
 
 MAX_IMPORT_BYTES = 20_000_000
-LEVELS = {
-    Level.AMOUNT: ("Lượng", "Làm nhiều hơn hoặc ít hơn một chút"),
-    Level.HABIT: ("Thói quen", "Việc làm mỗi ngày mà không cần quyết định"),
-    Level.RULE: ("Quy tắc", "Quyết định một lần để khỏi quyết định lại"),
-    Level.PURPOSE: ("Mục đích", "Điều cả hệ thống đang cố đạt được"),
-}
-OUTCOMES = {
-    Outcome.WORKED: "Có tác dụng",
-    Outcome.FAILED: "Không tác dụng",
-    Outcome.ABANDONED: "Bỏ giữa chừng",
-}
-RELATIONS = {
-    Relation.MORE: "làm tăng",
-    Relation.LESS: "làm giảm",
-    Relation.FLOW: "chảy vào",
-}
-LOOPS = {
-    LoopKind.REINFORCING: ("Củng cố", "Tự nuôi chính nó, nên để yên thì ngày càng nhanh."),
-    LoopKind.BALANCING: ("Cân bằng", "Kéo mọi thứ về mức cũ, nên chỉ cố thêm thì không thắng."),
-}
 MAX_STEPS_TEXT = 4_000
 _SNAPSHOT = TypeAdapter(Snapshot)
 
 
 def words(message: str, /, **values: object) -> Markup:
     """Câu viết sẵn trong app nên được phép có thẻ HTML. Giá trị điền vào thì luôn thoát ký tự."""
-    text = Markup(message)  # noqa: S704
-    return text.format(**values) if values else text
+    text = Markup(sentence(message, values))  # noqa: S704
+    return text.format(**{name: local(value) for name, value in values.items()}) if values else text
+
+
+def asked_in(code: str) -> str:
+    """Câu hỏi viết bằng chính ngôn ngữ đang được mời, để người đọc nó hiểu được."""
+    with speaking(code):
+        return say("Đọc trang này bằng tiếng Việt?")
 
 
 def make_templates(journal: Journal) -> Jinja2Templates:
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
-    def local_time(moment: datetime) -> str:
-        return f"{moment.astimezone(journal.zone):%H:%M, %d/%m/%Y}"
+    def local_time(when: datetime) -> str:
+        return moment(when.astimezone(journal.zone))
 
     def note_finder() -> Find:
         known = by_key(journal.notes())
         return lambda name: known[name].id if name in known else None
 
     templates.env.filters |= {
-        "ngay": lambda day: f"{day:%d/%m/%Y}",
+        "ngay": day,
         "luc": local_time,
-        "gio": lambda moment: f"{moment.astimezone(journal.zone):%H:%M:%S}",
+        "gio": lambda when: f"{when.astimezone(journal.zone):%H:%M:%S}",
         "markdown": render,
-        "tien": money,
-        "so": lambda number: f"{number:,}".replace(",", "."),
+        "so": number,
     }
     templates.env.globals |= {
         "_": words,
+        "language": language,
+        "asked_in": asked_in,
+        "LANGUAGES": LANGUAGES,
+        "STATIC": STATIC,
         "note_finder": note_finder,
         "is_guest": is_guest,
         "name_of": name_of,
@@ -322,7 +324,7 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
                 transfer_from=transfer_from,
             )
         except RuleViolationError as reason:
-            return show(request, "simulate.html", 409, f=TOM, chart=None, error=str(reason))
+            return show(request, "simulate.html", 409, f=TOM, chart=None, error=tell(reason))
         return simulation(request, scenario)
 
     # Bài học
@@ -351,7 +353,7 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
             try:
                 values["bottleneck"] = find_bottleneck(parse_steps(values["steps"]))
             except RuleViolationError as reason:
-                values["error"] = str(reason)
+                values["error"] = tell(reason)
         if not is_guest():
             values["notes"] = journal.notes(lesson=number)
             values["titles"] = {v.problem.id: v.problem.title for v in journal.problems()}
@@ -414,9 +416,12 @@ def read_snapshot(content: bytes) -> Snapshot:
         first = invalid.errors()[0]
         reason = first.get("ctx", {}).get("error")
         if isinstance(reason, RuleViolationError):
-            raise RuleViolationError(f"File không dùng được. {reason}") from invalid
-        where = ".".join(str(part) for part in first["loc"]) or "đầu file"
-        raise RuleViolationError(f"File không đúng định dạng, lỗi ở {where}.") from invalid
+            raise RuleViolationError("File không dùng được. {reason}", reason=reason) from invalid
+        # Không phải JSON thì chỉ có số dòng và số cột, nằm trong câu báo lỗi tiếng Anh.
+        where = ".".join(map(str, first["loc"])) or ":".join(re.findall(r"\d+", str(reason)))
+        raise RuleViolationError(
+            "File không đúng định dạng, lỗi ở {where}.", where=where
+        ) from invalid
 
 
 def download(content: bytes, media_type: str, filename: str) -> Response:

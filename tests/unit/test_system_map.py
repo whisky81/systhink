@@ -77,8 +77,8 @@ def test_incomplete_search_is_passed_on() -> None:
 @pytest.mark.parametrize(
     ("links", "message"),
     [
-        ([("a", MORE, "x")], "Mũi tên phải nối hai mục có trên bản đồ."),
-        ([("a", FLOW, "x")], "Mũi tên phải nối hai mục có trên bản đồ."),
+        ([("a", MORE, "x")], "Mũi tên phải nối hai mục có trong hệ thống này."),
+        ([("a", FLOW, "x")], "Mũi tên phải nối hai mục có trong hệ thống này."),
         ([("a", LESS, "a")], "Một mục không thể tự trỏ vào chính nó."),
         ([("a", FLOW, "a")], "Một mục không thể tự trỏ vào chính nó."),
         (
@@ -97,19 +97,19 @@ def test_bad_links(links: list[tuple[str, Relation, str]], message: str) -> None
 def test_limits() -> None:
     names = [chr(0x4E00 + i) for i in range(31)]
     assert make("".join(names[:30]))
-    with pytest.raises(RuleViolationError, match=r"^Bản đồ có tối đa 30 mục\.$"):
+    with pytest.raises(RuleViolationError, match=r"^Một hệ thống có tối đa 30 mục\.$"):
         make("".join(names))
     pairs = [(a, how, b) for a in "abcdefg" for b in "abcdefg" if a != b for how in (MORE, FLOW)]
     # Từng loại chưa tới 60, nhưng cộng lại thì quá.
     assert make("abcdefg", *pairs[:60])
-    with pytest.raises(RuleViolationError, match=r"^Bản đồ có tối đa 60 mũi tên\.$"):
+    with pytest.raises(RuleViolationError, match=r"^Một hệ thống có tối đa 60 mũi tên\.$"):
         make("abcdefg", *pairs[:61])
 
 
 def test_names_are_unique_and_short() -> None:
     with pytest.raises(RuleViolationError) as error:
         SystemMap((MapNode("a", "p", "Lương"), MapNode("b", "p", "lương")))
-    assert str(error.value) == "Bản đồ đã có mục “Lương”."
+    assert str(error.value) == "Hệ thống này đã có mục “Lương”."
     assert clean_name(" " + "a" * 60) == "a" * 60
     with pytest.raises(RuleViolationError, match=r"^Tên mục dài tối đa 60 ký tự\.$"):
         clean_name("a" * 61)

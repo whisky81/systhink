@@ -18,6 +18,7 @@ from systhink.services.notebook import FOUND, SHOWN, Notebook
 from systhink.web import vault
 from systhink.web.api import MAX_NOTE
 from systhink.web.app import create_app
+from systhink.web.assets import STATIC
 from systhink.web.vault import Upload, pack, unpack
 from tests.support import FakeClock, build_journal
 
@@ -212,11 +213,11 @@ class TagReader(HTMLParser):
 
 
 SCRIPTS = {
-    "/static/htmx-2.0.11.min.js",
-    "/static/notes.js",
-    "/static/sky.js",
-    "/static/toys.js",
-    "/static/3d/main.js",
+    f"{STATIC}/htmx-2.0.11.min.js",
+    f"{STATIC}/notes.js",
+    f"{STATIC}/sky.js",
+    f"{STATIC}/toys.js",
+    f"{STATIC}/3d/main.js",
     "application/json",
 }
 ATTACKS = [

@@ -29,6 +29,9 @@
 body { margin: 0; overflow-wrap: anywhere; }
 main { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 5rem; }
 h1, h2, h3 { font-weight: 800; line-height: 1.25; text-wrap: balance; margin: 0 0 .75rem; }
+/* Tiếng Hàn chỉ xuống dòng ở dấu cách. Tiếng Nhật không có dấu cách, nên xuống dòng theo cụm từ. */
+:lang(ko) { word-break: keep-all; }
+:is(h1, h2, h3, .button, button, .path li):lang(ja) { word-break: auto-phrase; }
 h1 { font-size: 1.75rem; }
 h2 { font-size: 1.375rem; margin-top: 2.5rem; }
 h3 { font-size: 1.125rem; }
@@ -47,6 +50,16 @@ a { color: inherit; text-underline-offset: .2em; }
 .round, .pill { border: 2px solid var(--ink); border-radius: 99px; }
 .round { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; }
 .pill { padding: .25rem .9rem; }
+button.round { padding: 0; color: inherit; background: none; box-shadow: none; }
+button.round:hover { background: var(--page); }
+
+/* Chọn ngôn ngữ. Trình duyệt cũ chưa biết popover thì thấy cả hàng nút ngay dưới đầu trang. */
+.tongues { inset: 3.75rem .75rem auto auto; margin: 0; padding: .6rem; color: var(--ink); background: var(--card); border: var(--line); border-radius: 18px; box-shadow: 5px 5px 0 var(--shadow); }
+.tongues:popover-open { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.tongues button { padding: .35rem .9rem; box-shadow: none; }
+.tongues button[aria-current] { background: var(--tag); }
+.offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3rem .9rem; padding: .5rem 1rem; background: var(--hint); border-bottom: var(--line); }
+.offer button:not(.link) { padding: .2rem .9rem; box-shadow: none; }
 .icon { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
 .mail svg { width: 1.15rem; height: .95rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; vertical-align: -.1em; }
 .mail { display: inline-grid; place-items: center; width: 2.2rem; height: 1.8rem; border: 2px solid var(--ink); border-radius: 99px; vertical-align: middle; }
@@ -72,7 +85,7 @@ textarea.tall { min-height: 9rem; }
 .path .done + li::after { border-top: 3px solid var(--ink); }
 .path [aria-current] { font-weight: 800; } .path [aria-current]::before { background: var(--go); color: var(--on-go); border-color: light-dark(#1c2452, #dfe6ff); }
 .card.next { background: var(--hint); }
-.foot { margin-top: auto; justify-content: space-between; align-items: center; } .foot .button { white-space: normal; }
+.foot { margin-top: auto; justify-content: space-between; align-items: center; }
 .extra { margin-top: 2.5rem; border-top: var(--line); }
 .extra > details { border-bottom: 2px dashed var(--soft); } .extra > details > :last-child { margin-bottom: 1rem; }
 
@@ -122,7 +135,7 @@ textarea.tall { min-height: 9rem; }
 label { display: block; margin-bottom: .75rem; font-weight: 800; }
 input, textarea, select { display: block; width: 100%; font: inherit; font-weight: 500; color: inherit; background: var(--card); border: 2px solid var(--ink); border-radius: 12px; padding: .5rem .75rem; margin-top: .25rem; }
 textarea { resize: vertical; field-sizing: content; min-height: 2.8rem; }
-::placeholder { color: var(--soft); opacity: 1; }
+::placeholder { color: var(--soft); opacity: 1; } input:placeholder-shown { text-overflow: ellipsis; }
 button, .button { display: inline-block; font: inherit; font-weight: 800; color: var(--on-go); background: var(--go); border: 2.5px solid light-dark(#1c2452, #060a20); border-radius: 12px; padding: .45rem 1.1rem; text-decoration: none; cursor: pointer; box-shadow: 3px 3px 0 var(--shadow); white-space: nowrap; }
 button:active, .button:active { transform: translate(3px, 3px); box-shadow: none; }
 .quiet { background: var(--card); color: var(--ink); border-color: var(--ink); }
@@ -229,7 +242,7 @@ anime-hero .toggle { bottom: auto; top: 1rem; }
   @keyframes afloat { 50% { translate: 0 -5px; } }
 }
 .now-row { display: flex; flex-wrap: wrap; gap: 0 2rem; } .now.guest::before { background: var(--go); }
-.pager { justify-content: space-between; margin-top: 2rem; }
+.pager { justify-content: space-between; margin-top: 2rem; } .pager .button { white-space: normal; }
 
 /* Hai màu của biểu đồ đã kiểm bằng bộ kiểm màu cho người mù màu, cả nền sáng và nền tối. */
 :root { --changed: light-dark(#1674d1, #3d8fe0); --unchanged: light-dark(#d1507a, #d9608a); }
@@ -317,6 +330,8 @@ input[type="range"]::-moz-range-thumb { width: 1.4rem; height: 1.4rem; backgroun
   .top nav { order: 3; flex: 1 0 100%; gap: .1rem; margin: 0; }
   .top nav a { flex: 1 1 auto; padding: .35rem .3rem; font-size: .95rem; text-align: center; }
   .path li { font-size: .8125rem; }
+  /* Bản dịch dài hơn câu gốc, nên nút được xuống dòng thay vì đẩy trang rộng ra. */
+  button, .button { white-space: normal; }
   .pick button { flex: 1 1 7rem; padding-inline: .4rem; }
   .star { max-width: 7.5rem; font-size: .75rem; }
   .inline span { flex-basis: 100%; }

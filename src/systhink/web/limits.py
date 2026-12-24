@@ -1,6 +1,8 @@
 from fastapi import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from systhink.words import say
+
 # Đủ cho file nhập lớn nhất. Vercel tự chặn sớm hơn, ở 4,5 MB.
 MAX_BODY = 21_000_000
 
@@ -24,7 +26,7 @@ class BodyLimit:
             # Máy chủ HTTP đã bảo đảm phần thân không dài hơn con số này.
             too_big = not declared.isdigit() or int(declared) > MAX_BODY
         if too_big:
-            await Response("Nội dung gửi lên quá lớn.", 413)(scope, receive, send)
+            await Response(say("Nội dung gửi lên quá lớn."), 413)(scope, receive, send)
         else:
             await self.app(scope, receive, send)
 

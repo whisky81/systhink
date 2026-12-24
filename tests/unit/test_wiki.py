@@ -58,7 +58,7 @@ def test_keys_ignore_case_and_spacing_but_not_accents() -> None:
     [
         ("Tên", "x", "Tên"),
         ("", "## **Độ trễ** là [[gì]]\nhai", "Độ trễ là gì"),
-        ("", "```", "Chưa đặt tên"),
+        ("", "```", "…"),
         ("", "a" * SHORT, "a" * SHORT),
         ("", "a" * (SHORT + 1), "a" * (SHORT - 1) + "…"),
     ],

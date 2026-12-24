@@ -1,17 +1,17 @@
 {% import "lessons/_parts.html" as p %}
-<p>Mục tiêu là nơi bạn muốn tới. Hệ thống là việc bạn thật sự làm vào một ngày thứ ba bình thường. Hai thứ hay bị nói lẫn vào nhau, nhưng chỉ thứ hai tạo ra kết quả.</p>
-{% call p.figure(202, "Hai đường xuất phát cùng chỗ và cùng nhắm một vạch mục tiêu. Đường đổi nếp sinh hoạt đi lên tới gần vạch. Đường giữ nếp cũ gần như nằm ngang.", "Hai người có cùng mục tiêu, và một năm sau ở hai nơi khác nhau.", "goal") %}
+<p>{{ _("Mục tiêu là nơi bạn muốn tới. Hệ thống là việc bạn thật sự làm vào một ngày thứ ba bình thường. Hai thứ hay bị nói lẫn vào nhau, nhưng chỉ thứ hai tạo ra kết quả.") }}</p>
+{% call p.figure(202, _("Hai đường xuất phát cùng chỗ và cùng nhắm một vạch mục tiêu. Đường đổi nếp sinh hoạt đi lên tới gần vạch. Đường giữ nếp cũ gần như nằm ngang."), _("Hai người có cùng mục tiêu, và một năm sau ở hai nơi khác nhau."), "goal") %}
 <path class="axis" d="M40 172H344"/>
 <path class="goal" data-p="goal" d="M44 40H336"/><path class="line unchanged" d="M44 152Q190 156 332 150"/><path class="line changed" data-p="curve" d="M44 152Q180 134 332 52"/>
-<circle class="end unchanged" cx="332" cy="150" r="5"/><circle class="end changed" data-p="tip" cx="332" cy="52" r="5"/><text class="l" data-p="goalname" x="44" y="24">Mục tiêu</text><text class="l" data-p="curvename" x="66" y="96">Đổi nếp sinh hoạt</text>
-<text class="r s" x="334" y="164">Giữ nếp cũ</text>
-<text class="r s" x="340" y="188">thời gian</text>
+<circle class="end unchanged" cx="332" cy="150" r="5"/><circle class="end changed" data-p="tip" cx="332" cy="52" r="5"/><text class="l" data-p="goalname" x="44" y="24">{{ _("Mục tiêu") }}</text><text class="l" data-p="curvename" x="66" y="96">{{ _("Đổi nếp sinh hoạt") }}</text>
+<text class="r s" x="334" y="164">{{ _("Giữ nếp cũ") }}</text>
+<text class="r s" x="340" y="188">{{ _("thời gian") }}</text>
 {% endcall %}
-<h2>Mục tiêu không phân biệt ai thắng ai thua</h2>
-<p>Mọi người bắt đầu ăn kiêng đều muốn giảm cân. Mọi ứng viên đều muốn được nhận. Người thành công và người thất bại có chung mục tiêu, vậy mục tiêu không thể là thứ tạo ra khác biệt. Khác biệt nằm ở bữa sáng, ở quãng đường đi làm, ở nửa tiếng trước khi ngủ.</p>
-<p>Nói thẳng hơn: kết quả hiện giờ của bạn đang phản ánh đúng nếp sống hiện giờ. Đặt mục tiêu to hơn mà ngày thứ ba vẫn thế thì kết quả cũng vẫn thế.</p>
-<h2>Đổi mục tiêu thành một việc có giờ</h2>
-<p>“Giỏi tiếng Anh” không làm được vào lúc chín giờ tối. “Sau khi rửa bát, nghe một đoạn mười phút và ghi ba từ” thì làm được. Câu thứ hai có việc cụ thể và có thời điểm bám vào một thứ đã có sẵn trong ngày.</p>
-<p>Mục tiêu vẫn có ích để chọn hướng, và để biết nên đổi nếp nào. Chỉ là chọn hướng xong thì nên cất nó đi, và nhìn vào việc hôm nay.</p>
-{% call p.rule() %}Với mỗi mục tiêu, quyết định mỗi ngày làm gì và vào lúc nào. Sau đó để tâm vào việc đó thay vì vào mục tiêu.{% endcall %}
-{% call p.in_app() %}Khi tạo thay đổi, app hỏi bạn làm việc gì và lúc nào, rồi mỗi ngày chỉ hỏi có làm hay không.{% endcall %}
+<h2>{{ _("Mục tiêu không phân biệt ai thắng ai thua") }}</h2>
+<p>{{ _("Mọi người bắt đầu ăn kiêng đều muốn giảm cân. Mọi ứng viên đều muốn được nhận. Người thành công và người thất bại có chung mục tiêu, vậy mục tiêu không thể là thứ tạo ra khác biệt. Khác biệt nằm ở bữa sáng, ở quãng đường đi làm, ở nửa tiếng trước khi ngủ.") }}</p>
+<p>{{ _("Nói thẳng hơn: kết quả hiện giờ của bạn đang phản ánh đúng nếp sống hiện giờ. Đặt mục tiêu to hơn mà ngày thứ ba vẫn thế thì kết quả cũng vẫn thế.") }}</p>
+<h2>{{ _("Đổi mục tiêu thành một việc có giờ") }}</h2>
+<p>{{ _("“Giỏi tiếng Anh” không làm được vào lúc chín giờ tối. “Sau khi rửa bát, nghe một đoạn mười phút và ghi ba từ” thì làm được. Câu thứ hai có việc cụ thể và có thời điểm bám vào một thứ đã có sẵn trong ngày.") }}</p>
+<p>{{ _("Mục tiêu vẫn có ích để chọn hướng, và để biết nên đổi nếp nào. Chỉ là chọn hướng xong thì nên cất nó đi, và nhìn vào việc hôm nay.") }}</p>
+{% call p.rule() %}{{ _("Với mỗi mục tiêu, quyết định mỗi ngày làm gì và vào lúc nào. Sau đó để tâm vào việc đó thay vì vào mục tiêu.") }}{% endcall %}
+{% call p.in_app() %}{{ _("Khi tạo thay đổi, app hỏi bạn làm việc gì và lúc nào, rồi mỗi ngày chỉ hỏi có làm hay không.") }}{% endcall %}

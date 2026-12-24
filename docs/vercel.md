@@ -73,6 +73,22 @@ App và database ở hai nước thì mỗi câu hỏi phải đi vòng trái đ
 
 Đã có nhiều người dùng thì đừng làm như trên: dùng `pg_dump` và `pg_restore` để chuyển cả database một lần.
 
+### App chọn ngôn ngữ nào
+
+Vercel ghi mã nước của người mở trang vào header [`x-vercel-ip-country`](https://vercel.com/docs/headers/request-headers). App đọc nó để chọn tiếng rồi bỏ đi, không lưu và không ghi vào log.
+
+| Người mở trang | Thấy |
+| --- | --- |
+| Ở Việt Nam, Đức, Nhật… | Tiếng của nước đó |
+| Ở nước nói nhiều thứ tiếng (Thụy Sĩ, Bỉ, Canada…) | Trình duyệt chọn giữa các tiếng của nước đó |
+| Ở Đức mà trình duyệt đặt tiếng Việt | Tiếng Đức, kèm một dòng tiếng Việt mời đổi |
+| Ở nước không nói thứ tiếng nào app có | Tiếng trình duyệt muốn, không có thì tiếng Anh |
+| Đã tự chọn bằng nút quả địa cầu | Tiếng đã chọn, nhớ trong một năm |
+
+Cái mất khi nhìn vị trí trước: người đang đi du lịch hoặc dùng VPN sẽ gặp tiếng của nơi đó ở lần đầu. Dòng mời đổi và nút quả địa cầu là để bù lại chỗ này.
+
+Thư chứa mã đăng nhập viết bằng thứ tiếng người đó đang xem. Thư báo cho chủ app luôn bằng tiếng Việt.
+
 ## 5. Người dùng và trang Quản trị
 
 Ai cũng đọc được 17 bài học và chạy mô phỏng mà không cần tài khoản. Chỉ khi muốn lưu thứ gì đó mới phải đăng nhập.

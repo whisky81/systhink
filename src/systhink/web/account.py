@@ -11,6 +11,7 @@ from systhink.domain.errors import RuleViolationError
 from systhink.ports import MailError
 from systhink.services.access import MAX_MESSAGE, Access, Person
 from systhink.web.login import shower, signed_out
+from systhink.words import tell
 
 
 def make_account(
@@ -43,7 +44,7 @@ def make_account(
         try:
             access.leave(request.state.person, email, wipe)
         except RuleViolationError as reason:
-            return page(request, 409, str(reason))
+            return page(request, 409, tell(reason))
         return signed_out(secure=secure)
 
     @pages.get("/contact")
@@ -56,7 +57,7 @@ def make_account(
             access.write_owner(request.state.person, text)
         except (RuleViolationError, MailError) as reason:
             status = 409 if isinstance(reason, RuleViolationError) else 502
-            values = {"error": str(reason), "text": text, "MAX_MESSAGE": MAX_MESSAGE}
+            values = {"error": tell(reason), "text": text, "MAX_MESSAGE": MAX_MESSAGE}
             return show(request, "contact.html", status, **values)
         return show(request, "contact.html", sent=True)
 

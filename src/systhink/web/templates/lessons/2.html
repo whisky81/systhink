@@ -1,19 +1,19 @@
 {% import "lessons/_parts.html" as p %}
-<p>Một đống cát có hàng triệu hạt, nhưng bốc đi một nắm thì phần còn lại vẫn là đống cát. Các hạt nằm cạnh nhau mà không làm gì nhau. Một đội bóng thì khác: thay một người là cách chạy của mười người kia đổi theo.</p>
-<p><strong>Hệ thống</strong> là các phần tác động qua lại và cùng dẫn tới một mục đích. Có ba thứ cần nhìn: các phần, các kết nối giữa chúng, và mục đích.</p>
-{% call p.figure(190, "Bên trái là một đống hạt rời nhau. Bên phải là bốn phần nối với nhau bằng mũi tên và cùng hướng tới một mục đích.", "Cùng là nhiều phần. Khác nhau ở các mũi tên và ở nơi chúng dẫn tới.", "pull") %}
+<p>{{ _("Một đống cát có hàng triệu hạt, nhưng bốc đi một nắm thì phần còn lại vẫn là đống cát. Các hạt nằm cạnh nhau mà không làm gì nhau. Một đội bóng thì khác: thay một người là cách chạy của mười người kia đổi theo.") }}</p>
+<p>{{ _("<strong>Hệ thống</strong> là các phần tác động qua lại và cùng dẫn tới một mục đích. Có ba thứ cần nhìn: các phần, các kết nối giữa chúng, và mục đích.") }}</p>
+{% call p.figure(190, _("Bên trái là một đống hạt rời nhau. Bên phải là bốn phần nối với nhau bằng mũi tên và cùng hướng tới một mục đích."), _("Cùng là nhiều phần. Khác nhau ở các mũi tên và ở nơi chúng dẫn tới."), "pull") %}
 <circle class="o f-sand" data-p="grain" cx="35" cy="140" r="9"/><circle class="o f-sand" data-p="grain" cx="55" cy="140" r="9"/><circle class="o f-sand" data-p="grain" cx="75" cy="140" r="9"/><circle class="o f-sand" data-p="grain" cx="95" cy="140" r="9"/><circle class="o f-sand" data-p="grain" cx="115" cy="140" r="9"/><circle class="o f-sand" data-p="grain" cx="45" cy="123" r="9"/><circle class="o f-sand" data-p="grain" cx="65" cy="123" r="9"/><circle class="o f-sand" data-p="grain" cx="85" cy="123" r="9"/><circle class="o f-sand" data-p="grain" cx="105" cy="123" r="9"/><circle class="o f-sand" data-p="grain" cx="55" cy="106" r="9"/><circle class="o f-sand" data-p="grain" cx="75" cy="106" r="9"/><circle class="o f-sand" data-p="grain" cx="95" cy="106" r="9"/><circle class="o f-sand" data-p="grain" cx="66" cy="89" r="9"/><circle class="o f-sand" data-p="grain" cx="84" cy="89" r="9"/>
 <path data-p="arrow" data-ends="ab" class="way" d="M184 50L214 45"/><path data-p="arrow" data-ends="bd" class="way" d="M231 55L234 95"/><path data-p="arrow" data-ends="dc" class="way" d="M221 114L194 120"/><path data-p="arrow" data-ends="ca" class="way" d="M178 109L173 66"/><path data-p="arrow" data-ends="bc" class="way" d="M219 51L189 111"/>
 <circle class="o f-go" data-p="part" cx="172" cy="52" r="11"/><circle class="o f-go" data-p="part" cx="228" cy="42" r="11"/><circle class="o f-go" data-p="part" cx="180" cy="122" r="11"/><circle class="o f-go" data-p="part" cx="234" cy="110" r="11"/>
 <path class="way" d="M250 79L276 79"/>
-<rect class="o f-hint" x="280" y="59" width="76" height="40" rx="10"/><text x="318" y="79">Mục đích</text>
-<text x="75" y="172">Một đống</text>
-<text x="208" y="172">Một hệ thống</text>
+<rect class="o f-hint" x="280" y="59" width="76" height="40" rx="10"/><text x="318" y="79">{{ _("Mục đích") }}</text>
+<text x="75" y="172">{{ _("Một đống") }}</text>
+<text x="208" y="172">{{ _("Một hệ thống") }}</text>
 {% endcall %}
-<h2>Kết nối quan trọng hơn từng phần</h2>
-<p>Công ty thay trưởng phòng, ba tháng sau phòng đó họp vẫn dài và việc vẫn trễ như cũ. Người mới không kém. Họ bước vào đúng lịch họp cũ, cách khen thưởng cũ, đường báo cáo cũ, và những thứ đó dạy họ làm giống người trước.</p>
-<p>Vì vậy thay một phần thường cho kết quả ít hơn mong đợi. Khi các kết nối và mục đích còn nguyên, phần mới sớm hành xử như phần cũ. Ai từng viết lại một service mà giữ nguyên cách các service khác gọi vào nó thì đã gặp chuyện này.</p>
-<h2>Mục đích thật nằm ở việc nó làm</h2>
-<p>Mục đích của một hệ thống là thứ nó đều đặn tạo ra, không phải thứ ghi trên giấy. Thời khóa biểu nói là để học, nhưng nếu tuần nào nó cũng chỉ để lại bài nộp sát giờ, thì hiện giờ nó đang phục vụ việc nộp bài.</p>
-{% call p.rule() %}Trước khi đổi một thứ, liệt kê những gì quanh nó sẽ giữ nguyên. Nếu gần như mọi thứ đều giữ nguyên thì kết quả cũ rất dễ quay lại.{% endcall %}
-{% call p.in_app() %}Mỗi vấn đề có một ô mục đích và một bản đồ. Vẽ xong, hãy nhìn các mũi tên trước khi nhìn các mục.{% endcall %}
+<h2>{{ _("Kết nối quan trọng hơn từng phần") }}</h2>
+<p>{{ _("Công ty thay trưởng phòng, ba tháng sau phòng đó họp vẫn dài và việc vẫn trễ như cũ. Người mới không kém. Họ bước vào đúng lịch họp cũ, cách khen thưởng cũ, đường báo cáo cũ, và những thứ đó dạy họ làm giống người trước.") }}</p>
+<p>{{ _("Vì vậy thay một phần thường cho kết quả ít hơn mong đợi. Khi các kết nối và mục đích còn nguyên, phần mới sớm hành xử như phần cũ. Ai từng viết lại một service mà giữ nguyên cách các service khác gọi vào nó thì đã gặp chuyện này.") }}</p>
+<h2>{{ _("Mục đích thật nằm ở việc nó làm") }}</h2>
+<p>{{ _("Mục đích của một hệ thống là thứ nó đều đặn tạo ra, không phải thứ ghi trên giấy. Thời khóa biểu nói là để học, nhưng nếu tuần nào nó cũng chỉ để lại bài nộp sát giờ, thì hiện giờ nó đang phục vụ việc nộp bài.") }}</p>
+{% call p.rule() %}{{ _("Trước khi đổi một thứ, liệt kê những gì quanh nó sẽ giữ nguyên. Nếu gần như mọi thứ đều giữ nguyên thì kết quả cũ rất dễ quay lại.") }}{% endcall %}
+{% call p.in_app() %}{{ _("Mỗi vấn đề có một ô mục đích và một hệ thống. Vẽ xong, hãy nhìn các mũi tên trước khi nhìn các mục.") }}{% endcall %}

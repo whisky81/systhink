@@ -1,17 +1,17 @@
 {% import "lessons/_parts.html" as p %}
-<p>Một món ăn đi qua năm bước trong bếp. Bốn bước làm được 40 suất mỗi giờ, riêng bếp nướng chỉ 15. Vậy cả bếp ra được bao nhiêu? Mười lăm. Không phải trung bình, mà đúng bằng bước chậm nhất.</p>
-<p>Bước đó gọi là <strong>nút thắt cổ chai</strong>.</p>
-{% call p.figure(214, "Biểu đồ cột công suất năm bước, tính theo suất một giờ: sơ chế 40, ướp 40, nướng 15, bày món 40, bưng ra 40.", "Suất mỗi giờ của từng bước. Phần cao hơn vạch 15 đều đang bỏ phí.", "kitchen") %}
-<rect class="o f-tag" data-p="bar" x="21" y="80" width="46" height="80" rx="4"/><text data-p="number" x="44" y="68">40</text><text class="s" x="44" y="177">Sơ chế</text><rect class="o f-tag" data-p="bar" x="89" y="80" width="46" height="80" rx="4"/><text data-p="number" x="112" y="68">40</text><text class="s" x="112" y="177">Ướp</text><rect class="o f-hot" data-p="bar" x="157" y="130" width="46" height="30" rx="4"/><text data-p="number" x="180" y="118">15</text><text x="180" y="177">Nướng</text><rect class="o f-tag" data-p="bar" x="225" y="80" width="46" height="80" rx="4"/><text data-p="number" x="248" y="68">40</text><text class="s" x="248" y="177">Bày món</text><rect class="o f-tag" data-p="bar" x="293" y="80" width="46" height="80" rx="4"/><text data-p="number" x="316" y="68">40</text><text class="s" x="316" y="177">Bưng ra</text>
+<p>{{ _("Một món ăn đi qua năm bước trong bếp. Bốn bước làm được 40 suất mỗi giờ, riêng bếp nướng chỉ 15. Vậy cả bếp ra được bao nhiêu? Mười lăm. Không phải trung bình, mà đúng bằng bước chậm nhất.") }}</p>
+<p>{{ _("Bước đó gọi là <strong>nút thắt cổ chai</strong>.") }}</p>
+{% call p.figure(214, _("Biểu đồ cột công suất năm bước, tính theo suất một giờ: sơ chế 40, ướp 40, nướng 15, bày món 40, bưng ra 40."), _("Suất mỗi giờ của từng bước. Phần cao hơn vạch 15 đều đang bỏ phí."), "kitchen") %}
+<rect class="o f-tag" data-p="bar" x="21" y="80" width="46" height="80" rx="4"/><text data-p="number" x="44" y="68">40</text><text class="s" x="44" y="177">{{ _("Sơ chế") }}</text><rect class="o f-tag" data-p="bar" x="89" y="80" width="46" height="80" rx="4"/><text data-p="number" x="112" y="68">40</text><text class="s" x="112" y="177">{{ _("Ướp") }}</text><rect class="o f-hot" data-p="bar" x="157" y="130" width="46" height="30" rx="4"/><text data-p="number" x="180" y="118">15</text><text x="180" y="177">{{ _("Nướng") }}</text><rect class="o f-tag" data-p="bar" x="225" y="80" width="46" height="80" rx="4"/><text data-p="number" x="248" y="68">40</text><text class="s" x="248" y="177">{{ _("Bày món") }}</text><rect class="o f-tag" data-p="bar" x="293" y="80" width="46" height="80" rx="4"/><text data-p="number" x="316" y="68">40</text><text class="s" x="316" y="177">{{ _("Bưng ra") }}</text>
 <path class="axis" d="M14 160H346"/>
 <path class="goal" data-p="line" d="M14 130H346"/>
-<text data-p="total" x="180" y="200">Cả bếp: 15 suất một giờ</text>
+<text data-p="total" x="180" y="200">{{ _("Cả bếp: {n} suất một giờ", n=15) }}</text>
 {% endcall %}
-<h2>Sửa chỗ khác thì chỉ thấy bận hơn</h2>
-<p>Thuê người bưng nhanh gấp đôi thì họ đứng chờ gấp đôi. Mua máy sơ chế thì rổ rau trước bếp nướng cao hơn. Cả hai việc đều tốn tiền, đều trông như tiến bộ, và số suất ra khỏi bếp vẫn là 15.</p>
-<p>Thêm một vỉ nướng thì khác: cả bếp tăng ngay. Cùng số tiền đó, đặt vào một chỗ thì đáng, đặt vào bốn chỗ kia thì mất trắng.</p>
-<h2>Tìm nút thắt ở đâu</h2>
-<p>Nhìn chỗ việc chất đống. Hàng chờ luôn nằm ngay trước bước chậm nhất, còn bước ngay sau nó thì hay ngồi không. Trong phần mềm cũng vậy: API trả lời chậm vì một câu truy vấn thì tối ưu JSON không giúp gì.</p>
-<p>Sửa xong thì đo lại từ đầu. Nướng được 60 suất thì nút thắt chuyển sang bốn bước 40, và công sức cũng phải chuyển theo.</p>
-{% call p.rule() %}Viết ra mọi bước nằm giữa bạn và thứ bạn muốn. Tìm bước đang tắc, chỉ sửa bước đó, rồi tìm lại.{% endcall %}
-{% call p.in_app() %}Điền các bước của bạn vào ô bên dưới, app chỉ ra nút thắt.{% endcall %}
+<h2>{{ _("Sửa chỗ khác thì chỉ thấy bận hơn") }}</h2>
+<p>{{ _("Thuê người bưng nhanh gấp đôi thì họ đứng chờ gấp đôi. Mua máy sơ chế thì rổ rau trước bếp nướng cao hơn. Cả hai việc đều tốn tiền, đều trông như tiến bộ, và số suất ra khỏi bếp vẫn là 15.") }}</p>
+<p>{{ _("Thêm một vỉ nướng thì khác: cả bếp tăng ngay. Cùng số tiền đó, đặt vào một chỗ thì đáng, đặt vào bốn chỗ kia thì mất trắng.") }}</p>
+<h2>{{ _("Tìm nút thắt ở đâu") }}</h2>
+<p>{{ _("Nhìn chỗ việc chất đống. Hàng chờ luôn nằm ngay trước bước chậm nhất, còn bước ngay sau nó thì hay ngồi không. Trong phần mềm cũng vậy: API trả lời chậm vì một câu truy vấn thì tối ưu JSON không giúp gì.") }}</p>
+<p>{{ _("Sửa xong thì đo lại từ đầu. Nướng được 60 suất thì nút thắt chuyển sang bốn bước 40, và công sức cũng phải chuyển theo.") }}</p>
+{% call p.rule() %}{{ _("Viết ra mọi bước nằm giữa bạn và thứ bạn muốn. Tìm bước đang tắc, chỉ sửa bước đó, rồi tìm lại.") }}{% endcall %}
+{% call p.in_app() %}{{ _("Điền các bước của bạn vào ô bên dưới, app chỉ ra nút thắt.") }}{% endcall %}

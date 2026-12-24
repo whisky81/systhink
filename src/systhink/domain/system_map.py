@@ -60,13 +60,13 @@ class SystemMap:
 
     def __post_init__(self) -> None:
         if len(self.nodes) > MAX_NODES:
-            raise RuleViolationError(f"Bản đồ có tối đa {MAX_NODES} mục.")
+            raise RuleViolationError("Một hệ thống có tối đa {n} mục.", n=MAX_NODES)
         if len(self.links) > MAX_LINKS:
-            raise RuleViolationError(f"Bản đồ có tối đa {MAX_LINKS} mũi tên.")
+            raise RuleViolationError("Một hệ thống có tối đa {n} mũi tên.", n=MAX_LINKS)
         names = Counter(node.name.casefold() for node in self.nodes)
         for node in self.nodes:
             if names[node.name.casefold()] > 1:
-                raise RuleViolationError(f"Bản đồ đã có mục “{node.name}”.")
+                raise RuleViolationError("Hệ thống này đã có mục “{name}”.", name=node.name)
         # Dòng chảy và tác động được phép cùng nối một cặp, nên kiểm tra riêng từng loại.
         self.causal()
         ids = frozenset(node.id for node in self.nodes)
@@ -131,7 +131,7 @@ def turns(system: SystemMap, loop: Loop) -> tuple[tuple[str, bool], ...]:
 def clean_name(raw: str) -> str:
     name = clean_title(raw)
     if len(name) > MAX_NAME:
-        raise RuleViolationError(f"Tên mục dài tối đa {MAX_NAME} ký tự.")
+        raise RuleViolationError("Tên mục dài tối đa {n} ký tự.", n=MAX_NAME)
     return name
 
 

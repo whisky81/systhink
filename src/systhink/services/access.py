@@ -16,6 +16,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from systhink.domain.errors import RuleViolationError
+from systhink.domain.language import WORLD
 from systhink.domain.member import (
     Guest,
     LoginCode,
@@ -30,6 +31,7 @@ from systhink.domain.member import (
 )
 from systhink.domain.text import clean_text
 from systhink.ports import Census, Clock, IdGenerator, Mailer, MailError, Store, Transaction
+from systhink.words import language, say, speaking
 
 SESSION = timedelta(days=30)
 MAX_SESSIONS = 20
@@ -170,11 +172,19 @@ class Access:
         self.mailer.send(
             email,
             # Không để mã trong tiêu đề: tiêu đề hiện trên màn hình khóa của điện thoại.
-            "Mã đăng nhập systhink",
-            f"Mã đăng nhập của bạn là: {code}\n\n"
-            "Mã dùng được một lần, trong 10 phút, trên đúng trình duyệt đã xin mã.\n"
-            "Nếu bạn không xin mã này thì bỏ qua thư. Đừng gửi mã cho ai, kể cả người nói là "
-            "quản trị viên.\n",
+            say("Mã đăng nhập systhink"),
+            "\n".join(
+                (
+                    say("Mã đăng nhập của bạn là: {code}", code=code),
+                    "",
+                    say("Mã dùng được một lần, trong 10 phút, trên đúng trình duyệt đã xin mã."),
+                    say(
+                        "Nếu bạn không xin mã này thì bỏ qua thư. Đừng gửi mã cho ai, kể cả "
+                        "người nói là quản trị viên."
+                    ),
+                    "",
+                )
+            ),
         )
         return request_id
 
@@ -209,8 +219,7 @@ class Access:
         if newcomer:
             # Thư báo hỏng thì người mới vẫn nằm trong danh sách chờ.
             with suppress(MailError):
-                self.mailer.send(
-                    self.owner_email,
+                self._tell_owner(
                     "Có người xin vào systhink",
                     f"{member.email} vừa xác nhận email và đang chờ bạn duyệt.\n"
                     "Mở trang Quản trị để duyệt hoặc từ chối.\n",
@@ -310,7 +319,7 @@ class Access:
         """Người dùng không thấy địa chỉ của chủ app. Chủ app bấm trả lời là tới người dùng."""
         text, now = clean_text(raw_text), self.clock.now()
         if not text or len(text) > MAX_MESSAGE:
-            raise RuleViolationError(f"Lời nhắn cần có chữ và dài tối đa {MAX_MESSAGE} ký tự.")
+            raise RuleViolationError("Lời nhắn cần có chữ và dài tối đa {n} ký tự.", n=MAX_MESSAGE)
         with self.store.transaction() as tx:
             today = []
             for old in tx.all(OwnerMail):
@@ -322,13 +331,16 @@ class Access:
             if mine >= MAX_MAILS_PER_PERSON or len(today) >= MAX_MAILS_A_DAY:
                 raise RuleViolationError("Hôm nay đã hết lượt nhắn. Hãy thử lại vào ngày mai.")
             tx.add(OwnerMail(self.ids.new_id(), person.user_id, now))
-        self.mailer.send(
-            self.owner_email,
+        self._tell_owner(
             "Người dùng systhink nhắn bạn",
             f"{person.email} viết:\n\n{text}\n\n"
             "Bấm trả lời là thư tới thẳng người này, và họ sẽ thấy địa chỉ của bạn.\n",
             reply_to=person.email,
         )
+
+    def _tell_owner(self, subject: str, text: str, reply_to: str = "") -> None:
+        """Luôn bằng tiếng Việt. Dịch theo người gửi thì chủ app nhận thư mình không đọc được."""
+        self.mailer.send(self.owner_email, subject, text, reply_to)
 
     # Khách
 
@@ -420,12 +432,18 @@ class Access:
                 return
             tx.replace(replace(member, standing=Standing.ACTIVE))
         with suppress(MailError):
-            self.mailer.send(
-                member.email,
-                "Bạn vào được systhink rồi",
-                "Chủ app đã duyệt email này. Mở lại trang đăng nhập và xin một mã mới là vào "
-                "được.\n",
-            )
+            # Không biết người này đọc tiếng gì, nên viết bằng tiếng của chủ app rồi tới tiếng Anh.
+            letters = []
+            for code in dict.fromkeys((language(), WORLD)):
+                with speaking(code):
+                    letters.append(
+                        say(
+                            "Chủ app đã duyệt email này. Mở lại trang đăng nhập và xin một mã mới "
+                            "là vào được."
+                        )
+                    )
+            subject = say("Bạn vào được systhink rồi")
+            self.mailer.send(member.email, subject, "\n\n".join([*letters, ""]))
 
     def block(self, actor: Person, member_id: str) -> None:
         """Từ chối hoặc khóa. Dữ liệu của họ vẫn còn, và chủ app không xem được qua app."""

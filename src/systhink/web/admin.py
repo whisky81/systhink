@@ -11,6 +11,7 @@ from systhink.domain.member import SignUp, Standing
 from systhink.services.access import MAX_STRANGERS_A_DAY, Access
 from systhink.web.login import shower
 from systhink.web.place import Place
+from systhink.words import tell
 
 
 def make_admin(access: Access, templates: Jinja2Templates, place: Place) -> APIRouter:
@@ -44,7 +45,7 @@ def make_admin(access: Access, templates: Jinja2Templates, place: Place) -> APIR
         try:
             access.add_member(request.state.person, email)
         except RuleViolationError as reason:
-            return dashboard(request, 409, error=str(reason), email=email)
+            return dashboard(request, 409, error=tell(reason), email=email)
         return RedirectResponse("/admin", status_code=303)
 
     @pages.post("/admin/rule")

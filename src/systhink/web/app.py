@@ -1,12 +1,10 @@
 from collections.abc import Awaitable, Callable
-from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from markupsafe import escape
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -21,6 +19,10 @@ from systhink.services.notebook import Notebook
 from systhink.web.account import make_account
 from systhink.web.admin import make_admin
 from systhink.web.api import make_api
+from systhink.web.assets import FOLDER as STATIC_FOLDER
+from systhink.web.assets import STATIC, Assets
+from systhink.web.language import COOKIE as LANGUAGE_COOKIE
+from systhink.web.language import Speaking, make_language
 from systhink.web.limits import BodyLimit
 from systhink.web.login import (
     COOKIE,
@@ -36,6 +38,7 @@ from systhink.web.notebook import make_notebook
 from systhink.web.pages import make_pages, make_templates
 from systhink.web.place import HERE, Place
 from systhink.web.systems import make_systems
+from systhink.words import LANGUAGES, language, say, tell
 
 type Next = Callable[[Request], Awaitable[Response]]
 
@@ -70,12 +73,42 @@ def _wants_json(request: Request) -> bool:
 
 def _error_page(message: str, status: int) -> HTMLResponse:
     return HTMLResponse(
-        '<!doctype html><html lang="vi"><meta charset="utf-8"><title>systhink</title>'
-        '<link rel="stylesheet" href="/static/app.css">'
-        f'<main class="card"><p role="alert">{escape(message)}</p>'
-        '<p><a href="/">Về trang chính</a></p></main></html>',
+        f'<!doctype html><html lang="{LANGUAGES[language()].tag}"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f'<title>systhink</title><link rel="stylesheet" href="{STATIC}/app.css">'
+        f'<main><section class="card"><p role="alert">{escape(message)}</p>'
+        f'<p><a class="button" href="/">{escape(say("Về trang chính"))}</a></p></section></main>',
         status_code=status,
     )
+
+
+def _explain_errors(app: FastAPI) -> None:
+    @app.exception_handler(NotFoundError)
+    async def not_found(request: Request, error: NotFoundError) -> Response:
+        if _wants_json(request):
+            return JSONResponse({"detail": tell(error)}, 404)
+        return _error_page(tell(error), 404)
+
+    @app.exception_handler(NotAllowedError)
+    async def not_allowed(_request: Request, _error: NotAllowedError) -> Response:
+        return _error_page(say("Chỉ chủ app mới mở được trang này."), 403)
+
+    @app.exception_handler(RuleViolationError)
+    async def rule_violation(request: Request, error: RuleViolationError) -> Response:
+        if _wants_json(request):
+            return JSONResponse({"detail": tell(error)}, 409)
+        return _error_page(tell(error), 409)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, error: RequestValidationError) -> Response:
+        for problem in error.errors():
+            # Dữ liệu đúng kiểu nhưng trái luật, ví dụ ngày đánh giá trước ngày bắt đầu.
+            if isinstance(reason := problem.get("ctx", {}).get("error"), RuleViolationError):
+                return await rule_violation(request, reason)
+        if _wants_json(request):
+            return await request_validation_exception_handler(request, error)
+        message = say("Có ô chưa điền hoặc điền chưa đúng. Hãy quay lại và kiểm tra.")
+        return _error_page(message, 422)
 
 
 def create_app(  # noqa: PLR0913
@@ -85,11 +118,13 @@ def create_app(  # noqa: PLR0913
     *,
     https: bool = False,
     ip_header: str | None = None,
+    country_header: str | None = None,
     place: Place = HERE,
 ) -> FastAPI:
     """Không có access thì app không đòi đăng nhập, chỉ hợp khi chạy trên máy của bạn.
 
     ip_header: header mà máy chủ đứng trước ghi IP thật vào. Chỉ đặt khi khách không tự ghi được.
+    country_header: header ghi mã nước của khách, để chọn ngôn ngữ. Không có thì nhìn trình duyệt.
     """
     # Trang /docs tải script từ nơi khác, nên không có mặt ở bản mở ra Internet.
     schema = "/openapi.json" if access is None else None
@@ -127,7 +162,7 @@ def create_app(  # noqa: PLR0913
     @app.middleware("http")
     async def guard(request: Request, call_next: Next) -> Response:
         if request.method not in SAFE_METHODS and from_another_site(request):
-            return Response("Yêu cầu từ trang khác bị từ chối.", status_code=403)
+            return Response(say("Yêu cầu từ trang khác bị từ chối."), status_code=403)
         response = await call_next(request)
         if not (access is None and request.url.path.startswith("/docs")):
             response.headers.update(SECURITY_HEADERS)
@@ -140,33 +175,12 @@ def create_app(  # noqa: PLR0913
 
     app.add_middleware(BodyLimit)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
-    app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
+    chosen = cookie_name(LANGUAGE_COOKIE, secure=https)
+    app.add_middleware(Speaking, cookie=chosen, country_header=country_header)
+    app.include_router(make_language(chosen, secure=https))
+    app.mount("/static/{version}", Assets(directory=STATIC_FOLDER), name="static")
 
-    @app.exception_handler(NotFoundError)
-    async def not_found(request: Request, error: NotFoundError) -> Response:
-        if _wants_json(request):
-            return JSONResponse({"detail": str(error)}, 404)
-        return _error_page(str(error), 404)
-
-    @app.exception_handler(NotAllowedError)
-    async def not_allowed(_request: Request, _error: NotAllowedError) -> Response:
-        return _error_page("Chỉ chủ app mới mở được trang này.", 403)
-
-    @app.exception_handler(RuleViolationError)
-    async def rule_violation(request: Request, error: RuleViolationError) -> Response:
-        if _wants_json(request):
-            return JSONResponse({"detail": str(error)}, 409)
-        return _error_page(str(error), 409)
-
-    @app.exception_handler(RequestValidationError)
-    async def invalid_request(request: Request, error: RequestValidationError) -> Response:
-        for problem in error.errors():
-            # Dữ liệu đúng kiểu nhưng trái luật, ví dụ ngày đánh giá trước ngày bắt đầu.
-            if isinstance(reason := problem.get("ctx", {}).get("error"), RuleViolationError):
-                return await rule_violation(request, reason)
-        if _wants_json(request):
-            return await request_validation_exception_handler(request, error)
-        return _error_page("Có ô chưa điền hoặc điền chưa đúng. Hãy quay lại và kiểm tra.", 422)
+    _explain_errors(app)
 
     @app.get("/healthz")
     def health() -> dict[str, str]:

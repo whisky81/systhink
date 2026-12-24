@@ -49,8 +49,10 @@ def parse_steps(text: str) -> tuple[Step, ...]:
     for line in filter(None, map(str.strip, text.splitlines())):
         name, _, number = line.rpartition(" ")
         if not (_NUMBER.fullmatch(number) and name.strip(" :,")):
-            raise RuleViolationError(f"Không đọc được “{line[:60]}”. Hãy viết như: Bếp nướng 15.")
+            raise RuleViolationError(
+                "Không đọc được “{line}”. Hãy viết như: Nướng 15.", line=line[:60]
+            )
         steps.append(Step(name.strip(" :,"), Fraction(number.replace(",", "."))))
     if len(steps) > MAX_STEPS:
-        raise RuleViolationError(f"Tối đa {MAX_STEPS} bước.")
+        raise RuleViolationError("Tối đa {n} bước.", n=MAX_STEPS)
     return tuple(steps)

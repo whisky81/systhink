@@ -5,6 +5,7 @@ from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Protocol
 
+from systhink.domain.errors import SpokenError
 from systhink.domain.intervention import CheckIn, Intervention
 from systhink.domain.member import (
     Guest,
@@ -48,7 +49,7 @@ class IdGenerator(Protocol):
     def new_id(self) -> str: ...
 
 
-class MailError(Exception):
+class MailError(SpokenError):
     pass
 
 

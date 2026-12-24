@@ -1,35 +1,35 @@
 {% import "lessons/_parts.html" as p %}
-<p>Tom kiếm 3.000 đô mỗi tháng và không để dành được đồng nào. Rồi anh được tăng lên 3.600 đô. Phép tính trong đầu rất đơn giản: từ nay mỗi tháng dư 600. Một năm sau, tài khoản cuối tháng vẫn trống.</p>
-{% call p.figure(208, "Biểu đồ 18 tháng. Thu nhập nhảy từ 3.000 lên 3.600 đô ở tháng thứ ba. Chi tiêu tăng dần từ 3.000 và gần bằng thu nhập sau một năm.", "Vùng giữa hai đường là tiền Tom tưởng sẽ dư. Hình minh họa, chỉ mốc 3.000 và 3.600 là từ câu chuyện.", "tom") %}
+<p>{{ _("Tom kiếm 3.000 đô mỗi tháng và không để dành được đồng nào. Rồi anh được tăng lên 3.600 đô. Phép tính trong đầu rất đơn giản: từ nay mỗi tháng dư 600. Một năm sau, tài khoản cuối tháng vẫn trống.") }}</p>
+{% call p.figure(208, _("Biểu đồ 18 tháng. Thu nhập nhảy từ 3.000 lên 3.600 đô ở tháng thứ ba. Chi tiêu tăng dần từ 3.000 và gần bằng thu nhập sau một năm."), _("Vùng giữa hai đường là tiền Tom tưởng sẽ dư. Hình minh họa, chỉ mốc 3.000 và 3.600 là từ câu chuyện."), "tom") %}
 <path class="axis" d="M52 172H340"/>
 <path class="grid" d="M52 134H336M52 56H336"/>
-<text class="r s" x="46" y="134">3.000</text>
-<text class="r s" x="46" y="56">3.600</text>
+<text class="r s" x="46" y="134">{{ 3000 | so }}</text>
+<text class="r s" x="46" y="56">{{ 3600 | so }}</text>
 <path class="line unchanged" d="M52 132H99.3V54H336"/><polyline class="line changed" data-p="curve" points="52.0,134.0 55.9,134.0 59.9,134.0 63.8,134.0 67.8,134.0 71.7,134.0 75.7,134.0 79.6,134.0 83.6,134.0 87.5,134.0 91.4,134.0 95.4,134.0 99.3,134.0 103.3,127.8 107.2,122.0 111.2,116.7 115.1,111.9 119.1,107.4 123.0,103.3 126.9,99.5 130.9,96.0 134.8,92.8 138.8,89.9 142.7,87.2 146.7,84.7 150.6,82.4 154.6,80.3 158.5,78.3 162.4,76.6 166.4,74.9 170.3,73.4 174.3,72.0 178.2,70.7 182.2,69.6 186.1,68.5 190.1,67.5 194.0,66.6 197.9,65.7 201.9,64.9 205.8,64.2 209.8,63.6 213.7,63.0 217.7,62.4 221.6,61.9 225.6,61.4 229.5,61.0 233.4,60.6 237.4,60.2 241.3,59.9 245.3,59.6 249.2,59.3 253.2,59.0 257.1,58.8 261.1,58.6 265.0,58.4 268.9,58.2 272.9,58.0 276.8,57.8 280.8,57.7 284.7,57.6 288.7,57.4 292.6,57.3 296.6,57.2 300.5,57.1 304.4,57.0 308.4,56.9 312.3,56.9 316.3,56.8 320.2,56.7 324.2,56.7 328.1,56.6 332.1,56.6 336.0,56.5"/>
-<text class="l" x="105.333" y="38">Thu nhập</text>
-<text class="l" data-p="spend" x="154.7" y="112">Chi tiêu</text>
-<text class="s" x="99.3333" y="188">tăng lương</text>
-<text class="s" x="288.667" y="188">một năm sau</text>
+<text class="l" x="105.333" y="38">{{ _("Thu nhập") }}</text>
+<text class="l" data-p="spend" x="154.7" y="112">{{ _("Chi tiêu") }}</text>
+<text class="s" x="99.3333" y="188">{{ _("tăng lương") }}</text>
+<text class="s" x="288.667" y="188">{{ _("một năm sau") }}</text>
 {% endcall %}
-<h2>Đi xuống ba tầng</h2>
-<p><strong>Sự kiện:</strong> cuối tháng này tài khoản trống. <strong>Khuôn mẫu:</strong> tháng nào cũng trống, dù lương 3.000 hay 3.600. Riêng dòng này đã đủ loại bỏ lời giải “kiếm thêm là xong”.</p>
-<p><strong>Cấu trúc:</strong> một vòng lặp cân bằng. Còn dư tiền thì thấy mua được, mua thì hết dư. Mức đặt sẵn của nó là số dư bằng không.</p>
-{% call p.figure(196, "Vòng lặp: tiền dư làm tăng cảm giác mua được, cảm giác đó làm tăng chi tiêu, chi tiêu làm giảm tiền dư.", "Thu nhập tăng chỉ đổ thêm nước vào vòng này, không đổi được vòng.") %}
-<rect class="o f-go" x="128" y="12" width="104" height="36" rx="10"/><text class="on-go" x="180" y="30">Tiền dư</text>
-<rect class="o f-card" x="224" y="132" width="124" height="36" rx="10"/><text x="286" y="150">Thấy mua được</text>
-<rect class="o f-card" x="22" y="132" width="104" height="36" rx="10"/><text x="74" y="150">Chi tiêu</text>
+<h2>{{ _("Đi xuống ba tầng") }}</h2>
+<p>{{ _("<strong>Sự kiện:</strong> cuối tháng này tài khoản trống. <strong>Khuôn mẫu:</strong> tháng nào cũng trống, dù lương 3.000 hay 3.600. Riêng dòng này đã đủ loại bỏ lời giải “kiếm thêm là xong”.") }}</p>
+<p>{{ _("<strong>Cấu trúc:</strong> một vòng lặp cân bằng. Còn dư tiền thì thấy mua được, mua thì hết dư. Mức đặt sẵn của nó là số dư bằng không.") }}</p>
+{% call p.figure(196, _("Vòng lặp: tiền dư làm tăng cảm giác mua được, cảm giác đó làm tăng chi tiêu, chi tiêu làm giảm tiền dư."), _("Thu nhập tăng chỉ đổ thêm nước vào vòng này, không đổi được vòng.")) %}
+<rect class="o f-go" x="128" y="12" width="104" height="36" rx="10"/><text class="on-go" x="180" y="30">{{ _("Tiền dư") }}</text>
+<rect class="o f-card" x="224" y="132" width="124" height="36" rx="10"/><text x="286" y="150">{{ _("Thấy mua được") }}</text>
+<rect class="o f-card" x="22" y="132" width="104" height="36" rx="10"/><text x="74" y="150">{{ _("Chi tiêu") }}</text>
 <path class="way" d="M234 34Q296 58 290 128"/>
 <path class="way" d="M222 158Q176 176 130 158"/>
 <path class="way" d="M70 130Q64 58 124 34"/>
 <text x="302" y="82">+</text>
 <text x="178" y="184">+</text>
 <text x="56" y="82">−</text>
-<text x="180" y="98">kéo tiền dư</text>
-<text x="180" y="117">về số không</text>
+<text x="180" y="98">{{ _("kéo tiền dư") }}</text>
+<text x="180" y="117">{{ _("về số không") }}</text>
 {% endcall %}
-<p>Mỗi khoản mới đều hợp lý vào lúc chọn: phòng rộng hơn một chút, thêm vài gói thuê bao, ăn ngoài thêm một bữa. Không khoản nào là sai lầm, nên không có lúc nào Tom giật mình.</p>
-<h2>Đòn bẩy là thứ tự</h2>
-<p>Kiếm thêm không chạm vào vòng lặp. Đổi thứ tự thì có. Nếu 600 đô tự sang tài khoản khác ngay hôm nhận lương thì nó không bao giờ kịp thành tiền dư. Vòng lặp vẫn chạy y như cũ, chỉ là nó cân bằng quanh phần còn lại.</p>
-<p>Tom mất gì? Một phần thoải mái mà anh chưa từng quen có, nên đây là lúc rẻ nhất để làm. Để một năm sau mới cắt thì anh phải bỏ những thứ đã thành bình thường.</p>
-{% call p.rule() %}Phần nào muốn giữ thì chuyển đi trước khi nó kịp thành tiền tiêu được.{% endcall %}
-{% call p.in_app() %}Trang mô phỏng có sẵn con số của Tom. Bản đồ mẫu Tom nằm trong mỗi bản đồ còn trống.{% endcall %}
+<p>{{ _("Mỗi khoản mới đều hợp lý vào lúc chọn: phòng rộng hơn một chút, thêm vài gói thuê bao, ăn ngoài thêm một bữa. Không khoản nào là sai lầm, nên không có lúc nào Tom giật mình.") }}</p>
+<h2>{{ _("Đòn bẩy là thứ tự") }}</h2>
+<p>{{ _("Kiếm thêm không chạm vào vòng lặp. Đổi thứ tự thì có. Nếu 600 đô tự sang tài khoản khác ngay hôm nhận lương thì nó không bao giờ kịp thành tiền dư. Vòng lặp vẫn chạy y như cũ, chỉ là nó cân bằng quanh phần còn lại.") }}</p>
+<p>{{ _("Tom mất gì? Một phần thoải mái mà anh chưa từng quen có, nên đây là lúc rẻ nhất để làm. Để một năm sau mới cắt thì anh phải bỏ những thứ đã thành bình thường.") }}</p>
+{% call p.rule() %}{{ _("Phần nào muốn giữ thì chuyển đi trước khi nó kịp thành tiền tiêu được.") }}{% endcall %}
+{% call p.in_app() %}{{ _("Trang mô phỏng có sẵn con số của Tom. Hệ thống mẫu của Tom mở được ở mọi vấn đề chưa vẽ gì.") }}{% endcall %}
