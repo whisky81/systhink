@@ -4,7 +4,7 @@
 {% block main %}
 <h1>Đồ thị ghi chú</h1>
 {% if graph.links %}
-<p>Mỗi hòn đảo là một ghi chú, mỗi mũi tên là một liên kết. Đảo ở giữa có nhiều liên kết nhất. Chạm vào tên để mở.</p>
+<p>Mỗi hòn đảo là một ghi chú, mỗi mũi tên là một liên kết. Đảo ở giữa có nhiều liên kết nhất. Chạm vào một hòn đảo để đọc ghi chú, kéo ngang để xoay.</p>
 {% if graph.hidden %}<p class="meta">Đang vẽ {{ MAX_LINKED }} ghi chú nối nhiều nhất. Còn {{ graph.hidden }} ghi chú khác: mở một ghi chú bất kỳ để thấy phần đồ thị quanh nó.</p>{% endif %}
 {% else %}
 <p>Chưa có liên kết nào. Trong một ghi chú, gõ <code>[[</code> rồi chọn ghi chú khác. Hai ghi chú nối nhau sẽ thành hai hòn đảo ở đây.</p>

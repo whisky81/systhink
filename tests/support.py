@@ -15,7 +15,7 @@ from sqlalchemy import Engine, create_engine, text
 
 from systhink.adapters.database import SqlCensus, SqlStore, make_engine
 from systhink.ports import MailError
-from systhink.services.access import ACCOUNTS, MIN_SECRET, OWNER, Access
+from systhink.services.access import ACCOUNTS, GUESTS, MIN_SECRET, OWNER, Access
 from systhink.services.journal import Journal
 from systhink.web.app import create_app
 from systhink.web.login import current_user
@@ -124,6 +124,7 @@ def build_site(db: Path, *, ip_header: str | None = None) -> Site:
     codes, tokens = SequentialIds(), SequentialIds()
     access = Access(
         store=SqlStore(engine, lambda: ACCOUNTS),
+        guests=SqlStore(engine, lambda: GUESTS),
         census=SqlCensus(engine),
         clock=clock,
         ids=ids,

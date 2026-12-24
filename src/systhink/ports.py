@@ -6,7 +6,15 @@ from datetime import datetime
 from typing import Protocol
 
 from systhink.domain.intervention import CheckIn, Intervention
-from systhink.domain.member import LoginCode, LoginSession, Member, OwnerMail, SignUpRule, Usage
+from systhink.domain.member import (
+    Guest,
+    LoginCode,
+    LoginSession,
+    Member,
+    OwnerMail,
+    SignUpRule,
+    Usage,
+)
 from systhink.domain.note import Note
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
@@ -27,6 +35,7 @@ type Entity = (
     | LoginSession
     | SignUpRule
     | OwnerMail
+    | Guest
 )
 
 

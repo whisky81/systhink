@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.steps import record
+from tests.e2e.steps import record, too_wide
 
 WIDTHS = [320, 390, 1280]
 
@@ -114,7 +114,7 @@ def test_page_fits_the_screen(page: Page, path: str, width: int) -> None:
         expect(page.get_by_role("heading", level=1)).to_have_text("W" * 200)
     else:
         page.goto(path)
-    assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+    assert too_wide(page) == 0
 
 
 def test_run_tom_with_and_without_the_transfer(page: Page) -> None:

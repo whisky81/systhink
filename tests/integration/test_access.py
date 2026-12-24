@@ -28,7 +28,14 @@ from systhink.ports import MailError
 from systhink.services import access as rules
 from systhink.services.access import OWNER, NotAllowedError, Person
 from systhink.web.limits import MAX_BODY
-from systhink.web.login import ASKED, COOKIE, OPEN_PATHS, cookie_name, current_user
+from systhink.web.login import (
+    ASKED,
+    COOKIE,
+    GUEST_PATHS,
+    OPEN_PATHS,
+    cookie_name,
+    current_user,
+)
 from systhink.web.main import LOGIN_SETTINGS, build
 from tests.support import OWNER_EMAIL, Site, build_site
 
@@ -73,7 +80,7 @@ def test_every_address_is_locked_unless_listed(site: Site) -> None:
     for path, methods in _routes(site):
         for method in methods:
             response = client.request(method, path.replace("{", "").replace("}", ""))
-            if path in OPEN_PATHS:
+            if path in OPEN_PATHS | GUEST_PATHS | {"/lessons/{number}"}:
                 continue
             seen += 1
             expected = 401 if path.startswith("/api/") else 303
@@ -96,9 +103,17 @@ def _routes(site: Site) -> list[tuple[str, set[str]]]:
     return found
 
 
-@pytest.mark.parametrize("path", ["/static/../data", "/static", "/login/", "//login", "/Login"])
+NEAR_MISSES = [
+    *("/static/../data", "/static", "/login/", "//login", "/Login", "/data/", "//data"),
+    *("/lessons/", "/lessons/0", "/lessons/18", "/lessons/01", "/lessons/1/", "/lessons//1"),
+    *("/lessons/1/../../data", "/lessons/1%2f..%2f..%2fdata", "/here/", "/simulate/"),
+]
+
+
+@pytest.mark.parametrize("path", NEAR_MISSES)
 def test_near_misses_are_locked(site: Site, path: str) -> None:
-    response = visitor(site).get(path)
+    # Địa chỉ viết đủ, vì "//login" viết trống thì thành một tên miền chứ không phải đường dẫn.
+    response = visitor(site).get(f"https://testserver{path}")
     assert response.status_code in {303, 307, 400, 404}
     assert "Ghi lại" not in response.text
 
@@ -111,13 +126,13 @@ def test_sign_in_and_out(site: Site) -> None:
     assert client.get("/api/problems").status_code == 200
     assert OWNER_EMAIL in client.get("/data").text
     site.clock.skip(29)
-    assert client.get("/").status_code == 200
+    assert client.get("/notes").status_code == 200
     client.post("/logout")
-    assert client.get("/").status_code == 303
+    assert client.get("/notes").status_code == 303
 
     client = signed_in(site, OWNER_EMAIL)
     site.clock.skip(30)
-    assert client.get("/").status_code == 303
+    assert client.get("/notes").status_code == 303
 
 
 def test_cookies_are_protected(site: Site) -> None:
@@ -281,7 +296,7 @@ def test_anyone_with_a_mailbox_gets_in_at_once(site: Site) -> None:
     assert standing(site, FRIEND) is None
     entered = newcomer.post("/login/code", data={"code": site.mailer.sent[-1][1]})
     assert entered.headers["location"] == "/"
-    assert newcomer.get("/").status_code == 200
+    assert newcomer.get("/notes").status_code == 200
     assert newcomer.get("/admin").status_code == 403
     assert standing(site, FRIEND) is Standing.ACTIVE
     assert site.mailer.notices == []
@@ -298,7 +313,7 @@ def test_a_newcomer_waits_for_the_owner(site: Site) -> None:
     assert entered.headers["location"] == "/login/waiting"
     assert SESSION_COOKIE not in newcomer.cookies
     assert newcomer.get("/login/waiting").status_code == 200
-    assert newcomer.get("/").status_code == 303
+    assert newcomer.get("/notes").status_code == 303
     assert site.mailer.notices == [(OWNER_EMAIL, "Có người xin vào systhink")]
 
     # Xin lại nhiều lần cũng chỉ là một yêu cầu, và chủ app chỉ nhận một thư.
@@ -310,7 +325,7 @@ def test_a_newcomer_waits_for_the_owner(site: Site) -> None:
     for _ in range(2):
         assert owner.post(f"/admin/people/{member.id}/approve").status_code == 303
     assert site.mailer.notices[1:] == [(FRIEND, "Bạn vào được systhink rồi")]
-    assert signed_in(site, FRIEND).get("/").status_code == 200
+    assert signed_in(site, FRIEND).get("/notes").status_code == 200
 
 
 def test_a_refused_person_gets_no_more_mail_and_is_not_told(site: Site) -> None:
@@ -426,7 +441,7 @@ def test_signing_out_ends_the_session_itself(site: Site) -> None:
     assert client.post("/logout").headers["location"] == "/login"
     thief = visitor(site)
     thief.cookies.set(SESSION_COOKIE, stolen)
-    assert thief.get("/").status_code == 303
+    assert thief.get("/notes").status_code == 303
 
 
 def test_signing_out_other_devices(site: Site) -> None:
@@ -436,14 +451,14 @@ def test_signing_out_other_devices(site: Site) -> None:
     page = laptop.get("/account").text
     assert (page.count("máy này)"), "Trình duyệt khác trên máy không rõ" in page) == (1, True)
     laptop.post(f"/account/sessions/{oldest.id}/end")
-    assert (phone.get("/").status_code, laptop.get("/").status_code) == (303, 200)
+    assert (phone.get("/notes").status_code, laptop.get("/notes").status_code) == (303, 200)
     # Mã phiên của người khác thì không làm được gì.
     laptop.post(f"/account/sessions/{theirs.id}/end")
-    assert friend.get("/").status_code == 200
+    assert friend.get("/notes").status_code == 200
     phone = signed_in(site, OWNER_EMAIL)
     laptop.post("/account/sessions/end")
-    assert {phone.get("/").status_code, laptop.get("/").status_code} == {303}
-    assert friend.get("/").status_code == 200
+    assert {phone.get("/notes").status_code, laptop.get("/notes").status_code} == {303}
+    assert friend.get("/notes").status_code == 200
     assert newest.id != oldest.id
 
 
@@ -546,7 +561,7 @@ def test_only_the_owner_manages_people(site: Site) -> None:
         "/admin/rule",
     ):
         assert friend.post(path, data={"mode": "open"}).status_code == 403
-    assert friend.get("/").status_code == 200
+    assert friend.get("/notes").status_code == 200
     for action in (
         site.access.overview,
         site.access.online,
@@ -579,7 +594,7 @@ def test_removing_someone_locks_them_out_at_once_but_keeps_their_data(site: Site
     code = site.mailer.sent[-1][1]
     [member] = members(site)
     owner.post(f"/admin/people/{member.id}/block")
-    assert friend.get("/").status_code == 303
+    assert friend.get("/notes").status_code == 303
     assert site.access.sign_in(waiting, code) is None
     sent = len(site.mailer.sent)
     site.access.request_code(FRIEND)
@@ -588,7 +603,7 @@ def test_removing_someone_locks_them_out_at_once_but_keeps_their_data(site: Site
 
     owner.post("/admin/people", data={"email": FRIEND})
     # Phiên cũ không sống lại. Phải xin mã mới.
-    assert friend.get("/").status_code == 303
+    assert friend.get("/notes").status_code == 303
     assert "Của bạn tôi" in signed_in(site, FRIEND).get("/").text
 
 
@@ -614,7 +629,7 @@ def test_leaving_takes_everything_and_nothing_of_others(site: Site) -> None:
 
     left = phone.post("/account/delete", data={"email": f" {FRIEND.upper()} "})
     assert (left.status_code, left.headers["location"]) == (303, "/login")
-    assert {phone.get("/").status_code, laptop.get("/").status_code} == {303}
+    assert {phone.get("/notes").status_code, laptop.get("/notes").status_code} == {303}
     assert members(site) == []
     assert member.id not in site.access.census.usage()
     assert owner.get("/data/systhink.json").text == before
@@ -626,7 +641,7 @@ def test_the_owner_cannot_leave_by_accident(site: Site) -> None:
     owner = signed_in(site, OWNER_EMAIL)
     assert "/account/delete" not in owner.get("/account").text
     assert owner.post("/account/delete", data={"email": OWNER_EMAIL}).status_code == 409
-    assert owner.get("/").status_code == 200
+    assert owner.get("/notes").status_code == 200
 
 
 # Trang quản trị: thấy số, không thấy chữ
@@ -669,7 +684,7 @@ def test_who_is_here_right_now(site: Site) -> None:
         rules.Online(FRIEND, 2, is_owner=False),
     ]
     panel = " ".join(owner.get("/admin/live").text.split())
-    assert "<strong>2</strong> người đang mở app" in panel
+    assert "<strong>2</strong> người dùng" in panel
     assert f"{FRIEND}, 2 thiết bị" in panel
     assert "<html" not in panel
 

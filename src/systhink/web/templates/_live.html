@@ -1,6 +1,9 @@
 {% set people = online | length %}
-<p class="now"><strong>{{ people }}</strong> người đang mở app</p>
+<div class="now-row">
+  <p class="now"><strong>{{ people }}</strong> người dùng</p>
+  <p class="now guest"><strong>{{ guests }}</strong> khách chưa đăng nhập</p>
+</div>
 <ul class="chips">
   {% for one in online %}<li class="tag">{{ one.email }}{% if one.is_owner %} (bạn){% endif %}{% if one.devices > 1 %}, {{ one.devices }} thiết bị{% endif %}</li>{% endfor %}
 </ul>
-<p class="meta">Cập nhật lúc {{ now | gio }}. Người vừa đóng app còn được tính thêm khoảng một phút.</p>
+<p class="meta">Đang mở app, cập nhật lúc {{ now | gio }}. Ai vừa đóng app còn được tính thêm khoảng một phút. Khách được đếm bằng chữ ký đổi mỗi ngày, không dùng cookie và không lưu địa chỉ mạng.</p>

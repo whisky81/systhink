@@ -2,7 +2,9 @@
 
 Web app cá nhân để thực hành systems thinking trên vấn đề thật: ghi sự kiện, vẽ hệ thống, chọn một thay đổi, chờ hết độ trễ rồi mới đánh giá.
 
-Hiện tại ghi được vấn đề và sự kiện, thử một thay đổi rồi chấm nó, theo dõi cách sửa nhanh, viết ghi chú nối với nhau kiểu Obsidian (`[[liên kết]]`, liên kết ngược, `#thẻ`, đồ thị, ghi chú hằng ngày, xuất và nhập file `.md`), tìm nhanh bằng Ctrl+K và không cần dấu, xuất và nhập dữ liệu. Mỗi vấn đề có một bản đồ hệ thống: app tự xếp chỗ, tìm vòng lặp và gợi ý nơi bắt đầu. Trang Mô phỏng vẽ mức nước theo tháng, có và không có một thay đổi. Trang Bài học tóm tắt 17 bài và gom ghi chú theo từng bài.
+Hiện tại ghi được vấn đề và sự kiện, thử một thay đổi rồi chấm nó, theo dõi cách sửa nhanh, viết ghi chú nối với nhau kiểu Obsidian (`[[liên kết]]`, liên kết ngược, `#thẻ`, đồ thị, ghi chú hằng ngày, xuất và nhập file `.md`), tìm nhanh bằng Ctrl+K và không cần dấu, xuất và nhập dữ liệu. Mỗi vấn đề có một bản đồ hệ thống: app tự xếp chỗ, tìm vòng lặp và gợi ý nơi bắt đầu. Trang Mô phỏng vẽ mức nước theo tháng, có và không có một thay đổi.
+
+Trang Bài học có 17 bài đầy đủ, mỗi bài có hình tự vẽ và một hình kéo thử được. Ai cũng đọc được bài học và chạy mô phỏng mà không cần đăng nhập.
 
 ## Chạy
 
@@ -42,7 +44,7 @@ Cần [uv](https://docs.astral.sh/uv/) và Docker. Lớp fuzz cần Linux x86_64
 | integration | Sai SQL, migration lệch với code, route sai |
 | postgres | Chạy đúng trên SQLite nhưng hỏng trên Postgres |
 | fuzz | Request lạ làm app lỗi 500 hoặc trả về thứ không có trong mô tả API, chuỗi thao tác lách luật, file nhập hỏng, ghi chú chèn được script |
-| e2e | Image không chạy được, trang hỏng trên trình duyệt thật, bản máy chủ (Caddy, HTTPS, đăng nhập) hỏng, không khôi phục được trên máy sạch |
+| e2e | Image không chạy được, trang hỏng trên trình duyệt thật, chữ trong hình bài học tràn hoặc đè lên nhau, bản máy chủ (Caddy, HTTPS, đăng nhập) hỏng, không khôi phục được trên máy sạch |
 
 Quy tắc của gate: cùng một commit thì luôn cùng kết quả. Vì vậy không có retry, và fuzz dừng theo số ca chứ không theo thời gian. Việc phụ thuộc vào ngày hoặc may rủi (seed mới, mutation test, quét lỗ hổng) nằm ở `scripts/nightly.sh`.
 

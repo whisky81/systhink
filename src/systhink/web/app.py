@@ -24,6 +24,7 @@ from systhink.web.api import make_api
 from systhink.web.limits import BodyLimit
 from systhink.web.login import (
     COOKIE,
+    GUEST_PATHS,
     OPEN_FOLDER,
     acting_as,
     cookie_name,
@@ -33,6 +34,7 @@ from systhink.web.login import (
 )
 from systhink.web.notebook import make_notebook
 from systhink.web.pages import make_pages, make_templates
+from systhink.web.place import HERE, Place
 
 type Next = Callable[[Request], Awaitable[Response]]
 
@@ -75,13 +77,14 @@ def _error_page(message: str, status: int) -> HTMLResponse:
     )
 
 
-def create_app(
+def create_app(  # noqa: PLR0913
     journal: Journal,
     allowed_hosts: list[str],
     access: Access | None = None,
     *,
     https: bool = False,
     ip_header: str | None = None,
+    place: Place = HERE,
 ) -> FastAPI:
     """Không có access thì app không đòi đăng nhập, chỉ hợp khi chạy trên máy của bạn.
 
@@ -108,13 +111,15 @@ def create_app(
             session = request.cookies.get(cookie, "")
             person = await run_in_threadpool(keeper.person_of, session)
             if person is None:
+                if request.url.path in GUEST_PATHS:
+                    return await call_next(request)
                 return turn_away(request)
             request.state.person = person
             with acting_as(person.user_id):
                 return await call_next(request)
 
         app.include_router(make_login(access, templates, secure=https, ip_header=ip_header))
-        app.include_router(make_admin(access, templates))
+        app.include_router(make_admin(access, templates, place))
         app.include_router(make_account(access, templates, journal.wipe, secure=https))
 
     # Thêm sau nên nằm ngoài: trang đăng nhập cũng được bảo vệ khỏi form của trang khác.

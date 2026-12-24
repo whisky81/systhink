@@ -51,11 +51,31 @@ Mỗi lần build, Vercel chạy migration rồi thử khởi động app. Một
 1. Mở `https://TÊN-MIỀN.vercel.app/healthz`. Thấy `{"status":"ok"}` là app đã đọc được database.
 2. Mở tên miền, nhập email chủ app, lấy mã trong hộp thư. Lần đầu hãy xem cả mục Spam.
 3. Có nút **Quản trị** ở góc trên là bạn đã vào đúng vai chủ app.
-4. Mở một cửa sổ ẩn danh, đăng ký bằng một email khác. Số người đang mở app ở trang Quản trị phải lên 2 trong khoảng 10 giây.
+4. Mở một cửa sổ ẩn danh. Bài học đọc được ngay, và ô **khách chưa đăng nhập** ở trang Quản trị lên 1 trong khoảng 10 giây. Đăng ký bằng một email khác thì ô **người dùng** lên 2.
 
 Nếu người khác mở link mà bị đòi đăng nhập Vercel: vào **Settings → Deployment Protection**, chọn **Standard Protection**, và gửi họ tên miền chính chứ không phải link của một lần deploy.
 
+### App chạy ở nước nào
+
+Có ba nơi, và chỉ hai nơi sau quyết định app nhanh hay chậm:
+
+| Nơi | Ở đâu | Xem ở |
+| --- | --- | --- |
+| Máy build | `iad1`, Washington. Dòng `Running build in Washington, D.C.` trong log là nói máy này. Nó chỉ đóng gói code rồi tắt | Log build |
+| Máy chạy app | `sin1`, Singapore, theo dòng `regions` trong `vercel.json`. Đổi ở đó rồi merge, vì [gói Hobby chỉ chạy được ở một vùng](https://vercel.com/docs/functions/configuring-functions/region) | Trang Quản trị, dòng **App chạy ở …** |
+| Database | Vùng bạn đã chọn khi tạo Neon. Không đổi được sau đó | Cũng ở dòng đó |
+
+App và database ở hai nước thì mỗi câu hỏi phải đi vòng trái đất, và một trang hỏi vài câu. Trang Quản trị báo khi hai nơi xa nhau. Cách chuyển database về Singapore:
+
+1. Trang Tài khoản của **từng người**: tải JSON. Bạn không tải thay người khác được, vì app không cho bạn đọc dữ liệu của họ.
+2. Trong **Storage**, tạo một Neon mới ở **Singapore** như bước 3, gỡ database cũ khỏi project rồi nối cái mới, chỉ chọn **Production**.
+3. Bấm **Redeploy**, đăng nhập lại, nhập JSON. Khi chắc là đủ rồi mới xóa database cũ.
+
+Đã có nhiều người dùng thì đừng làm như trên: dùng `pg_dump` và `pg_restore` để chuyển cả database một lần.
+
 ## 5. Người dùng và trang Quản trị
+
+Ai cũng đọc được 17 bài học và chạy mô phỏng mà không cần tài khoản. Chỉ khi muốn lưu thứ gì đó mới phải đăng nhập.
 
 Ai có email cũng tự đăng ký được: nhập đúng mã là vào luôn, không cần duyệt. Ở cuối trang Quản trị, bạn đổi được bất cứ lúc nào:
 
@@ -67,7 +87,9 @@ Ai có email cũng tự đăng ký được: nhập đúng mã là vào luôn, k
 
 Trang Quản trị cho thấy ai đang mở app ngay lúc này, lần dùng gần nhất, số thiết bị, số mục và số ký tự họ lưu. Nó **chỉ đếm**: câu truy vấn không kéo về cột nào có nội dung, và gate có test cho điều đó.
 
-Số người đang mở app tự cập nhật mỗi 10 giây. Trình duyệt của mỗi người báo lại mỗi 30 giây khi tab đang hiện, và ngừng khi tab bị ẩn hoặc không ai chạm vào trong 10 phút. Người vừa đóng app còn được tính thêm khoảng một phút. Người chưa đăng nhập thì không được đếm.
+Số người đang mở app tự cập nhật mỗi 10 giây, tách riêng người dùng và khách chưa đăng nhập. Trình duyệt của mỗi người báo lại mỗi 30 giây khi tab đang hiện, và ngừng khi tab bị ẩn hoặc không ai chạm vào trong 10 phút. Người vừa đóng app còn được tính thêm khoảng một phút.
+
+Khách được đếm bằng một chữ ký làm từ địa chỉ mạng và loại trình duyệt, đổi mỗi ngày, không dùng cookie. App không lưu địa chỉ mạng, nên không ai lần ra khách là ai. Cái mất là độ chính xác: hai người dùng cùng loại trình duyệt trong một nhà được đếm là một, và mỗi mạng chỉ được đếm tối đa 10 khách để không ai bơm số lên được.
 
 Mỗi người có dữ liệu riêng. Khóa một người thì họ bị đăng xuất ngay, còn dữ liệu được giữ lại. Người dùng tự xóa được tài khoản cùng mọi dữ liệu ở trang Tài khoản, và nhắn bạn bằng nút **Nhắn admin** mà không thấy địa chỉ của bạn. Bạn trả lời thư đó thì họ sẽ thấy.
 

@@ -1,0 +1,14 @@
+{# Khung hình rộng 360 đơn vị, vừa bằng một màn hình điện thoại, nên chữ trong hình đọc được mà không phải phóng to.
+   toy: tên của món đồ chơi trong static/toys.js. Tắt JavaScript thì hình đứng yên, nhưng vẫn đủ ý. #}
+{% macro figure(height, alt, caption, toy="") %}
+<figure class="fig">
+  {% if toy %}<lesson-toy data-toy="{{ toy }}">{% endif %}
+  <svg viewBox="0 0 360 {{ height }}" role="img" aria-label="{{ alt }}">
+{{ caller() }}
+  </svg>
+  {% if toy %}</lesson-toy>{% endif %}
+  <figcaption>{{ caption }}</figcaption>
+</figure>
+{% endmacro %}
+{% macro rule() %}<p class="hint"><strong>Quy tắc.</strong> {{ caller() }}</p>{% endmacro %}
+{% macro in_app() %}<p><strong>Trong app.</strong> {{ caller() }}</p>{% endmacro %}

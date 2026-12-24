@@ -12,19 +12,28 @@
   <script src="/static/htmx-2.0.11.min.js" defer></script>
   <script src="/static/notes.js" type="module"></script>
   <script src="/static/3d/main.js" type="module"></script>
-  {% if request.state.person %}<script src="/static/presence.js" type="module"></script>{% endif %}
+  <script src="/static/toys.js" type="module"></script>
+  {% if request.state.person or is_guest() %}<script src="/static/presence.js" type="module"></script>{% endif %}
 </head>
 <body hx-boost="true">
   <header class="top">
     <a class="brand" href="/">systhink</a>
     {% block nav %}{% if request.state.person %}{% if request.state.person.is_owner %}<a class="admin" href="/admin" {% if tab == "admin" %}aria-current="page"{% endif %}>Quản trị</a>{% else %}<a class="admin" href="/contact" {% if tab == "contact" %}aria-current="page"{% endif %}><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M2 2h16v12H2zl8 7 8-7"/></svg>Nhắn admin</a>{% endif %}{% endif %}
+    {% if is_guest() %}
+    <nav>
+      <a href="/lessons" {% if tab == "lessons" %}aria-current="page"{% endif %}>Bài học</a>
+      <a href="/simulate">Mô phỏng</a>
+      <a href="/login">Đăng nhập</a>
+    </nav>
+    {% else %}
     <nav>
       <a href="/" {% if tab == "home" %}aria-current="page"{% endif %}>Vấn đề</a>
       <a href="/notes" {% if tab == "notes" %}aria-current="page"{% endif %}>Ghi chú</a>
       <a href="/lessons" {% if tab == "lessons" %}aria-current="page"{% endif %}>Bài học</a>
       <a href="/notes" data-find>Tìm</a>
       <a href="/data" {% if tab == "data" %}aria-current="page"{% endif %}>Dữ liệu</a>
-    </nav>{% endblock %}
+    </nav>
+    {% endif %}{% endblock %}
   </header>
   {% block hero %}{% endblock %}
   {% block wide %}{% endblock %}
@@ -33,9 +42,11 @@
     {% block main %}{% endblock %}
   </main>
   {% block after %}{% endblock %}
+  {% if not is_guest() %}
   <dialog id="tim-nhanh" aria-label="Tìm nhanh">
     <input type="search" name="q" maxlength="200" autocomplete="off" aria-label="Tìm nhanh" placeholder="Tên ghi chú hoặc vấn đề" hx-post="/notes/find" hx-trigger="input changed delay:120ms, open" hx-target="next ul">
     <ul class="found"></ul>
   </dialog>
+  {% endif %}
 </body>
 </html>

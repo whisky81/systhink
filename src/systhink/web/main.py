@@ -12,10 +12,11 @@ from sqlalchemy import Engine
 from systhink.adapters.database import SqlCensus, SqlStore, make_engine
 from systhink.adapters.mail import GmailMailer
 from systhink.adapters.system import SystemClock, UuidGenerator, random_code, random_token
-from systhink.services.access import ACCOUNTS, Access
+from systhink.services.access import ACCOUNTS, GUESTS, Access
 from systhink.services.journal import Journal
 from systhink.web.app import create_app
 from systhink.web.login import current_user
+from systhink.web.place import place_of
 
 THIS_MACHINE = {"127.0.0.1", "localhost"}
 LOGIN_SETTINGS = (
@@ -54,6 +55,7 @@ def make_access(settings: Mapping[str, str], engine: Engine) -> Access:
     owner_email, secret, gmail, app_password = (settings[name] for name in LOGIN_SETTINGS)
     return Access(
         store=SqlStore(engine, lambda: ACCOUNTS),
+        guests=SqlStore(engine, lambda: GUESTS),
         census=SqlCensus(engine),
         clock=SystemClock(),
         ids=UuidGenerator(),
@@ -79,4 +81,11 @@ def build(settings: Mapping[str, str] = os.environ) -> FastAPI:
     # Có đăng nhập thì luôn đòi HTTPS. Không suy từ tên miền, vì đoán sai là cookie đi trần.
     # Vercel tự ghi đè header này. Ở nơi khác khách có thể tự bịa ra nó, nên không được tin.
     ip_header = "x-real-ip" if settings.get("VERCEL") else None
-    return create_app(journal, hosts, access, https=access is not None, ip_header=ip_header)
+    return create_app(
+        journal,
+        hosts,
+        access,
+        https=access is not None,
+        ip_header=ip_header,
+        place=place_of(settings),
+    )

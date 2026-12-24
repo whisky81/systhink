@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
@@ -9,7 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import TypeAdapter, ValidationError
 
-from systhink.content.lessons import LESSON_TEXT
+from systhink.content.lessons import HOOKS, PARTS
 from systhink.domain.bottleneck import find_bottleneck, parse_steps
 from systhink.domain.causal import Loop, LoopKind
 from systhink.domain.errors import RuleViolationError
@@ -35,6 +36,7 @@ from systhink.web.api import (
 )
 from systhink.web.chart import crossing, draw, money
 from systhink.web.export import to_markdown
+from systhink.web.login import is_guest
 from systhink.web.markdown import Find, render
 from systhink.web.vault import Upload, pack, unpack
 
@@ -83,12 +85,15 @@ def make_templates(journal: Journal) -> Jinja2Templates:
     }
     templates.env.globals |= {
         "note_finder": note_finder,
+        "is_guest": is_guest,
         "name_of": name_of,
         "code_of": code_of,
         "tags_in": tags_in,
         "MAX_TITLE_LENGTH": MAX_TITLE_LENGTH,
         "LEVELS": LEVELS,
         "LESSONS": LESSONS,
+        "PARTS": PARTS,
+        "HOOKS": HOOKS,
         "OUTCOMES": OUTCOMES,
         "MAX_TEXT": MAX_TEXT,
         "MAX_NOTE": MAX_NOTE,
@@ -130,7 +135,7 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
 
     @pages.get("/")
     def home(request: Request) -> Response:
-        return home_page(request)
+        return lesson_list(request) if is_guest() else home_page(request)
 
     @pages.post("/problems")
     def create_problem(request: Request, title: Annotated[str, Form()] = "") -> Response:
@@ -398,8 +403,11 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
 
     @pages.get("/lessons")
     def lessons(request: Request) -> Response:
-        used = {number: len(journal.notes(lesson=number)) for number in LESSONS}
-        return show(request, "lessons.html", used=used)
+        return lesson_list(request)
+
+    def lesson_list(request: Request) -> Response:
+        written = Counter(() if is_guest() else (note.lesson for note in journal.notes()))
+        return show(request, "lessons.html", written=written)
 
     @pages.get("/lessons/{number}")
     def lesson(request: Request, number: int) -> Response:
@@ -418,16 +426,10 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
                 values["bottleneck"] = find_bottleneck(parse_steps(values["steps"]))
             except RuleViolationError as reason:
                 values["error"] = str(reason)
-        titles = {view.problem.id: view.problem.title for view in journal.problems()}
-        return show(
-            request,
-            "lesson.html",
-            number=number,
-            text=LESSON_TEXT[number],
-            notes=journal.notes(lesson=number),
-            titles=titles,
-            **values,
-        )
+        if not is_guest():
+            values["notes"] = journal.notes(lesson=number)
+            values["titles"] = {v.problem.id: v.problem.title for v in journal.problems()}
+        return show(request, "lesson.html", number=number, **values)
 
     # Dữ liệu
 

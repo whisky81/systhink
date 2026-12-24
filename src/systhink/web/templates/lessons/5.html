@@ -1,0 +1,18 @@
+{% import "lessons/_parts.html" as p %}
+<p>Phòng lạnh hơn mức đặt thì máy sưởi bật. Ấm hơn thì tắt. Không ai cần trông, nhiệt độ vẫn cứ loanh quanh một con số. Đó là <strong>vòng lặp cân bằng</strong>: đi lệch bên nào cũng bị kéo về.</p>
+{% call p.figure(216, "Đường nhiệt độ lên xuống đều quanh vạch 20 độ. Khi lên cao thì tắt sưởi, khi xuống thấp thì bật sưởi.", "Càng lệch xa mức đặt, lực kéo về càng mạnh.", "thermostat") %}
+<path class="axis" d="M48 190H344"/>
+<path class="goal" data-p="goal" d="M48 100H336"/>
+<text class="r" data-p="degrees" x="42" y="100">20°</text>
+<polyline class="line changed" data-p="curve" points="48.0,100.0 51.5,93.4 55.0,87.0 58.5,80.9 62.0,75.3 65.5,70.3 69.0,66.0 72.5,62.6 76.0,60.1 79.5,58.5 83.0,58.0 86.5,58.5 90.0,60.1 93.5,62.6 97.0,66.0 100.5,70.3 104.0,75.3 107.5,80.9 111.0,87.0 114.5,93.4 118.0,100.0 121.5,106.6 125.0,113.0 128.5,119.1 132.0,124.7 135.5,129.7 139.0,134.0 142.5,137.4 146.0,139.9 149.5,141.5 153.0,142.0 156.5,141.5 160.0,139.9 163.5,137.4 167.0,134.0 170.5,129.7 174.0,124.7 177.5,119.1 181.0,113.0 184.5,106.6 188.0,100.0 191.5,93.4 195.0,87.0 198.5,80.9 202.0,75.3 205.5,70.3 209.0,66.0 212.5,62.6 216.0,60.1 219.5,58.5 223.0,58.0 226.5,58.5 230.0,60.1 233.5,62.6 237.0,66.0 240.5,70.3 244.0,75.3 247.5,80.9 251.0,87.0 254.5,93.4 258.0,100.0 261.5,106.6 265.0,113.0 268.5,119.1 272.0,124.7 275.5,129.7 279.0,134.0 282.5,137.4 286.0,139.9 289.5,141.5 293.0,142.0 296.5,141.5 300.0,139.9 303.5,137.4 307.0,134.0 310.5,129.7 314.0,124.7 317.5,119.1 321.0,113.0 324.5,106.6 328.0,100.0"/>
+<g data-p="labels"><text x="83" y="42">tắt sưởi</text><text x="223" y="42">tắt sưởi</text><text x="153" y="160">bật sưởi</text><text x="293" y="160">bật sưởi</text></g>
+<text class="r s" x="340" y="205">thời gian</text>
+{% endcall %}
+<h2>Người cũng có mức đặt sẵn</h2>
+<p>Ăn kiêng gắt hai tháng, giảm được vài ký, rồi nửa năm sau cân nặng gần như cũ. Dọn phòng sạch bóng một ngày, hai tuần sau lại đúng độ bừa quen thuộc. Ở mỗi chuyện có một mức mà cơ thể, thói quen và người xung quanh cùng coi là bình thường.</p>
+<p>Dùng ý chí để đẩy ra xa mức đó giống như giữ quả bóng dưới nước. Giữ được, nhưng ngày nào cũng tốn sức, và ngày mệt nhất thì nó bật lên. Thua ở đây không có nghĩa là bạn yếu. Bạn đang chống lại một thứ không biết mệt.</p>
+<h2>Đổi mức đặt, đừng chống lại nó</h2>
+<p>Muốn phòng ấm hơn thì vặn nút, chứ không đứng ôm máy sưởi. Trong đời thật, cái nút thường là môi trường: trong nhà có sẵn món gì, bạn hay đi ăn với ai, đồ đạc có chỗ để hay không. Đổi được những thứ đó thì lực kéo quay sang giúp bạn, vì nó kéo về mức mới.</p>
+<p>Không phải vòng cân bằng nào cũng xấu. Autoscaling giữ CPU quanh 60% hay cơ thể giữ 37 độ đều nhờ nó. Hỏi xem nó đang giữ cái gì trước khi phá.</p>
+{% call p.rule() %}Nếu bạn cứ quay về vạch xuất phát, thêm quyết tâm không giải quyết được. Tìm thứ đang kéo bạn về và đổi nó trước.{% endcall %}
+{% call p.in_app() %}Bản đồ tô riêng các vòng cân bằng, để bạn thấy lực kéo đi qua những mục nào.{% endcall %}

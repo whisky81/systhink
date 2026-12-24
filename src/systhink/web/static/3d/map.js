@@ -28,7 +28,7 @@ export function build(host, moving) {
   const data = JSON.parse(host.querySelector("script[type='application/json']").textContent);
   const box = document.createElement("div");
   box.className = "stage";
-  const tags = [];
+  const tags = [], links = [];
   const islands = data.nodes.map((node, index) => {
     const group = island(index, node.stock);
     group.scale.setScalar(SIZE);
@@ -37,6 +37,7 @@ export function build(host, moving) {
     const link = label(box, "a", `name3d${node.on ? "" : " dim"}`, node.name);
     link.href = node.url;
     link.dataset.node = node.id;
+    links.push(link);
     tags.push({ element: link, at: () => group.position.clone().add(new Vector3(0, node.stock ? 1.75 : 1.85, 0)) });
     return group;
   });
@@ -80,6 +81,21 @@ export function build(host, moving) {
     camera.lookAt(center);
     camera.updateMatrixWorld();
   };
+  const onScreen = (at) => {
+    point.copy(at).project(world.camera);
+    return [((point.x + 1) / 2) * box.clientWidth, ((1 - point.y) / 2) * box.clientHeight];
+  };
+  /** Đảo nằm dưới điểm (x, y) của khung vẽ, hoặc -1. Hai đảo cùng gần thì lấy đảo gần hơn. */
+  const pick = (x, y) => {
+    let found = -1, nearest = 1;
+    islands.forEach(({ position }, i) => {
+      const [left, top] = onScreen(position);
+      const radius = Math.max(24, top - onScreen(position.clone().add(new Vector3(0, 2, 0)))[1]);
+      const far = Math.hypot(x - left, y - top) / radius;
+      if (far < nearest) [found, nearest] = [i, far];
+    });
+    return found;
+  };
   let distance = 10;
   const world = stage(host, moving, {
     // Góc nhìn hẹp để đảo gần và đảo xa có cỡ gần bằng nhau.
@@ -118,10 +134,9 @@ export function build(host, moving) {
         bead.instanceMatrix.needsUpdate = true;
       }
       clouds.forEach((c, i) => { c.position.x = center.x + ((((i * 9 + time * 0.15) % 36) + 36) % 36) - 18; });
-      const { clientWidth, clientHeight } = box;
       for (const { element, at } of tags) {
-        point.copy(at()).project(world.camera);
-        element.style.transform = `translate(-50%, -50%) translate(${((point.x + 1) / 2) * clientWidth}px, ${((1 - point.y) / 2) * clientHeight}px)`;
+        const [x, y] = onScreen(at());
+        element.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px)`;
       }
     },
   });
@@ -133,21 +148,34 @@ export function build(host, moving) {
   world.scene.add(...islands, ...arrows, ...clouds);
 
   world.canvas.addEventListener("pointerdown", (event) => {
-    drag = { x: event.clientX, turn };
+    drag = { x: event.clientX, y: event.clientY, turn, moved: false };
     world.canvas.setPointerCapture(event.pointerId);
   });
   world.canvas.addEventListener("pointermove", (event) => {
-    if (!drag) return;
+    if (!drag) {
+      world.canvas.style.cursor = pick(event.offsetX, event.offsetY) < 0 ? "" : "pointer";
+      return;
+    }
+    // Ngón tay luôn run vài pixel. Dưới mức này thì vẫn là chạm, chưa phải kéo.
+    drag.moved ||= Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 8;
+    if (!drag.moved) return;
     turn = drag.turn - (event.clientX - drag.x) * 0.006;
     if (!moving) world.draw();
   });
-  for (const name of ["pointerup", "pointercancel"]) world.canvas.addEventListener(name, () => { drag = null; });
+  world.canvas.addEventListener("pointerup", (event) => {
+    const tapped = drag && !drag.moved ? pick(event.offsetX, event.offsetY) : -1;
+    drag = null;
+    // Chạm vào đảo làm đúng việc mà nhãn của nó làm.
+    if (tapped >= 0) links[tapped].click();
+  });
+  world.canvas.addEventListener("pointercancel", () => { drag = null; });
 
   host.prepend(box);
   world.start(box);
   return {
     islands: islands.length,
     arrows: arrows.length,
+    spot: (id) => onScreen(islands[data.nodes.findIndex((node) => node.id === id)].position),
     get triangles() { return world.triangles; },
     stop() {
       world.stop();

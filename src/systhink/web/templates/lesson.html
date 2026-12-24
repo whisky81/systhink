@@ -4,9 +4,11 @@
 {% block title %}{{ LESSONS[number] }} · systhink{% endblock %}
 {% block main %}
 <h1>{{ number }}. {{ LESSONS[number] }}</h1>
-<p>{{ text.idea }}</p>
-<p class="hint">{{ text.try_it }}</p>
-<p>{{ text.in_app }}</p>
+{# Đầu mũi tên dùng chung cho mọi hình trong bài. #}
+<svg class="shared" width="0" height="0" aria-hidden="true"><defs>
+  {% for name in ["way", "loop"] %}<marker id="tip-{{ name }}" class="tip-{{ name }}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z"/></marker>{% endfor %}
+</defs></svg>
+<article class="lesson">{% include "lessons/%d.html" % number %}</article>
 {% if number in [3, 4, 5, 6, 9, 14] %}<p><a class="button" href="/simulate">Chạy mô phỏng</a></p>{% endif %}
 {% if number == 8 %}
 <form class="card" method="post" action="/lessons/8">
@@ -18,14 +20,24 @@
 <p class="hint hot" role="status">Nút thắt: {{ bottleneck.steps | map(attribute="name") | join(", ") }}. Cả quy trình chỉ làm được {{ "%g" | format(bottleneck.rate | float) }} mỗi giờ. Sửa xong thì tìm lại, vì bước khác sẽ thành chậm nhất.</p>
 {% endif %}
 {% endif %}
+<lesson-end data-lesson="{{ number }}"></lesson-end>
+{% if is_guest() %}
+<section class="card" id="ghi-chu">
+  <h2>Bạn thấy bài này ở đâu trong đời mình?</h2>
+  <p>Đọc thì không cần tài khoản. Muốn ghi lại câu trả lời thì đăng nhập, và bạn sẽ quay lại đúng bài này.</p>
+  <a class="button quiet" href="/login?lesson={{ number }}">Đăng nhập để ghi chú</a>
+</section>
+{% else %}
 {% set find = note_finder() %}
-<h2>Ghi chú của bạn</h2>
+<h2 id="ghi-chu">Ghi chú của bạn</h2>
 <form class="card" method="post" action="/notes">
   <input type="hidden" name="lesson" value="{{ number }}">
+  <input type="hidden" name="stay" value="true">
   {{ writing.writer(rows=3, label="Bạn thấy bài này ở đâu trong đời mình?") }}
   <button>Lưu ghi chú</button>
 </form>
 {% for note in notes %}{{ parts.note_card(note, find, titles.get(note.problem_id)) }}{% endfor %}
+{% endif %}
 <nav class="row pager" aria-label="Bài khác">
   {% if number > 1 %}<a href="/lessons/{{ number - 1 }}">Bài trước: {{ LESSONS[number - 1] }}</a>{% endif %}
   {% if number < 17 %}<a href="/lessons/{{ number + 1 }}">Bài sau: {{ LESSONS[number + 1] }}</a>{% endif %}

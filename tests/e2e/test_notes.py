@@ -3,13 +3,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-
-def write(page: Page, title: str, body: str) -> None:
-    page.goto("/notes/new")
-    page.get_by_label("Tên", exact=True).fill(title)
-    page.get_by_label("Viết ghi chú").fill(body)
-    page.get_by_role("button", name="Lưu", exact=True).click()
-    expect(page.get_by_role("heading", level=1)).to_have_text(title)
+from tests.e2e.steps import too_wide, write
 
 
 def test_link_two_notes(page: Page) -> None:
@@ -74,8 +68,36 @@ def test_notes_are_islands(page: Page) -> None:
     expect(scene).to_have_attribute("data-state", "3d")
     assert scene.evaluate("(it) => [it.world.islands, it.world.arrows]") == [2, 1]
     expect(scene.locator(".sign3d")).to_have_count(0)
-    scene.locator(".name3d", has_text="Đảo một").click(force=True)
-    expect(page.get_by_role("heading", level=1)).to_have_text("Đảo một")
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_tap_a_note_in_the_graph_to_read_it(page: Page, width: int) -> None:
+    page.set_viewport_size({"width": width, "height": 780})
+    write(page, f"Gốc {width}", "**Đọc được ngay**")
+    write(page, f"Nhánh {width}", f"[[Gốc {width}]]")
+    page.emulate_media(reduced_motion="no-preference")
+    page.reload()
+    scene, look = page.locator("anime-map"), page.get_by_role("dialog", name="Nội dung ghi chú")
+    expect(scene).to_have_attribute("data-state", "3d")
+    target = scene.locator(".name3d", has_text=f"Gốc {width}").get_attribute("data-node")
+    # Chạm đúng vào hòn đảo, không phải vào nhãn tên.
+    x, y = scene.evaluate("(it, id) => it.world.spot(id)", target)
+    scene.locator("canvas").click(position={"x": x, "y": y})
+    expect(look.get_by_role("heading", level=2)).to_have_text(f"Gốc {width}")
+    expect(look.locator("strong")).to_have_text("Đọc được ngay")
+    # Đi tiếp sang ghi chú nhắc tới nó mà không rời đồ thị.
+    look.get_by_role("link", name=f"Nhánh {width}").click()
+    expect(look.get_by_role("heading", level=2)).to_have_text(f"Nhánh {width}")
+    look.get_by_role("button", name="Đóng").click()
+    expect(look).to_be_hidden()
+    expect(page.get_by_role("heading", level=1)).to_have_text(f"Nhánh {width}")
+
+    # Kéo để xoay thì không mở gì.
+    scene.locator("canvas").hover(position={"x": x, "y": y})
+    page.mouse.down()
+    page.mouse.move(x + 60, y + 40, steps=4)
+    page.mouse.up()
+    expect(look).to_be_hidden()
 
 
 @pytest.mark.parametrize("width", [360, 1280])
@@ -83,6 +105,6 @@ def test_long_names_fit(page: Page, width: int) -> None:
     page.set_viewport_size({"width": width, "height": 800})
     title = f"{width}" + "W" * 190
     write(page, title, f"[[{'M' * 200}]] #{'t' * 200}")
-    assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+    assert too_wide(page) == 0
     page.goto("/notes")
-    assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+    assert too_wide(page) == 0

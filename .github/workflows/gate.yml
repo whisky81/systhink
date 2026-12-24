@@ -34,7 +34,11 @@ jobs:
   prove:
     # Cấy lỗi vào bản sao và đòi gate phải đỏ. Chặn PR làm gate yếu đi.
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,7 +47,7 @@ jobs:
         with:
           version: "0.11.32"
       - run: uv run --locked --group e2e playwright install --with-deps chromium
-      - run: uv run --locked python scripts/prove_gate.py
+      - run: uv run --locked python scripts/prove_gate.py --shard ${{ matrix.shard }}/3
 
   gate:
     # Ruleset chỉ cần đòi đúng một check tên "gate".
