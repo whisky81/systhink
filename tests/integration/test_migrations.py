@@ -19,6 +19,8 @@ ALL = {
     "note",
     "member",
     "login_code",
+    "login_session",
+    "sign_up_rule",
 }
 
 
@@ -126,3 +128,27 @@ def test_does_not_go_back_when_others_have_data(tmp_path: Path) -> None:
     engine.dispose()
     with pytest.raises(RuntimeError, match="nhiều người"):
         command.downgrade(alembic_config(db), "0003")
+
+
+def test_removed_people_stay_locked_out_after_the_upgrade(tmp_path: Path) -> None:
+    db = tmp_path / "app.db"
+    command.upgrade(alembic_config(db), "0004")
+    insert = "INSERT INTO member (user_id, id, email, added_at, removed_at) VALUES "
+    engine = make_engine(db)
+    with engine.begin() as connection:
+        connection.execute(text(f"{insert} ('accounts', 'a', 'a@x.vn', '2026', NULL)"))
+        connection.execute(text(f"{insert} ('accounts', 'b', 'b@x.vn', '2026', '2027')"))
+    engine.dispose()
+
+    def standings(column: str) -> list[str | None]:
+        engine = make_engine(db)
+        with engine.connect() as connection:
+            rows = connection.execute(text(f"SELECT {column} FROM member ORDER BY id"))  # noqa: S608
+            values = [row[0] for row in rows]
+        engine.dispose()
+        return values
+
+    command.upgrade(alembic_config(db), "head")
+    assert standings("standing") == ["active", "blocked"]
+    command.downgrade(alembic_config(db), "0004")
+    assert [bool(value) for value in standings("removed_at")] == [False, True]

@@ -1,5 +1,6 @@
 import smtplib
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import timedelta
 from email.message import EmailMessage
 from pathlib import Path
@@ -10,27 +11,31 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from hypothesis import given
 from hypothesis import strategies as st
+from sqlalchemy import Engine, event
 
+from systhink.adapters import database
 from systhink.adapters.mail import GmailMailer
+from systhink.domain.member import LoginCode, LoginSession, Member, SignUp, Standing, Usage
 from systhink.ports import MailError
-from systhink.services.access import (
-    MAX_ATTEMPTS,
-    MAX_CODES,
-    OWNER,
-    NotAllowedError,
-    Person,
-)
-from systhink.web.login import ASKED, COOKIE, OPEN_PATHS, current_user
+from systhink.services import access as rules
+from systhink.services.access import OWNER, NotAllowedError, Person
+from systhink.web.limits import MAX_BODY
+from systhink.web.login import ASKED, COOKIE, OPEN_PATHS, cookie_name, current_user
 from systhink.web.main import LOGIN_SETTINGS, build
 from tests.support import OWNER_EMAIL, Site, build_site
 
 FRIEND = "ban@example.com"
 OWNER_PERSON = Person(OWNER, OWNER_EMAIL)
+SESSION_COOKIE = cookie_name(COOKIE, secure=True)
 
 
 @pytest.fixture
 def site(tmp_path: Path) -> Site:
     return build_site(tmp_path / "app.db")
+
+
+def members(site: Site) -> list[Member]:
+    return [row.member for row in site.access.overview(OWNER_PERSON).rows]
 
 
 def visitor(site: Site) -> TestClient:
@@ -113,24 +118,19 @@ def test_cookies_are_protected(site: Site) -> None:
     entered = client.post("/login/code", data={"code": site.mailer.sent[-1][1]})
     for response, name in ((asked, ASKED), (entered, COOKIE)):
         cookie = response.headers["set-cookie"].lower()
-        assert cookie.startswith(name)
-        assert all(flag in cookie for flag in ["httponly", "secure", "samesite=lax"])
+        assert cookie.startswith(f"__host-{name}=")
+        assert "domain" not in cookie
+        assert all(flag in cookie for flag in ["httponly", "secure", "samesite=lax", "path=/"])
 
 
-def test_a_stranger_sees_the_same_answer_but_gets_no_mail(site: Site) -> None:
-    known, stranger = visitor(site), visitor(site)
-    first = known.post("/login", data={"email": OWNER_EMAIL})
-    second = stranger.post("/login", data={"email": "la@example.com"})
-    assert (first.status_code, first.headers["location"]) == (
-        second.status_code,
-        second.headers["location"],
-    )
-    assert [email for email, _ in site.mailer.sent] == [OWNER_EMAIL]
-    # Có đúng mã của người khác cũng vô ích, vì trình duyệt này không phải bên đã xin nó.
+def test_a_code_only_works_in_the_browser_that_asked(site: Site) -> None:
+    mine, other = visitor(site), visitor(site)
+    mine.post("/login", data={"email": OWNER_EMAIL})
     code = site.mailer.sent[-1][1]
-    assert stranger.post("/login/code", data={"code": code}).status_code == 401
     assert visitor(site).post("/login/code", data={"code": code}).status_code == 401
-    assert known.post("/login/code", data={"code": f" {code} "}).status_code == 303
+    other.post("/login", data={"email": "la@example.com"})
+    assert other.post("/login/code", data={"code": code}).status_code == 401
+    assert mine.post("/login/code", data={"code": f" {code} "}).status_code == 303
 
 
 def test_a_code_works_once_and_only_for_ten_minutes(site: Site) -> None:
@@ -146,18 +146,75 @@ def test_a_code_works_once_and_only_for_ten_minutes(site: Site) -> None:
 
 def test_guessing_runs_out(site: Site) -> None:
     request = site.access.request_code(OWNER_EMAIL)
-    for _ in range(MAX_ATTEMPTS):
+    for _ in range(rules.MAX_ATTEMPTS):
         assert site.access.sign_in(request, "99999999") is None
     assert site.access.sign_in(request, site.mailer.sent[-1][1]) is None
 
 
-def test_only_a_few_mails_an_hour(site: Site) -> None:
-    for _ in range(MAX_CODES + 3):
-        assert site.access.request_code(OWNER_EMAIL)
-    assert len(site.mailer.sent) == MAX_CODES
+# Chống gửi thư rác
+
+
+def ask(site: Site, count: int, email: str, source: str) -> int:
+    """Số thư thật sự được gửi sau count lần xin."""
+    before = len(site.mailer.sent)
+    for number in range(count):
+        site.access.request_code(email.format(number), source.format(number))
+    return len(site.mailer.sent) - before
+
+
+def test_only_a_few_mails_an_hour_to_one_address(site: Site) -> None:
+    assert ask(site, 9, OWNER_EMAIL, "ke-xau") == rules.MAX_PER_PAIR
+    # Kẻ xấu ở một mạng khác không làm chủ app hết lượt.
+    assert ask(site, 1, OWNER_EMAIL, "nha") == 1
+    # Nhưng hộp thư cũng không bị dội bom từ nhiều mạng.
+    assert ask(site, 30, OWNER_EMAIL, "mang-{}") == rules.MAX_PER_EMAIL - rules.MAX_PER_PAIR - 1
     site.clock.current += timedelta(hours=1)
-    site.access.request_code(OWNER_EMAIL)
-    assert len(site.mailer.sent) == MAX_CODES + 1
+    assert ask(site, 9, OWNER_EMAIL, "ke-xau") == rules.MAX_PER_PAIR
+
+
+def test_strangers_cannot_use_up_the_mail_of_members(site: Site) -> None:
+    site.access.add_member(OWNER_PERSON, FRIEND)
+    assert ask(site, 30, "la{}@example.com", "ke-xau") == rules.MAX_STRANGERS_PER_SOURCE
+    more = rules.MAX_STRANGERS_A_DAY - rules.MAX_STRANGERS_PER_SOURCE
+    assert ask(site, 90, "nua{}@example.com", "mang-{}") == more
+    assert ask(site, 1, FRIEND, "nha") == ask(site, 1, OWNER_EMAIL, "nha") == 1
+    site.clock.current += timedelta(hours=23)
+    assert ask(site, 1, "mai@example.com", "nha") == 0
+    site.clock.current += timedelta(hours=1)
+    assert ask(site, 1, "mai@example.com", "nha") == 1
+
+
+def test_one_network_cannot_ask_for_many_members(site: Site) -> None:
+    for number in range(30):
+        site.access.add_member(OWNER_PERSON, f"ban{number}@example.com")
+    assert ask(site, 30, "ban{}@example.com", "ke-xau") == rules.MAX_PER_SOURCE
+
+
+def test_the_waiting_list_cannot_grow_forever(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rules, "MAX_WAITING", 1)
+    register(site, FRIEND)
+    assert ask(site, 1, "la@example.com", "") == 0
+    assert ask(site, 1, FRIEND, "") == 1
+
+
+@pytest.mark.parametrize(
+    ("header", "first", "second", "same"),
+    [
+        (None, "1.1.1.1", "2.2.2.2", True),  # khách tự bịa header: bỏ qua
+        ("x-real-ip", "1.1.1.1", "2.2.2.2", False),
+        ("x-real-ip", "2001:db8::1", "2001:db8::ffff:2", True),
+        ("x-real-ip", "2001:db8::1", "2001:db8:0:1::1", False),
+        ("x-real-ip", "rác", "rác khác", True),
+    ],
+)
+def test_who_is_asking(
+    tmp_path: Path, header: str | None, first: str, second: str, same: bool
+) -> None:
+    site = build_site(tmp_path / "app.db", ip_header=header)
+    client = visitor(site)
+    for address in [first] * rules.MAX_PER_PAIR + [second]:
+        client.post("/login", data={"email": OWNER_EMAIL}, headers={"x-real-ip": address.encode()})
+    assert len(site.mailer.sent) == rules.MAX_PER_PAIR + (not same)
 
 
 def test_mail_problems_and_bad_addresses_are_explained(site: Site) -> None:
@@ -174,22 +231,267 @@ def test_another_site_cannot_submit_the_login_form(site: Site) -> None:
     assert (response.status_code, site.mailer.sent) == (403, [])
 
 
-@given(
-    st.text()
-    | st.tuples(st.sampled_from([OWNER, "id-1"]), st.integers(), st.text()).map(
-        lambda t: f"{t[0]}.{t[1]}.{t[2]}"
-    )
+@pytest.mark.parametrize(
+    ("headers", "status"),
+    [
+        ({"origin": "https://testserver"}, 303),
+        ({"origin": "https://ke-gia.example"}, 403),
+        ({"origin": "null"}, 403),
+        ({"origin": "https://testserver", "sec-fetch-site": "same-site"}, 403),
+        ({"origin": "https://testserver.ke-gia.example"}, 403),
+    ],
 )
+def test_older_browsers_are_protected_too(
+    site: Site, headers: Mapping[str, str], status: int
+) -> None:
+    response = visitor(site).post("/login", data={"email": OWNER_EMAIL}, headers=headers)
+    assert response.status_code == status
+
+
+# Đăng ký
+
+
+def register(site: Site, email: str) -> str | None:
+    request = site.access.request_code(email)
+    try:
+        return site.access.sign_in(request, site.mailer.sent[-1][1])
+    except rules.WaitingError:
+        return None
+
+
+def standing(site: Site, email: str) -> Standing | None:
+    everyone = members(site)
+    return next((m.standing for m in everyone if m.email == email), None)
+
+
+def test_a_newcomer_waits_for_the_owner(site: Site) -> None:
+    newcomer, owner = visitor(site), signed_in(site, OWNER_EMAIL)
+    newcomer.post("/login", data={"email": FRIEND})
+    # Chưa nhập đúng mã thì chưa chứng minh được gì, nên chưa có ai trong danh sách.
+    assert newcomer.post("/login/code", data={"code": "99999999"}).status_code == 401
+    assert standing(site, FRIEND) is None
+    entered = newcomer.post("/login/code", data={"code": site.mailer.sent[-1][1]})
+    assert entered.headers["location"] == "/login/waiting"
+    assert SESSION_COOKIE not in newcomer.cookies
+    assert newcomer.get("/login/waiting").status_code == 200
+    assert newcomer.get("/").status_code == 303
+    assert site.mailer.notices == [(OWNER_EMAIL, "Có người xin vào systhink")]
+
+    # Xin lại nhiều lần cũng chỉ là một yêu cầu, và chủ app chỉ nhận một thư.
+    assert register(site, FRIEND) is None
+    assert len(site.mailer.notices) == 1
+    page = owner.get("/admin").text
+    assert "Đang chờ bạn duyệt (1)" in page
+    [member] = members(site)
+    for _ in range(2):
+        assert owner.post(f"/admin/people/{member.id}/approve").status_code == 303
+    assert site.mailer.notices[1:] == [(FRIEND, "Bạn vào được systhink rồi")]
+    assert signed_in(site, FRIEND).get("/").status_code == 200
+
+
+def test_a_refused_person_gets_no_more_mail_and_is_not_told(site: Site) -> None:
+    register(site, FRIEND)
+    waiting = site.access.request_code(FRIEND)
+    code = site.mailer.sent[-1][1]
+    [member] = members(site)
+    site.access.block(OWNER_PERSON, member.id)
+    assert site.access.sign_in(waiting, code) is None
+    assert ask(site, 1, FRIEND, "") == 0
+    known, blocked = (
+        visitor(site).post("/login", data={"email": email}) for email in (OWNER_EMAIL, FRIEND)
+    )
+    assert (known.status_code, known.headers["location"], known.text) == (
+        blocked.status_code,
+        blocked.headers["location"],
+        blocked.text,
+    )
+    site.access.approve(OWNER_PERSON, member.id)
+    assert register(site, FRIEND)
+
+
+def test_the_owner_chooses_who_may_register(site: Site) -> None:
+    owner = signed_in(site, OWNER_EMAIL)
+    register(site, FRIEND)
+    owner.post("/admin/rule", data={"mode": "open"})
+    assert register(site, "moi@example.com")
+    # Người đang chờ thì lần đăng nhập kế tiếp là vào được.
+    assert register(site, FRIEND)
+    owner.post("/admin/rule", data={"mode": "closed"})
+    assert ask(site, 1, "la@example.com", "") == 0
+    assert register(site, FRIEND)
+    assert owner.post("/admin/rule", data={"mode": "bậy"}).status_code == 422
+    assert site.access.overview(OWNER_PERSON).mode is SignUp.CLOSED
+
+
+def test_closing_registration_stops_codes_already_sent(site: Site) -> None:
+    site.access.set_sign_up(OWNER_PERSON, SignUp.OPEN)
+    request = site.access.request_code(FRIEND)
+    site.access.set_sign_up(OWNER_PERSON, SignUp.CLOSED)
+    with pytest.raises(rules.WaitingError):
+        site.access.sign_in(request, site.mailer.sent[-1][1])
+
+
+def test_registering_still_works_when_the_notice_cannot_be_sent(site: Site) -> None:
+    request = site.access.request_code(FRIEND)
+    site.mailer.broken = True
+    with pytest.raises(rules.WaitingError):
+        site.access.sign_in(request, site.mailer.sent[-1][1])
+    [member] = members(site)
+    site.access.approve(OWNER_PERSON, member.id)
+    assert standing(site, FRIEND) is Standing.ACTIVE
+
+
+def test_nobody_can_register_as_the_owner(site: Site) -> None:
+    """Email chủ app chỉ mở được bằng mã gửi tới chính hộp thư đó, và không thành người thường."""
+    site.access.set_sign_up(OWNER_PERSON, SignUp.OPEN)
+    for spelling in (OWNER_EMAIL.upper(), f" {OWNER_EMAIL} "):
+        site.access.request_code(spelling)
+        assert site.mailer.sent[-1][0] == OWNER_EMAIL
+    for other in ("chu@example.com.ke-gia.example", "chu+1@example.com", "xchu@example.com"):
+        session = register(site, other)
+        assert session
+        person = site.access.person_of(session)
+        assert person
+        assert not person.is_owner
+    assert standing(site, OWNER_EMAIL) is None
+
+
+# Phiên
+
+
+@given(st.text() | st.tuples(st.just("id-2"), st.text()).map(".".join))
 def test_made_up_sessions_never_open(site_once: Site, session: str) -> None:
     assert site_once.access.person_of(session) is None
 
 
 @given(st.data())
 def test_changing_one_character_breaks_a_session(site_once: Site, data: st.DataObject) -> None:
-    session = site_once.access.session_for(OWNER_PERSON)
+    session = register_once(site_once)
     place = data.draw(st.integers(0, len(session) - 1))
     changed = session[:place] + data.draw(st.characters()) + session[place + 1 :]
     assert (site_once.access.person_of(changed) is not None) == (changed == session)
+
+
+OPENED: dict[int, str] = {}
+
+
+def register_once(site: Site) -> str:
+    if id(site) not in OPENED:
+        session = register(site, OWNER_EMAIL)
+        assert session
+        OPENED[id(site)] = session
+    return OPENED[id(site)]
+
+
+def test_the_database_alone_does_not_open_the_app(site: Site) -> None:
+    client = signed_in(site, OWNER_EMAIL)
+    asked = site.access.request_code(OWNER_EMAIL)
+    code, session = site.mailer.sent[-1][1], client.cookies[SESSION_COOKIE]
+    token = session.partition(".")[2]
+    with site.access.store.reading() as tx:
+        stored = repr([*tx.all(LoginSession), *tx.all(LoginCode)])
+    assert asked in stored
+    assert code not in stored
+    assert token not in stored
+
+
+def test_signing_out_ends_the_session_itself(site: Site) -> None:
+    client = signed_in(site, OWNER_EMAIL)
+    stolen = client.cookies[SESSION_COOKIE]
+    assert client.post("/logout").headers["location"] == "/login"
+    thief = visitor(site)
+    thief.cookies.set(SESSION_COOKIE, stolen)
+    assert thief.get("/").status_code == 303
+
+
+def test_signing_out_other_devices(site: Site) -> None:
+    phone, laptop, friend = (*(signed_in(site, OWNER_EMAIL) for _ in range(2)), with_friend(site))
+    [newest, oldest] = site.access.sessions(OWNER_PERSON)
+    [theirs] = site.access.sessions(site.access.person_of(friend.cookies[SESSION_COOKIE]))
+    page = laptop.get("/account").text
+    assert (page.count("máy này)"), "Trình duyệt khác trên máy không rõ" in page) == (1, True)
+    laptop.post(f"/account/sessions/{oldest.id}/end")
+    assert (phone.get("/").status_code, laptop.get("/").status_code) == (303, 200)
+    # Mã phiên của người khác thì không làm được gì.
+    laptop.post(f"/account/sessions/{theirs.id}/end")
+    assert friend.get("/").status_code == 200
+    phone = signed_in(site, OWNER_EMAIL)
+    laptop.post("/account/sessions/end")
+    assert {phone.get("/").status_code, laptop.get("/").status_code} == {303}
+    assert friend.get("/").status_code == 200
+    assert newest.id != oldest.id
+
+
+def test_old_sessions_are_cleaned_up(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rules, "MAX_SESSIONS", 3)
+    opened = []
+    for _ in range(5):
+        opened.append(register(site, OWNER_EMAIL))
+        site.clock.skip(1)
+    alive = [site.access.person_of(session or "") is not None for session in opened]
+    assert alive == [False, False, True, True, True]
+    site.clock.skip(30)
+    assert site.access.sessions(OWNER_PERSON) == []
+    register(site, OWNER_EMAIL)
+    with site.access.store.reading() as tx:
+        assert len(tx.all(LoginSession)) == 1
+
+
+def test_a_new_owner_address_ends_the_old_owners_sessions(site: Site) -> None:
+    session = register(site, OWNER_EMAIL)
+    assert session
+    assert replace(site.access, owner_email="moi@example.com").person_of(session) is None
+    assert replace(site.access, secret="y" * 32).person_of(session) is None
+    assert site.access.person_of(session)
+
+
+@pytest.mark.parametrize(
+    ("agent", "name"),
+    [
+        ("Mozilla/5.0 (Linux; Android 16) Chrome/160 Mobile Safari/537.36", "Chrome trên Android"),
+        ("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0) Version/19 Safari/604.1", "Safari trên iPhone"),
+        ("Mozilla/5.0 (Windows NT 10.0) Chrome/160 Safari/537.36 Edg/160", "Edge trên Windows"),
+        ("<script>alert(1)</script>", "Trình duyệt khác trên máy không rõ"),
+    ],
+)
+def test_devices_have_readable_names(site: Site, agent: str, name: str) -> None:
+    client = visitor(site)
+    client.headers["user-agent"] = agent
+    client.post("/login", data={"email": OWNER_EMAIL})
+    client.post("/login/code", data={"code": site.mailer.sent[-1][1]})
+    assert name in client.get("/account").text
+
+
+# Lớp vỏ HTTP
+
+
+def test_private_pages_are_never_stored(site: Site) -> None:
+    client = signed_in(site, OWNER_EMAIL)
+    for path in ("/", "/data/systhink.json", "/api/problems", "/login"):
+        headers = client.get(path).headers
+        assert headers["cache-control"] == "no-store"
+        assert "max-age" in headers["strict-transport-security"]
+        assert "camera=()" in headers["permissions-policy"]
+        assert "frame-ancestors 'none'" in headers["content-security-policy"]
+    assert "no-store" not in client.get("/static/app.css").headers.get("cache-control", "")
+    assert '"historyCacheSize":0' in client.get("/").text
+
+
+def test_the_api_description_is_not_public(site: Site) -> None:
+    client = signed_in(site, OWNER_EMAIL)
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).status_code == 404
+
+
+def test_huge_requests_are_refused_before_anyone_reads_them(site: Site) -> None:
+    client = visitor(site)
+    pieces = (b"x" * 1_000_000 for _ in range(MAX_BODY // 1_000_000 + 2))
+    assert client.post("/login", content=pieces).status_code == 413
+    for length in (str(MAX_BODY + 1), "nhiều".encode()):
+        assert client.post("/login", headers={"content-length": length}).status_code == 413
+    email = f"email={OWNER_EMAIL.replace('@', '%40')}".encode()
+    form = {"content-type": "application/x-www-form-urlencoded"}
+    assert client.post("/login", content=iter([email]), headers=form).status_code == 303
 
 
 @pytest.fixture(scope="module")
@@ -202,18 +504,25 @@ def site_once(tmp_path_factory: pytest.TempPathFactory) -> Site:
 
 def test_only_the_owner_manages_people(site: Site) -> None:
     owner, friend = signed_in(site, OWNER_EMAIL), with_friend(site)
-    assert FRIEND in owner.get("/members").text
-    assert "/members" in owner.get("/data").text
-    assert "/members" not in friend.get("/data").text
-    assert friend.get("/members").status_code == 403
-    assert friend.post("/members", data={"email": "x@example.com"}).status_code == 403
-    [member] = site.access.members(OWNER_PERSON)
-    assert friend.post(f"/members/{member.id}/remove").status_code == 403
+    assert FRIEND in owner.get("/admin").text
+    assert "/admin" in owner.get("/data").text
+    assert "/admin" not in friend.get("/data").text
+    assert friend.get("/admin").status_code == 403
+    assert friend.post("/admin/people", data={"email": "x@example.com"}).status_code == 403
+    [member] = members(site)
+    for path in (
+        f"/admin/people/{member.id}/block",
+        f"/admin/people/{member.id}/approve",
+        "/admin/rule",
+    ):
+        assert friend.post(path, data={"mode": "open"}).status_code == 403
     assert friend.get("/").status_code == 200
     for action in (
-        site.access.members,
+        site.access.overview,
         lambda who: site.access.add_member(who, "x@example.com"),
-        lambda who: site.access.remove_member(who, member.id),
+        lambda who: site.access.block(who, member.id),
+        lambda who: site.access.approve(who, member.id),
+        lambda who: site.access.set_sign_up(who, SignUp.OPEN),
     ):
         with pytest.raises(NotAllowedError):
             action(Person(member.id, FRIEND))
@@ -221,14 +530,14 @@ def test_only_the_owner_manages_people(site: Site) -> None:
 
 def test_adding_people(site: Site) -> None:
     owner = signed_in(site, OWNER_EMAIL)
-    assert owner.post("/members", data={"email": " Ban@Example.com "}).status_code == 303
-    assert [m.email for m in site.access.members(OWNER_PERSON)] == [FRIEND]
+    assert owner.post("/admin/people", data={"email": " Ban@Example.com "}).status_code == 303
+    assert [m.email for m in members(site)] == [FRIEND]
     for email, reason in (
         (FRIEND, "đã có trong danh sách"),
         (OWNER_EMAIL, "chủ app"),
         ("hỏng", "không hợp lệ"),
     ):
-        response = owner.post("/members", data={"email": email})
+        response = owner.post("/admin/people", data={"email": email})
         assert (response.status_code, reason in response.text) == (409, True)
 
 
@@ -237,19 +546,75 @@ def test_removing_someone_locks_them_out_at_once_but_keeps_their_data(site: Site
     friend.post("/problems", data={"title": "Của bạn tôi"})
     waiting = site.access.request_code(FRIEND)
     code = site.mailer.sent[-1][1]
-    [member] = site.access.members(OWNER_PERSON)
-    owner.post(f"/members/{member.id}/remove")
+    [member] = members(site)
+    owner.post(f"/admin/people/{member.id}/block")
     assert friend.get("/").status_code == 303
     assert site.access.sign_in(waiting, code) is None
     sent = len(site.mailer.sent)
     site.access.request_code(FRIEND)
     assert len(site.mailer.sent) == sent
-    assert owner.post(f"/members/{member.id}/remove").status_code == 303
+    assert owner.post(f"/admin/people/{member.id}/block").status_code == 303
 
-    owner.post("/members", data={"email": FRIEND})
+    owner.post("/admin/people", data={"email": FRIEND})
     # Phiên cũ không sống lại. Phải xin mã mới.
     assert friend.get("/").status_code == 303
     assert "Của bạn tôi" in signed_in(site, FRIEND).get("/").text
+
+
+# Trang quản trị: thấy số, không thấy chữ
+
+
+def test_the_dashboard_counts_people_and_their_data(site: Site) -> None:
+    owner, friend = signed_in(site, OWNER_EMAIL), with_friend(site)
+    register(site, "la@example.com")
+    friend.post("/api/notes", json={"body": "mười ký tự"})
+    pid = friend.post("/api/problems", json={"title": "Nợ"}).json()["id"]
+    friend.post(f"/problems/{pid}/purpose", data={"purpose": "12345"})
+    view = site.access.overview(OWNER_PERSON)
+    [known, waiting] = view.rows
+    assert (known.usage, waiting.usage, view.mine) == (Usage(2, 15), Usage(), Usage())
+    assert (known.devices, waiting.devices, view.total.items) == (1, 0, 2)
+    assert (view.codes_today, view.strangers_today, view.seen_this_week) == (3, 1, 1)
+    page = owner.get("/admin").text
+    assert "2 mục, 15 ký tự" in " ".join(page.split())
+    site.clock.skip(8)
+    view = site.access.overview(OWNER_PERSON)
+    assert (view.codes_today, view.seen_this_week) == (0, 0)
+    friend.get("/")
+    assert site.access.overview(OWNER_PERSON).seen_this_week == 1
+
+
+def test_the_dashboard_never_reads_what_people_wrote(site: Site) -> None:
+    owner, friend = signed_in(site, OWNER_EMAIL), with_friend(site)
+    pid = friend.post("/api/problems", json={"title": "BIMAT", "happened_now": True}).json()["id"]
+    friend.post(f"/api/problems/{pid}/events", json={"what": "BIMAT", "just_before": "BIMAT"})
+    friend.post(f"/api/problems/{pid}/map/nodes", json={"name": "BIMAT"})
+    friend.post("/api/notes", json={"body": "BIMAT", "problem_id": pid})
+    results: list[str] = []
+    asked: list[str] = []
+
+    def spy(_c: Any, cursor: Any, statement: str, _p: Any, _context: Any, _m: Any) -> None:
+        if statement.startswith("SELECT"):
+            asked.append(statement)
+        results.extend(column[0] for column in cursor.description or ())
+
+    event.listen(Engine, "after_cursor_execute", spy)
+    try:
+        page = owner.get("/admin")
+        content = len(asked)
+        site.access.census.usage()
+    finally:
+        event.remove(Engine, "after_cursor_execute", spy)
+    assert page.status_code == 200
+    assert "BIMAT" not in page.text
+    # Không chỉ trang không hiện ra: database cũng không gửi về cột nào có chữ của họ.
+    kinds = [kind for kind in database.TABLES if kind not in database.ACCOUNT_KINDS]
+    counting = asked[content:]
+    assert len(counting) == len(kinds)
+    assert all("GROUP BY" in statement for statement in counting)
+    assert all(statement in asked[:content] for statement in counting)
+    written = {c.name for kind in kinds for c in database.TABLES[kind].c} - {"id", "user_id", "seq"}
+    assert not written & set(results)
 
 
 # Dữ liệu riêng của từng người
@@ -295,6 +660,14 @@ def test_two_people_can_import_the_same_file(site: Site) -> None:
     assert len(owner.get(f"/api/problems/{pid}").json()["events"]) == 1
 
 
+def test_one_person_cannot_fill_the_database(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(database, "MAX_ROWS", 3)
+    owner, friend = signed_in(site, OWNER_EMAIL), with_friend(site)
+    answers = [owner.post("/api/notes", json={"body": "x"}).status_code for _ in range(5)]
+    assert answers == [201, 201, 201, 409, 409]
+    assert friend.post("/api/notes", json={"body": "x"}).status_code == 201
+
+
 def test_forgetting_to_say_who_is_an_error() -> None:
     with pytest.raises(LookupError):
         current_user()
@@ -329,16 +702,16 @@ def test_gmail(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSmtp)
     mailer = GmailMailer("toi@gmail.com", "abcd efgh ijkl mnop")
     assert "abcd" not in repr(mailer)
-    mailer.send_code(FRIEND, "01234567")
+    mailer.send(FRIEND, "Tiêu đề", "Mã là 01234567")
     server, login, message = FakeSmtp.seen
     assert server == ("smtp.gmail.com", 465)
     assert login == ("toi@gmail.com", "abcdefghijklmnop")
     assert message["To"] == FRIEND
-    assert "01234567" not in message["Subject"]
+    assert message["Subject"] == "Tiêu đề"
     assert "01234567" in message.get_content()
     monkeypatch.setattr(FakeSmtp, "fails", True)
     with pytest.raises(MailError):
-        mailer.send_code(FRIEND, "01234567")
+        mailer.send(FRIEND, "Tiêu đề", "Mã")
 
 
 # Cấu hình

@@ -1,5 +1,6 @@
 from collections.abc import Awaitable, Callable
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -16,9 +17,21 @@ from systhink.services.access import OWNER, Access, NotAllowedError
 from systhink.services.journal import Journal
 from systhink.services.lookup import NotFoundError
 from systhink.services.maps import Maps
+from systhink.web.admin import make_admin
 from systhink.web.api import make_api
-from systhink.web.login import COOKIE, acting_as, is_open, make_login, turn_away
+from systhink.web.limits import BodyLimit
+from systhink.web.login import (
+    COOKIE,
+    OPEN_FOLDER,
+    acting_as,
+    cookie_name,
+    is_open,
+    make_login,
+    turn_away,
+)
 from systhink.web.pages import make_pages, make_templates
+
+type Next = Callable[[Request], Awaitable[Response]]
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 SECURITY_HEADERS = {
@@ -27,18 +40,22 @@ SECURITY_HEADERS = {
     "form-action 'self'; frame-ancestors 'none'",
     "x-content-type-options": "nosniff",
     "referrer-policy": "same-origin",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "permissions-policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
 }
+# Trình duyệt chỉ mở tên miền này bằng HTTPS trong một năm tới.
+ONLY_HTTPS = {"strict-transport-security": "max-age=31536000"}
 
 
-async def guard(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-    """Chặn trang web khác gửi form ghi dữ liệu vào app đang chạy trên máy người dùng."""
-    site = request.headers.get("sec-fetch-site", "none")
-    if request.method not in SAFE_METHODS and site not in {"same-origin", "none"}:
-        return Response("Yêu cầu từ trang khác bị từ chối.", status_code=403)
-    response = await call_next(request)
-    if not request.url.path.startswith("/docs"):
-        response.headers.update(SECURITY_HEADERS)
-    return response
+def from_another_site(request: Request) -> bool:
+    site = request.headers.get("sec-fetch-site")
+    if site is not None:
+        return site not in {"same-origin", "none"}
+    # Trình duyệt cũ không gửi sec-fetch-site nhưng vẫn gửi origin khi POST. Công cụ dòng lệnh
+    # không gửi cả hai, và cũng không tự kèm cookie của ai.
+    origin = request.headers.get("origin")
+    return origin is not None and urlsplit(origin).netloc != request.headers.get("host")
 
 
 def _wants_json(request: Request) -> bool:
@@ -56,30 +73,36 @@ def _error_page(message: str, status: int) -> HTMLResponse:
 
 
 def create_app(
-    journal: Journal, allowed_hosts: list[str], access: Access | None = None, *, https: bool = False
+    journal: Journal,
+    allowed_hosts: list[str],
+    access: Access | None = None,
+    *,
+    https: bool = False,
+    ip_header: str | None = None,
 ) -> FastAPI:
-    """Không có access thì app không đòi đăng nhập, chỉ hợp khi chạy trên máy của bạn."""
-    app = FastAPI(title="systhink", version="0.1.0")
+    """Không có access thì app không đòi đăng nhập, chỉ hợp khi chạy trên máy của bạn.
+
+    ip_header: header mà máy chủ đứng trước ghi IP thật vào. Chỉ đặt khi khách không tự ghi được.
+    """
+    # Trang /docs tải script từ nơi khác, nên không có mặt ở bản mở ra Internet.
+    schema = "/openapi.json" if access is None else None
+    app = FastAPI(title="systhink", version="0.1.0", openapi_url=schema)
     templates = make_templates(journal)
     if access is None:
 
         @app.middleware("http")
-        async def everyone_is_the_owner(
-            request: Request, call_next: Callable[[Request], Awaitable[Response]]
-        ) -> Response:
+        async def everyone_is_the_owner(request: Request, call_next: Next) -> Response:
             with acting_as(OWNER):
                 return await call_next(request)
 
     else:
-        keeper = access
+        keeper, cookie = access, cookie_name(COOKIE, secure=https)
 
         @app.middleware("http")
-        async def require_login(
-            request: Request, call_next: Callable[[Request], Awaitable[Response]]
-        ) -> Response:
+        async def require_login(request: Request, call_next: Next) -> Response:
             if is_open(request.url.path):
                 return await call_next(request)
-            session = request.cookies.get(COOKIE, "")
+            session = request.cookies.get(cookie, "")
             person = await run_in_threadpool(keeper.person_of, session)
             if person is None:
                 return turn_away(request)
@@ -87,9 +110,25 @@ def create_app(
             with acting_as(person.user_id):
                 return await call_next(request)
 
-        app.include_router(make_login(access, templates, secure=https))
+        app.include_router(make_login(access, templates, secure=https, ip_header=ip_header))
+        app.include_router(make_admin(access, templates))
+
     # Thêm sau nên nằm ngoài: trang đăng nhập cũng được bảo vệ khỏi form của trang khác.
-    app.middleware("http")(guard)
+    @app.middleware("http")
+    async def guard(request: Request, call_next: Next) -> Response:
+        if request.method not in SAFE_METHODS and from_another_site(request):
+            return Response("Yêu cầu từ trang khác bị từ chối.", status_code=403)
+        response = await call_next(request)
+        if not (access is None and request.url.path.startswith("/docs")):
+            response.headers.update(SECURITY_HEADERS)
+        if https:
+            response.headers.update(ONLY_HTTPS)
+        if not request.url.path.startswith(OPEN_FOLDER):
+            # Không để trình duyệt hay máy trung gian giữ bản sao trang có ghi chú.
+            response.headers["cache-control"] = "no-store"
+        return response
+
+    app.add_middleware(BodyLimit)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 

@@ -12,7 +12,7 @@ docker compose up --build
 
 Mở http://127.0.0.1:8000. Dữ liệu nằm trong volume `systhink-data`, không nằm trong repo. Trang Dữ liệu cho tải bản JSON để sao lưu, và nhập lại vào một app đang trống. Ngày "hôm nay" tính theo `SYSTHINK_TZ`, mặc định `Asia/Ho_Chi_Minh`.
 
-Trên máy của bạn, app không đòi đăng nhập và chỉ nghe ở 127.0.0.1. Muốn mở từ điện thoại hoặc nơi khác thì làm theo [docs/vercel.md](docs/vercel.md) (không phải nuôi máy chủ) hoặc [docs/deploy.md](docs/deploy.md) (máy ảo của bạn). Ở đó, mọi người đăng nhập bằng mã gửi qua email, mỗi người có dữ liệu riêng, và chỉ chủ app thêm hoặc xóa được email. App từ chối khởi động nếu mở ra ngoài mà chưa đặt đủ phần đăng nhập.
+Trên máy của bạn, app không đòi đăng nhập và chỉ nghe ở 127.0.0.1. Muốn mở từ điện thoại hoặc nơi khác thì làm theo [docs/vercel.md](docs/vercel.md) (không phải nuôi máy chủ) hoặc [docs/deploy.md](docs/deploy.md) (máy ảo của bạn). Ở đó, mọi người đăng nhập bằng mã gửi qua email, mỗi người có dữ liệu riêng. Người mới tự đăng ký bằng email rồi chờ chủ app duyệt, hoặc vào thẳng nếu chủ app cho phép. App từ chối khởi động nếu mở ra ngoài mà chưa đặt đủ phần đăng nhập.
 
 ## Sao lưu và khôi phục
 

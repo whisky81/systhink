@@ -17,17 +17,12 @@ class GmailMailer:
     host: str = "smtp.gmail.com"
     port: int = 465
 
-    def send_code(self, email: str, code: str) -> None:
+    def send(self, email: str, subject: str, text: str) -> None:
         message = EmailMessage()
-        # Không để mã trong tiêu đề: tiêu đề hiện trên màn hình khóa của điện thoại.
-        message["Subject"] = "Mã đăng nhập systhink"
+        message["Subject"] = subject
         message["From"] = f"systhink <{self.address}>"
         message["To"] = email
-        message.set_content(
-            f"Mã đăng nhập của bạn là: {code}\n\n"
-            "Mã dùng được một lần, trong 10 phút, trên đúng trình duyệt đã xin mã.\n"
-            "Nếu bạn không xin mã này thì bỏ qua thư. Đừng gửi mã cho ai.\n"
-        )
+        message.set_content(text)
         try:
             with smtplib.SMTP_SSL(
                 self.host, self.port, timeout=TIMEOUT_SECONDS, context=ssl.create_default_context()

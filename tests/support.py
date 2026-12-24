@@ -1,6 +1,7 @@
 """Bản thay thế có kết quả cố định cho đồng hồ, ID và database."""
 
 import os
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
@@ -12,7 +13,7 @@ from alembic.config import Config
 from fastapi import FastAPI
 from sqlalchemy import Engine, create_engine, text
 
-from systhink.adapters.database import SqlStore, make_engine
+from systhink.adapters.database import SqlCensus, SqlStore, make_engine
 from systhink.ports import MailError
 from systhink.services.access import ACCOUNTS, MIN_SECRET, OWNER, Access
 from systhink.services.journal import Journal
@@ -90,12 +91,16 @@ def build_test_app(db: Path, clock: FakeClock | None = None) -> FastAPI:
 @dataclass
 class FakeMailer:
     sent: list[tuple[str, str]] = field(default_factory=list)
+    notices: list[tuple[str, str]] = field(default_factory=list)
     broken: bool = False
 
-    def send_code(self, email: str, code: str) -> None:
+    def send(self, email: str, subject: str, text: str) -> None:
         if self.broken:
             raise MailError("Không gửi được thư.")
-        self.sent.append((email, code))
+        if code := re.search(r"\b\d{8}\b", text):
+            self.sent.append((email, code[0]))
+        else:
+            self.notices.append((email, subject))
 
 
 @dataclass
@@ -108,19 +113,21 @@ class Site:
     mailer: FakeMailer
 
 
-def build_site(db: Path) -> Site:
+def build_site(db: Path, *, ip_header: str | None = None) -> Site:
     command.upgrade(alembic_config(db), "head")
     engine, clock, ids, mailer = tracked_engine(db), FakeClock(), SequentialIds(), FakeMailer()
-    codes = SequentialIds()
+    codes, tokens = SequentialIds(), SequentialIds()
     access = Access(
         store=SqlStore(engine, lambda: ACCOUNTS),
+        census=SqlCensus(engine),
         clock=clock,
         ids=ids,
         mailer=mailer,
         new_code=lambda: codes.new_id().removeprefix("id-").zfill(8),
+        new_token=lambda: f"token-{tokens.new_id()}",
         owner_email=OWNER_EMAIL,
         secret="x" * MIN_SECRET,
     )
     journal = Journal(SqlStore(engine, current_user), clock, ids, ZoneInfo("Asia/Ho_Chi_Minh"))
-    app = create_app(journal, ["testserver"], access, https=True)
+    app = create_app(journal, ["testserver"], access, https=True, ip_header=ip_header)
     return Site(app, access, clock, mailer)

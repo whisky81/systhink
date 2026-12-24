@@ -9,16 +9,14 @@ import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
 
 import httpx2
 
-from systhink.adapters.system import SystemClock
-from systhink.services.access import OWNER, Access, Person
-from systhink.web.login import COOKIE
+from systhink.web.login import COOKIE, cookie_name
 
 ROOT = Path(__file__).parents[2]
 OWNER_EMAIL, SECRET = "chu@example.com", "e2e" * 11
+SESSION_COOKIE = cookie_name(COOKIE, secure=True)
 SETTINGS = {
     "COMPOSE_FILE": "compose.yaml:compose.cloud.yaml",
     # Với tên localhost, Caddy tự ký chứng chỉ thay vì xin Let's Encrypt.
@@ -33,11 +31,16 @@ SETTINGS = {
 }
 
 
-def owner_session() -> str:
-    """Gate không gửi email thật, nên tự ký phiên bằng đúng khóa của máy chủ."""
-    unused: Any = None
-    access = Access(unused, SystemClock(), unused, unused, unused, OWNER_EMAIL, SECRET)
-    return access.session_for(Person(OWNER, OWNER_EMAIL))
+# Gate không gửi email thật, nên mở phiên thẳng trong database, đúng chỗ app mở sau khi nhận mã.
+OPEN_SESSION = """
+import os
+from systhink.adapters.database import make_engine
+from systhink.services.access import OWNER
+from systhink.web.main import database_of, make_access
+access = make_access(os.environ, make_engine(database_of(os.environ)))
+with access.store.transaction() as tx:
+    print(access._open(tx, OWNER, access.owner_email, "gate"))
+"""
 
 
 class Machine:
@@ -58,6 +61,9 @@ class Machine:
 
     def tool(self, *arguments: str) -> str:
         return self.compose("exec", "-T", "backup", "python", "-m", "systhink.tools", *arguments)
+
+    def owner_session(self) -> str:
+        return self.compose("exec", "-T", "app", "python", "-c", OPEN_SESSION)
 
     def port(self, inside: int) -> str:
         return self.compose("port", "web", str(inside)).rpartition(":")[2]
@@ -96,7 +102,8 @@ def test_restore_on_a_clean_machine(tmp_path: Path) -> None:
 
         with old.visitor() as visitor:
             assert visitor.get("/").headers["location"] == "/login"
-            visitor.cookies.set(COOKIE, owner_session())
+            session = old.owner_session()
+            visitor.cookies.set(SESSION_COOKIE, session)
             assert visitor.post("/problems", data={"title": "Mang sang máy mới"}).status_code == 303
             exported = visitor.get("/data/systhink.json").text
         backup = old.tool("backup")
@@ -105,6 +112,7 @@ def test_restore_on_a_clean_machine(tmp_path: Path) -> None:
     with machine("moi") as new, new.visitor() as visitor:
         new.compose("cp", str(tmp_path / "backup.db"), "backup:/backups/backup.db")
         new.tool("restore", "/backups/backup.db")
-        visitor.cookies.set(COOKIE, owner_session())
+        # Phiên nằm trong bản sao lưu, và khóa bí mật không đổi, nên không ai phải đăng nhập lại.
+        visitor.cookies.set(SESSION_COOKIE, session)
         assert "Mang sang máy mới" in visitor.get("/").text
         assert visitor.get("/data/systhink.json").text == exported

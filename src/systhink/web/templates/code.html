@@ -3,10 +3,11 @@
 {% block nav %}{% endblock %}
 {% block main %}
 <h1>Nhập mã trong email</h1>
-<p>Nếu email của bạn được phép vào, một mã 8 số đã được gửi tới đó. Hãy xem cả mục Spam.</p>
+<p>Mở hộp thư của bạn và tìm thư “Mã đăng nhập systhink”. Hãy xem cả mục Spam.</p>
 <form class="card" method="post" action="/login/code" hx-boost="false">
-  <label>Mã 8 số <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus></label>
+  <label>Mã 8 số <input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus></label>
   <button>Vào</button>
 </form>
-<p class="meta">Mã sống 10 phút, thử sai tối đa 5 lần, và mỗi giờ chỉ gửi 5 mã. <a href="/login">Xin mã khác</a></p>
+<p class="meta">Mã dùng được một lần, trong 10 phút, trên đúng trình duyệt này. Không ai của systhink hỏi mã của bạn.</p>
+<p>Không thấy thư? <a href="/login">Xin mã khác</a>. Mỗi giờ chỉ có vài mã, và email bị khóa thì không nhận được.</p>
 {% endblock %}

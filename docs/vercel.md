@@ -25,7 +25,7 @@ App gửi mã đăng nhập bằng chính Gmail của bạn.
 
 | Tên | Giá trị |
 | --- | --- |
-| `SYSTHINK_OWNER_EMAIL` | Email của chủ app. Chỉ người này thêm và xóa được email khác |
+| `SYSTHINK_OWNER_EMAIL` | Email của chủ app (admin). Chỉ người này duyệt, thêm và khóa được người khác |
 | `SYSTHINK_SECRET` | Chuỗi ngẫu nhiên từ 32 ký tự, ví dụ kết quả của `openssl rand -hex 32` |
 | `SYSTHINK_GMAIL` | Địa chỉ Gmail ở bước 1 |
 | `SYSTHINK_GMAIL_APP_PASSWORD` | 16 ký tự ở bước 1 |
@@ -45,9 +45,17 @@ Mỗi lần build, Vercel chạy migration rồi thử khởi động app. Một
 ## 4. Đăng nhập và thêm người
 
 1. Mở tên miền `….vercel.app`, nhập email chủ app, lấy mã trong hộp thư. Lần đầu hãy xem cả mục Spam.
-2. Vào **Dữ liệu → Quản lý người dùng** để thêm hoặc xóa email.
+2. Vào **Quản trị** để chọn cách nhận người mới:
 
-Mỗi người có dữ liệu riêng. Xóa quyền một người thì họ bị đăng xuất ngay, còn dữ liệu được giữ lại. Muốn mang ghi chú từ máy cá nhân lên: tải JSON ở trang Dữ liệu, rồi nhập vào tài khoản còn trống.
+| Chế độ | Người lạ nhập email thì |
+| --- | --- |
+| **Chờ tôi duyệt** (mặc định) | Nhận mã, nhập đúng mã rồi nằm trong danh sách chờ. Bạn nhận một email báo, và họ nhận một email khi được duyệt |
+| **Cho vào luôn** | Nhập đúng mã là dùng được ngay |
+| **Không nhận** | Không nhận được gì. Chỉ email bạn tự thêm mới vào được |
+
+Trang Quản trị cho thấy ai đang dùng, lần dùng gần nhất, số thiết bị, số mục và số ký tự họ lưu. Nó **chỉ đếm**: câu truy vấn không kéo về cột nào có nội dung, và gate có test cho điều đó.
+
+Mỗi người có dữ liệu riêng. Khóa một người thì họ bị đăng xuất ngay, còn dữ liệu được giữ lại. Muốn mang ghi chú từ máy cá nhân lên: tải JSON ở trang Dữ liệu, rồi nhập vào tài khoản còn trống.
 
 ## Khi có lỗi
 
@@ -56,7 +64,22 @@ Mỗi người có dữ liệu riêng. Xóa quyền một người thì họ b�
 | Build đỏ, "còn thiếu: …" | Chưa đặt đủ bốn biến ở bước 2, hoặc đặt sai môi trường |
 | Trang báo "Invalid host header" | Tên miền riêng chưa được khai. Thêm biến `SYSTHINK_HOSTS` bằng tên miền đó rồi redeploy |
 | "Không gửi được thư" | Mật khẩu ứng dụng sai hoặc đã bị thu hồi |
-| Không báo lỗi nhưng không có thư | Email chưa được thêm, hoặc đã xin quá 5 mã trong một giờ. App cố ý không nói rõ, để người lạ không dò được ai có tài khoản |
+| Không báo lỗi nhưng không có thư | Đã xin quá 5 mã trong một giờ, email bị khóa, hoặc hôm đó đã quá nhiều người lạ xin mã. App cố ý không nói rõ, để người lạ không dò được ai có tài khoản |
+
+## Đăng nhập kiểu này an toàn đến đâu
+
+Mã 8 số gửi qua Gmail, không phải nút "Đăng nhập với Google". App tin rằng **ai đọc được hộp thư thì đúng là chủ của nó**, nên an toàn ngang với hộp thư. Hãy bật xác minh 2 bước cho email của chủ app.
+
+| Kẻ tấn công thử | App làm gì |
+| --- | --- |
+| Đoán mã | 8 chữ số, sai 5 lần là mã chết, sống 10 phút, dùng một lần |
+| Lấy trộm mã | Mã chỉ dùng được trên trình duyệt đã xin nó. Nhưng trang giả vẫn có thể xin mã thay bạn rồi lừa bạn đọc mã, nên đừng nhập mã ở tên miền khác |
+| Lấy trộm cookie | JavaScript không đọc được cookie, và nó chỉ đi qua HTTPS. Trang Tài khoản cho đăng xuất từng thiết bị |
+| Dò xem ai có tài khoản | Mọi email nhận cùng một câu trả lời |
+| Bắt app gửi thư rác | Mỗi giờ 5 mã cho một email từ một mạng, 15 mã cho một email, 20 mã từ một mạng. Người lạ có tổng 60 mã mỗi ngày, nên không dùng hết hạn mức Gmail của người đã có tài khoản |
+| Đọc trộm database | Mã và phiên chỉ có ở dạng chữ ký. **Nhưng ghi chú thì đọc được**, vì app không mã hóa nội dung |
+
+Những gì app không chặn được: Gmail của bạn bị chiếm, mật khẩu database bị lộ, tài khoản Vercel hay GitHub bị chiếm. Hãy bật xác minh 2 bước ở cả bốn nơi.
 
 ## Sao lưu
 
