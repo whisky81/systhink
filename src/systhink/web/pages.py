@@ -5,15 +5,16 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import Response
 from fastapi.templating import Jinja2Templates
-from markupsafe import Markup
+from markupsafe import Markup, escape
 from pydantic import TypeAdapter, ValidationError
 
 from systhink.content.lessons import HOOKS, PARTS
 from systhink.domain.bottleneck import find_bottleneck, parse_steps
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import Level, Outcome
+from systhink.domain.language import WORLD
 from systhink.domain.note import LESSONS
 from systhink.domain.simulation import MAX_MONEY, TOM, Scenario, compare
 from systhink.domain.snapshot import Snapshot
@@ -38,10 +39,11 @@ from systhink.web.export import to_markdown
 from systhink.web.login import is_guest
 from systhink.web.markdown import Find, render
 from systhink.web.names import LEVELS, LOOPS, OUTCOMES, RELATIONS
-from systhink.web.respond import act
+from systhink.web.respond import act, go
 from systhink.web.vault import Upload, pack, unpack
 from systhink.words import (
     LANGUAGES,
+    book,
     day,
     language,
     local,
@@ -60,7 +62,10 @@ _SNAPSHOT = TypeAdapter(Snapshot)
 
 def words(message: str, /, **values: object) -> Markup:
     """Câu viết sẵn trong app nên được phép có thẻ HTML. Giá trị điền vào thì luôn thoát ký tự."""
-    text = Markup(sentence(message, values))  # noqa: S704
+    if message not in book(WORLD):
+        # Không phải câu của app thì có thể là chữ người dùng gõ.
+        return escape(message)
+    text = Markup(sentence(message, values))  # noqa: S704 (câu của app, vừa kiểm ở trên)
     return text.format(**{name: local(value) for name, value in values.items()}) if values else text
 
 
@@ -195,12 +200,12 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
     @pages.post("/problems/{problem_id}/events/{event_id}/delete")
     def delete_event(problem_id: str, event_id: str) -> Response:
         journal.delete_event(event_id)
-        return RedirectResponse(f"/problems/{problem_id}#su-kien", status_code=303)
+        return go(f"/problems/{problem_id}#su-kien")
 
     @pages.post("/problems/{problem_id}/purpose")
     def set_purpose(problem_id: str, purpose: Annotated[Text, Form()] = "") -> Response:
         journal.set_purpose(problem_id, purpose)
-        return RedirectResponse(f"/problems/{problem_id}", status_code=303)
+        return go(f"/problems/{problem_id}")
 
     @pages.post("/problems/{problem_id}/close")
     def close_problem(request: Request, problem_id: str) -> Response:
@@ -213,7 +218,7 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
     @pages.post("/problems/{problem_id}/delete")
     def delete_problem(problem_id: str) -> Response:
         journal.delete_problem(problem_id)
-        return RedirectResponse("/", status_code=303)
+        return go("/")
 
     @pages.post("/problems/{problem_id}/changes")
     def start_change(  # noqa: PLR0913, PLR0917
@@ -280,7 +285,7 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
     @pages.post("/problems/{problem_id}/quick-fixes/{use_id}/delete")
     def delete_quick_fix(problem_id: str, use_id: str) -> Response:
         journal.delete_quick_fix(use_id)
-        return RedirectResponse(f"/problems/{problem_id}#sua-nhanh", status_code=303)
+        return go(f"/problems/{problem_id}#sua-nhanh")
 
     # Mô phỏng
 

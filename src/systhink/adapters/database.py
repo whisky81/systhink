@@ -26,9 +26,11 @@ from sqlalchemy import (
     create_engine,
     delete,
     event,
+    false,
     func,
     insert,
     literal,
+    make_url,
     select,
     update,
 )
@@ -88,6 +90,7 @@ class EnumValue(TypeDecorator[Enum]):
 
 metadata = MetaData()
 READING = "systhink_reading"
+THIS_MACHINE = {None, "", "127.0.0.1", "localhost", "::1"}
 # Chặn một tài khoản làm đầy database của mọi người. Dùng bình thường nhiều năm vẫn chưa tới.
 MAX_ROWS = 5_000
 # Mỗi loại dữ liệu. Khoảng 5 triệu chữ, hơn mười lần một cuốn tiểu thuyết dài.
@@ -234,6 +237,7 @@ TABLES: Mapping[type[Any], Table] = {
         Column("signature", String(64), nullable=False),
         Column("sent_at", UtcDateTime, nullable=False),
         Column("attempts", Integer, nullable=False),
+        Column("used", Boolean, nullable=False, server_default=false()),
     ),
     LoginSession: _table(
         "login_session",
@@ -269,9 +273,12 @@ def make_engine(target: Path | str) -> Engine:
     """Path là file SQLite trên máy này. Chuỗi là địa chỉ Postgres."""
     if isinstance(target, Path):
         return _sqlite_engine(target)
-    address = target.replace("postgres://", "postgresql://", 1)
+    address = make_url(target.replace("postgres://", "postgresql://", 1))
+    if address.host not in THIS_MACHINE and "sslmode" not in address.query:
+        # Không ghi gì thì Postgres lặng lẽ chấp nhận cả đường truyền không mã hóa.
+        address = address.update_query_dict({"sslmode": "require"})
     return create_engine(
-        address.replace("postgresql://", "postgresql+psycopg://", 1),
+        address.set(drivername="postgresql+psycopg"),
         # Kết nối cũ có thể đã bị cắt trong lúc máy chủ serverless ngủ.
         pool_pre_ping=True,
         pool_recycle=240,

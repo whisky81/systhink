@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import Response
 from fastapi.templating import Jinja2Templates
 
 from systhink.domain.causal import Loop
@@ -15,7 +15,7 @@ from systhink.services.journal import Journal, NoteDraft
 from systhink.services.lookup import NotFoundError
 from systhink.services.maps import Maps, MapView
 from systhink.web.api import NodeName, NoteBody
-from systhink.web.respond import act
+from systhink.web.respond import act, go
 
 
 def make_systems(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIRouter:
@@ -80,12 +80,12 @@ def make_systems(journal: Journal, maps: Maps, templates: Jinja2Templates) -> AP
             lambda **extra: listing(request, form={"title": title}, **extra),
         )
         if made:
-            return RedirectResponse(f"/problems/{made[0]}/map", status_code=303)
+            return go(f"/problems/{made[0]}/map")
         return answer
 
     @pages.post("/example")
     def example() -> Response:
-        return RedirectResponse(f"/problems/{open_example(journal, maps).id}", status_code=303)
+        return go(f"/problems/{open_example(journal, maps).id}")
 
     @pages.get("/problems/{problem_id}/map")
     def show_map(request: Request, problem_id: str, loop: str = "", node: str = "") -> Response:

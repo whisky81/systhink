@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Việc ban đêm: explore | mutation | audit. Xem .github/workflows/nightly.yml.
+# Việc ban đêm: explore | repeatable | mutation | audit. Xem .github/workflows/nightly.yml.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,6 +18,8 @@ explore() {
   done
 }
 
+repeatable() { scripts/check_repeatable.sh; }
+
 mutation() {
   uv run --locked --group nightly mutmut run
   uv run --locked --group nightly mutmut results
@@ -33,6 +35,6 @@ audit() {
 }
 
 case "${1:-}" in
-  explore | mutation | audit) "$1" ;;
-  *) echo "Dùng: scripts/nightly.sh explore|mutation|audit" >&2; exit 2 ;;
+  explore | repeatable | mutation | audit) "$1" ;;
+  *) echo "Dùng: scripts/nightly.sh explore|repeatable|mutation|audit" >&2; exit 2 ;;
 esac

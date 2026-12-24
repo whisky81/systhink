@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
 jobs:
   night:
     runs-on: ubuntu-24.04
@@ -17,16 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: explore
-            run: scripts/nightly.sh explore
-          - name: repeatable
-            run: scripts/check_repeatable.sh
-          - name: mutation
-            run: scripts/nightly.sh mutation
-          - name: audit
-            run: scripts/nightly.sh audit
-    name: ${{ matrix.name }}
+        work: [explore, repeatable, mutation, audit]
+    name: ${{ matrix.work }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,4 +30,6 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.11.32"
-      - run: ${{ matrix.run }}
+      - run: scripts/nightly.sh "$WORK"
+        env:
+          WORK: ${{ matrix.work }}

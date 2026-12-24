@@ -1,7 +1,7 @@
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from systhink.domain.errors import RuleViolationError
@@ -13,7 +13,7 @@ from systhink.services.maps import Maps
 from systhink.services.notebook import FOUND, SHOWN, Notebook
 from systhink.web.api import MAX_NOTE, Lesson, NoteBody
 from systhink.web.markdown import render
-from systhink.web.respond import act
+from systhink.web.respond import act, go
 from systhink.words import tell
 
 MAX_QUERY = 200
@@ -58,7 +58,7 @@ def make_notebook(  # noqa: PLR0915
 
     @pages.get("/notes/search")
     def leave_search() -> Response:
-        return RedirectResponse("/notes", status_code=303)
+        return go("/notes")
 
     @pages.post("/notes")
     def write_note(  # noqa: PLR0913, PLR0917
@@ -80,7 +80,7 @@ def make_notebook(  # noqa: PLR0915
             goto = f"/problems/{problem_id}#ghi-chu"
         elif stay and lesson:
             goto = f"/lessons/{lesson}#ghi-chu"
-        return RedirectResponse(goto, status_code=303)
+        return go(goto)
 
     @pages.get("/notes/new")
     def new_note(request: Request, link: str = "") -> Response:
@@ -99,7 +99,7 @@ def make_notebook(  # noqa: PLR0915
 
     @pages.post("/notes/today")
     def today() -> Response:
-        return RedirectResponse(f"/notes/{notebook.open_today().id}/edit", status_code=303)
+        return go(f"/notes/{notebook.open_today().id}/edit")
 
     @pages.post("/notes/find")
     def find(
@@ -152,7 +152,7 @@ def make_notebook(  # noqa: PLR0915
     @pages.post("/notes/{note_id}/pins/{pin_id}/delete")
     def unpin(note_id: str, pin_id: str) -> Response:
         maps.unpin(pin_id)
-        return RedirectResponse(f"/notes/{note_id}#gan", status_code=303)
+        return go(f"/notes/{note_id}#gan")
 
     @pages.get("/notes/{note_id}/peek")
     def peek(request: Request, note_id: str) -> Response:
@@ -178,12 +178,12 @@ def make_notebook(  # noqa: PLR0915
         except (RuleViolationError, InvalidTitleError) as reason:
             values = {"title": title, "body": body, "lesson": lesson}
             return editor(request, note_id, 409, error=tell(reason), **values)
-        return RedirectResponse(f"/notes/{note_id}", status_code=303)
+        return go(f"/notes/{note_id}")
 
     @pages.post("/notes/{note_id}/delete")
     def delete_note(note_id: str) -> Response:
         journal.delete_note(note_id)
-        return RedirectResponse("/notes", status_code=303)
+        return go("/notes")
 
     return pages
 
