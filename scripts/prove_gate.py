@@ -85,15 +85,15 @@ FAULTS = [
         "đọc được danh sách của người khác",
         "integration",
         f"{SRC}/adapters/database.py",
-        "select(*_columns(kind)).where(table.c.user_id == self._user_id)",
-        "select(*_columns(kind))",
+        'chosen.where(table.c.user_id == bindparam("user_id"))',
+        "chosen",
         "test_nobody_can_reach_the_data_of_another",
     ),
     Fault(
         "mở được một mục của người khác khi biết mã",
         "integration",
         f"{SRC}/adapters/database.py",
-        "return table.c.user_id == self._user_id, table.c.id == entity_id",
+        "return table.c.user_id == self._user(), table.c.id == entity_id",
         "return (table.c.id == entity_id,)",
         "test_nobody_can_reach_the_data_of_another",
     ),
@@ -125,8 +125,8 @@ FAULTS = [
         "một người chiếm hết chỗ lưu",
         "integration",
         f"{SRC}/adapters/database.py",
-        "            mine.check_room()\n",
-        "",
+        "mine.check_room()",
+        "pass",
         "test_one_person_cannot_fill_the_disk",
     ),
     Fault(
@@ -232,8 +232,8 @@ FAULTS = [
         "trang quản trị kéo nội dung của người khác về",
         "integration",
         f"{SRC}/adapters/database.py",
-        "counts = func.count(), _characters(table)",
-        "counts = func.count(), func.max(table.c[-1]).label(table.c[-1].name)",
+        '_characters(table).label("size")',
+        'func.max(table.c[-1]).label("size")',
         "test_the_dashboard_never_reads_what_people_wrote",
     ),
     Fault(
@@ -279,8 +279,8 @@ FAULTS = [
     Fault(
         "bấm vào gợi ý mà không nối được",
         "e2e",
-        f"{SRC}/web/static/notes.js",
-        "if (title) complete(title);",
+        f"{SRC}/web/static/writer.js",
+        "if (title) connect(areaOf(title), title.dataset.title);",
         "if (title) title.blur();",
         "test_link_two_notes",
     ),
@@ -353,8 +353,8 @@ FAULTS = [
         "sai thứ tự danh sách",
         "integration",
         f"{SRC}/adapters/database.py",
-        "query.order_by(table.c.seq)",
-        "query.order_by(table.c.seq.desc())",
+        "order_by(whole.c.place, whole.c.seq)",
+        "order_by(whole.c.place, whole.c.seq.desc())",
         "test_list_is_newest_first",
     ),
     Fault(
@@ -381,6 +381,38 @@ FAULTS = [
         '"BEGIN IMMEDIATE"',
         '"BEGIN"',
         "test_the_second_request_waits_for_the_first",
+    ),
+    Fault(
+        "một trang hỏi database nhiều lần",
+        "integration",
+        f"{SRC}/adapters/database.py",
+        "        if seen is None:\n",
+        "        if seen is None or seen is not None:\n",
+        "test_every_page_asks_the_database_twice_at_most",
+    ),
+    Fault(
+        "đọc xong rồi mới ghi mà vẫn hiện dữ liệu cũ",
+        "integration",
+        f"{SRC}/adapters/database.py",
+        "(_seen.get() or {}).pop(user_id, None)",
+        "pass",
+        "test_a_page_never_shows_what_it_read_before_a_change",
+    ),
+    Fault(
+        "database ngủ dậy thì trang đầu tiên hỏng",
+        "integration",
+        f"{SRC}/adapters/database.py",
+        "        if not error.connection_invalidated:\n",
+        "        if error is not None:\n",
+        "test_a_connection_that_died_overnight_is_not_an_error",
+    ),
+    Fault(
+        "mỗi câu đọc trên Postgres kèm một BEGIN và một COMMIT",
+        "postgres",
+        f"{SRC}/adapters/database.py",
+        'engine.execution_options(isolation_level="AUTOCOMMIT")',
+        "engine.execution_options()",
+        "test_every_page_asks_the_database_twice_at_most",
     ),
     Fault(
         "nhập lại bị mất dữ liệu",
@@ -520,11 +552,67 @@ FAULTS = [
     ),
     Fault(
         "bản dịch dài đẩy trang rộng quá màn hình",
-        "e2e",
+        "screens:de",
         f"{SRC}/web/static/app.css",
-        "button, .button { white-space: normal; }",
-        "",
-        "test_every_language_fits_a_small_phone",
+        "line-height: 1.4; text-align: center; text-wrap: balance;",
+        "line-height: 1.4; text-align: center; white-space: nowrap;",
+        "test_every_screen_looks_right",
+    ),
+    Fault(
+        "xóa một ghi chú thì bị đưa đi chỗ khác",
+        "integration",
+        f"{SRC}/web/notebook.py",
+        'go(here if here and note_id not in here else "/notes")',
+        'go("/notes")',
+        "test_deleting_leaves_you_where_you_were",
+    ),
+    Fault(
+        "xóa ghi chú cuối cùng của một trang thì thấy trang trống",
+        "integration",
+        f"{SRC}/services/notebook.py",
+        "whole.pages))",
+        "whole.pages + 1))",
+        "test_long_lists_are_split_into_pages",
+    ),
+    Fault(
+        "trang nháy lên màu cũ trước khi hiện màu người dùng chọn",
+        "e2e",
+        f"{SRC}/web/templates/base.html",
+        '<script src="{{ STATIC }}/theme.js"></script>',
+        '<script src="{{ STATIC }}/theme.js" type="module"></script>',
+        "test_colours_are_there_from_the_first_moment",
+    ),
+    Fault(
+        "danh sách ghi chú để nối nằm lệch khỏi chỗ đang gõ",
+        "e2e",
+        f"{SRC}/web/static/writer.js",
+        "const y = line + mark.offsetHeight + 4",
+        "const y = 4",
+        "test_the_list_opens_right_where_you_type",
+    ),
+    Fault(
+        "chuyển database mà đánh rơi dữ liệu",
+        "integration",
+        f"{SRC}/adapters/moving.py",
+        "if old != new:",
+        "if new is not None and old != new:",
+        "test_a_copy_that_differs_is_undone",
+    ),
+    Fault(
+        "chuyển database xong thì không viết thêm được",
+        "postgres",
+        f"{SRC}/adapters/moving.py",
+        "func.setval(last, *used.c)",
+        "func.setval(last, 1, False)",
+        "test_people_go_on_as_if_nothing_happened",
+    ),
+    Fault(
+        "chữ khó đọc khi người dùng tự chọn màu",
+        "screens:colours",
+        f"{SRC}/web/static/theme.js",
+        "[page, card], 4.6)",
+        "[page, card], 3)",
+        "test_every_screen_looks_right",
     ),
     Fault(
         "in nguyên văn chữ người dùng gõ",
@@ -683,11 +771,18 @@ def plant_and_run(fault: Fault) -> str | None:
 
 
 def lost_anchors() -> list[str]:
-    return [
-        f"{fault.name}: không còn đúng một chỗ để cấy trong {fault.file}"
-        for fault in FAULTS
-        if (ROOT / fault.file).read_text(encoding="utf-8").count(fault.old) != 1
-    ]
+    lost = []
+    for fault in FAULTS:
+        source = (ROOT / fault.file).read_text(encoding="utf-8")
+        if source.count(fault.old) != 1:
+            lost.append(f"{fault.name}: không còn đúng một chỗ để cấy trong {fault.file}")
+        elif fault.file.endswith(".py"):
+            # Lỗi cấy vào mà file không còn đọc được thì gate đỏ, nhưng chẳng chứng minh điều gì.
+            try:
+                compile(source.replace(fault.old, fault.new), fault.file, "exec")
+            except SyntaxError:
+                lost.append(f"{fault.name}: cấy xong thì {fault.file} không còn là Python")
+    return lost
 
 
 def chosen() -> list[Fault]:

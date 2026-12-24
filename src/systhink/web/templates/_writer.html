@@ -2,7 +2,9 @@
 {% macro writer(body="", rows=4, label=None) %}
 <div class="writer">
   <label>{{ label or _("Viết ghi chú") }} <textarea name="body" rows="{{ rows }}" maxlength="{{ MAX_NOTE }}" required data-wiki placeholder="{{ _("Gõ [[ để nối tới ghi chú khác, # để gắn thẻ") }}">{{ body }}</textarea></label>
+  <datalist class="known">{% for name in known_names() %}<option value="{{ name }}"></option>{% endfor %}</datalist>
   <ul class="names" aria-label="{{ _("Ghi chú để nối tới") }}" aria-live="polite"></ul>
+  <div class="near" hidden><span>{{ _("Ghi chú để nối tới") }}</span><ul></ul></div>
   <div class="tools" hidden>
     <button type="button" class="quiet" data-wrap="[[|">{{ _("Nối ghi chú") }}</button>
     <button type="button" class="quiet" data-wrap="#|">{{ _("Thẻ") }}</button>

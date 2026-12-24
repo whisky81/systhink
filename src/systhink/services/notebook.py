@@ -1,7 +1,7 @@
 """Đọc các ghi chú như một mạng: ai nhắc tới ai, thẻ nào, và đồ thị."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from systhink.domain.note import Note
 from systhink.domain.text import matches
@@ -21,8 +21,8 @@ from systhink.services.journal import Journal, NoteDraft
 from systhink.services.lookup import NotFoundError
 from systhink.words import say
 
-# Hiện nhiều hơn thì trang nặng trên điện thoại. Phần còn lại tìm bằng ô tìm.
-SHOWN = 50
+# Mỗi trang vừa một hai lần vuốt trên điện thoại.
+PER_PAGE = 10
 FOUND = 8
 
 
@@ -37,11 +37,18 @@ class NotePage:
 
 @dataclass(frozen=True, slots=True)
 class Listing:
+    """Một trang của danh sách ghi chú."""
+
     notes: Sequence[Note]
     total: int
+    page: int
     tags: tuple[Tag, ...]
     # Tên thẻ đang xem.
     tag: str = ""
+
+    @property
+    def pages(self) -> int:
+        return max(1, -(-self.total // PER_PAGE))
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,8 +65,20 @@ class Notebook:
             note, mentions_of(note, everything), graph_of(oldest_first, note), everything
         )
 
-    def listing(self, query: str = "", lesson: int | None = None, code: str = "") -> Listing:
-        """code là mã của một thẻ, xem code_of."""
+    def listing(
+        self,
+        page: int = 1,
+        *,
+        query: str = "",
+        lesson: int | None = None,
+        problem_id: str | None = None,
+        code: str = "",
+    ) -> Listing:
+        """code là mã của một thẻ, xem code_of.
+
+        Quá trang cuối thì đưa ra trang cuối. Xóa ghi chú duy nhất của một trang xong, không ai muốn
+        thấy một trang trống.
+        """
         everything = self.journal.notes()
         tag = name_from(code, everything) if code else ""
         found = [
@@ -67,9 +86,12 @@ class Notebook:
             for note in everything
             if matches(query, note.title, note.body)
             and lesson in {None, note.lesson}
+            and problem_id in {None, note.problem_id}
             and (tag == "" or (tag is not None and has_tag(note, tag)))
         ]
-        return Listing(found[:SHOWN], len(found), count_tags(everything), tag or "")
+        whole = Listing(found, len(found), 1, count_tags(everything), tag or "")
+        page = max(1, min(page, whole.pages))
+        return replace(whole, notes=found[(page - 1) * PER_PAGE : page * PER_PAGE], page=page)
 
     def name_from(self, code: str) -> str:
         return name_from(code, self.journal.notes()) or ""

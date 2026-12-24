@@ -20,8 +20,8 @@ from systhink.domain.note import LESSONS
 from systhink.domain.simulation import MAX_MONEY, TOM, Scenario, compare
 from systhink.domain.snapshot import Snapshot
 from systhink.domain.system_map import MAX_NAME, SAMPLES
-from systhink.domain.text import MAX_TITLE_LENGTH
-from systhink.domain.wiki import by_key, code_of, name_of, tags_in
+from systhink.domain.text import MAX_TITLE_LENGTH, opening
+from systhink.domain.wiki import brief, by_key, code_of, name_of, tags_in
 from systhink.services.journal import ChangePlan, Journal
 from systhink.services.lookup import NotFoundError
 from systhink.services.maps import Maps
@@ -86,11 +86,16 @@ def make_templates(journal: Journal) -> Jinja2Templates:
         known = by_key(journal.notes())
         return lambda name: known[name].id if name in known else None
 
+    def known_names() -> list[str]:
+        """Mới nhất trước."""
+        return [note.title for note in journal.notes() if note.title]
+
     templates.env.filters |= {
         "ngay": day,
         "luc": local_time,
         "gio": lambda when: f"{when.astimezone(journal.zone):%H:%M:%S}",
         "markdown": render,
+        "opening": opening,
         "so": number,
     }
     templates.env.globals |= {
@@ -100,8 +105,10 @@ def make_templates(journal: Journal) -> Jinja2Templates:
         "LANGUAGES": LANGUAGES,
         "STATIC": STATIC,
         "note_finder": note_finder,
+        "known_names": known_names,
         "is_guest": is_guest,
         "name_of": name_of,
+        "brief": brief,
         "code_of": code_of,
         "tags_in": tags_in,
         "MAX_TITLE_LENGTH": MAX_TITLE_LENGTH,
@@ -362,7 +369,7 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
                 values["error"] = tell(reason)
         if not is_guest():
             values["notes"] = journal.notes(lesson=number)
-            values["titles"] = {v.problem.id: v.problem.title for v in journal.problems()}
+            values["titles"] = journal.titles()
         return show(request, "lesson.html", number=number, **values)
 
     # Dữ liệu

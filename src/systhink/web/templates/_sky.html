@@ -1,4 +1,8 @@
-{# Bầu trời ghi chú. sky.js đọc đoạn JSON này rồi vẽ. #}
+{# Bầu trời ghi chú. sky.js đọc đoạn JSON này rồi vẽ. Chữ của từng ghi chú đi kèm trang, nên chạm vào một
+   ngôi sao là đọc được ngay, không phải chờ máy chủ. #}
 <note-sky class="night" role="region" aria-label="{{ _("Bầu trời ghi chú") }}">
   <script type="application/json">{{ sky | tojson }}</script>
+  {% set find = note_finder() %}
+  {% for note in graph.notes %}<template data-of="/notes/{{ note.id }}/peek">{{ note.body | opening | markdown(find) }}</template>
+  {% endfor %}
 </note-sky>

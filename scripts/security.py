@@ -44,11 +44,16 @@ RULES = [
         (f"{WEB}/markdown.py", f"{WEB}/pages.py"),
     ),
     Rule(
-        "SQL chỉ viết bằng SQLAlchemy trong adapters/database.py, không ghép từ chữ.",
+        "SQL chỉ viết bằng SQLAlchemy trong lớp database của adapters, không ghép từ chữ.",
         "src/*.py",
         r"exec_driver_sql|\bsqlalchemy\b|\btext\(",
         'connection.execute(text(f"SELECT {name}"))',
-        ("src/systhink/adapters/database.py", "src/systhink/adapters/backup.py", f"{WEB}/main.py"),
+        (
+            "src/systhink/adapters/database.py",
+            "src/systhink/adapters/backup.py",
+            "src/systhink/adapters/moving.py",
+            f"{WEB}/main.py",
+        ),
     ),
     Rule(
         "App không gọi ra ngoài, nên không ai nhờ nó gọi hộ được. Chỉ mail.py nói với Gmail.",

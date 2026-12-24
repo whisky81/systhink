@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        layer: [static, security, codeql, unit, integration, postgres, fuzz, e2e]
+        layer: [static, security, codeql, unit, integration, postgres, fuzz, screens, e2e]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,7 +28,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.11.32"
-      - if: matrix.layer == 'e2e'
+      - if: matrix.layer == 'e2e' || matrix.layer == 'screens'
         run: uv run --locked --group e2e playwright install --with-deps chromium
       - run: scripts/gate.sh "$LAYER"
         env:

@@ -47,7 +47,7 @@
  "Sơ chế": "Cortar",
  "Ướp": "Temperar",
  "Nướng": "Grelhar",
- "Bày món": "Montar prato",
+ "Bày món": "Montar",
  "Bưng ra": "Servir",
  "Làm lại": "Recomeçar",
  "Cả bếp: {n} suất một giờ": "Cozinha: {n} pratos por hora",
@@ -129,5 +129,7 @@
  "Điện thoại không vào phòng ngủ. Khỏi phải tranh luận mỗi tối.": "Sem celular no quarto. Acabou a discussão de toda noite com você.",
  "Mục đích": "Propósito",
  "Ngủ là việc đầu tiên của ngày mai, không phải phần còn thừa của hôm nay.": "O sono é a primeira coisa de que amanhã precisa, não o que sobra de hoje.",
- "Vấn đề: đêm nào cũng ngủ muộn. Chọn một bậc để xem cách sửa ở bậc đó.": "O problema: dormir tarde toda noite. Escolha um degrau e veja como você consertaria ali."
+ "Vấn đề: đêm nào cũng ngủ muộn. Chọn một bậc để xem cách sửa ở bậc đó.": "O problema: dormir tarde toda noite. Escolha um degrau e veja como você consertaria ali.",
+ "chưa có, vẫn nối được": "ainda não escrita, mas já dá para ligar",
+ "Gõ tên ghi chú muốn nối tới": "Digite o nome da nota que quer ligar"
 }

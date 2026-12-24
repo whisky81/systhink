@@ -8,11 +8,10 @@ from systhink.adapters.database import make_engine, metadata
 from systhink.web.main import database_of
 
 # Migration đi thẳng tới Postgres. Cổng qua PgBouncer hợp với app, không hợp với việc đổi bảng.
-# Vẫn hỏi database_of trước, để cấu hình sai thì báo bằng lời dễ hiểu ngay từ đây.
+# Cấu hình sai thì database_of báo bằng lời dễ hiểu ngay từ đây.
 target = context.config.attributes.get("database")
 if target is None:
-    target = database_of(os.environ)
-    target = os.environ.get("DATABASE_URL_UNPOOLED") or target
+    target = database_of(os.environ, direct=True)
 if isinstance(target, Path):
     target.parent.mkdir(parents=True, exist_ok=True)
 

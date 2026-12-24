@@ -14,7 +14,7 @@ def test_link_two_notes(page: Page) -> None:
     area.fill("Xem ")
     page.get_by_role("button", name="Nối ghi chú").click()
     page.keyboard.type("dich")
-    page.get_by_role("button", name="Đích đến").click()
+    page.locator(".names").get_by_role("button", name="Đích đến").click()
     expect(area).to_have_value("Xem [[Đích đến]]")
     page.get_by_role("button", name="Xem trước").click()
     expect(page.locator(".preview .wiki")).to_have_text("Đích đến")
@@ -37,6 +37,86 @@ def test_suggestions_with_the_keyboard(page: Page) -> None:
     # Không còn gợi ý thì Enter lại xuống dòng như thường.
     page.keyboard.press("Enter")
     expect(area).to_have_value("a [[Phím một]]\n")
+    # Mũi tên để đi trong danh sách, Esc để đóng nó mà không mất chữ nào.
+    page.keyboard.type("[[phim")
+    page.keyboard.press("ArrowDown")
+    expect(page.locator(".names [aria-current]")).to_contain_text("chưa có, vẫn nối được")
+    page.keyboard.press("Escape")
+    expect(page.locator(".names button")).to_have_count(0)
+    expect(area).to_have_value("a [[Phím một]]\n[[phim")
+
+
+@pytest.mark.parametrize(("width", "height"), [(360, 900), (1280, 900), (360, 640), (1280, 640)])
+def test_the_list_opens_right_where_you_type(page: Page, width: int, height: int) -> None:
+    for number in range(9):
+        write(page, f"Chỗ {width} {height} {number} " + "dài " * 20, "x")
+    page.set_viewport_size({"width": width, "height": height})
+    page.goto("/notes")
+    area, names = page.get_by_label("Viết ghi chú"), page.locator(".names")
+    area.click()
+    page.keyboard.type("Dòng đầu\n\nDòng ba, và [[")
+    expect(names.get_by_role("button")).to_have_count(8)
+    expect(names).to_be_in_viewport(ratio=0.99)
+    box, writing = names.bounding_box(), area.bounding_box()
+    assert box
+    assert writing
+    # Dòng thứ ba nằm sát đáy ô chữ. Danh sách ở ngay dưới dòng đó, hoặc ngay trên khi dưới hết chỗ.
+    line = writing["y"] + writing["height"] - 24
+    gap = box["y"] - line if box["y"] > writing["y"] else line - box["y"] - box["height"]
+    assert 0 < gap < 40
+    page.get_by_role("heading", level=1).click()
+    expect(names.get_by_role("button")).to_have_count(0)
+
+
+def test_notes_you_mention_are_offered_first(page: Page) -> None:
+    for title in ("Nợ xấu", "Nợ", "Ngủ muộn", "Tập đàn"):
+        write(page, title, "x")
+    page.goto("/notes/new")
+    area, near = page.get_by_label("Viết ghi chú"), page.locator(".near button")
+    # Chưa gõ gì thì là các ghi chú mới nhất.
+    expect(near.first).to_have_text("Tập đàn")
+    area.fill("Lại ngủ muộn, vì nợ xấu.")
+    expect(page.locator(".near .named")).to_have_text(["Ngủ muộn", "Nợ xấu"])
+    page.locator(".near .named", has_text="Nợ xấu").click()
+    expect(area).to_have_value("Lại ngủ muộn, vì [[nợ xấu]].")
+    expect(page.locator(".near .named")).to_have_text(["Ngủ muộn"])
+
+
+def test_a_note_opens_before_the_server_answers(page: Page) -> None:
+    write(page, "Đọc liền", "**Có ngay** trong lúc chờ")
+    page.goto("/notes")
+    # Máy chủ im lặng mãi, như lúc vừa ngủ dậy.
+    page.route("**/peek", lambda route: None)
+    look = page.get_by_role("dialog", name="Xem nhanh")
+    page.locator(".note").get_by_role("link", name="Đọc liền", exact=True).click()
+    expect(look.get_by_role("heading", level=2)).to_have_text("Đọc liền")
+    expect(look.locator(".prose strong")).to_have_text("Có ngay")
+    look.get_by_role("button", name="Đóng").click()
+    page.goto("/notes/graph")
+    page.locator(".star", has_text="Đọc liền").click()
+    expect(look.locator(".prose strong")).to_have_text("Có ngay")
+
+
+def test_delete_in_a_long_list_and_stay_there(page: Page) -> None:
+    for number in range(12):
+        write(page, f"Xóa bớt {number}", "x")
+    page.goto("/notes")
+    page.get_by_role("navigation", name="Các trang").get_by_role("link", name="2").click()
+    expect(page).to_have_url(re.compile(r"/notes\?page=2#danh-sach$"))
+    note = page.locator(".note").nth(1)
+    title = note.get_by_role("heading").inner_text()
+    note.get_by_role("button", name="Xóa").click()
+    asked = page.locator(".ask:popover-open")
+    expect(asked).to_contain_text(title)
+    asked.get_by_role("button", name="Để lại").click()
+    expect(asked).to_have_count(0)
+    note.get_by_role("button", name="Xóa").click()
+    before = page.evaluate("scrollY")
+    asked.get_by_role("button", name="Xóa vĩnh viễn").click()
+    expect(page.get_by_role("link", name=title, exact=True)).to_have_count(0)
+    # Vẫn ở trang hai, và màn hình không nhảy đi đâu.
+    expect(page).to_have_url(re.compile(r"/notes\?page=2"))
+    assert abs(page.evaluate("scrollY") - before) < 50
 
 
 def test_find_from_anywhere(page: Page) -> None:
@@ -72,7 +152,7 @@ def test_tap_a_star_to_read_it(page: Page, width: int) -> None:
     x, y = sky.evaluate("(it) => it.spot(it.stars[1].id)")
     sky.locator("canvas").click(position={"x": x, "y": y})
     expect(look.get_by_role("heading", level=2)).to_have_text(f"Gốc {width}")
-    expect(look.locator("strong")).to_have_text("Đọc được ngay")
+    expect(look.locator(".prose strong")).to_have_text("Đọc được ngay")
     # Đi tiếp sang ghi chú nhắc tới nó mà không rời bầu trời.
     look.get_by_role("link", name=f"Nhánh {width}").click()
     expect(look.get_by_role("heading", level=2)).to_have_text(f"Nhánh {width}")

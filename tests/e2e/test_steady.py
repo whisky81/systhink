@@ -108,7 +108,8 @@ def test_what_you_just_saved_is_on_the_screen(page: Page) -> None:
     page.goto("/lessons/5")
     page.get_by_label("Bạn thấy bài này ở đâu trong đời mình?").fill("Ở hàng xóm nhà mình")
     page.get_by_role("button", name="Lưu ghi chú").click()
-    expect(page.locator("#ghi-chu").get_by_text("Ở hàng xóm nhà mình")).to_be_in_viewport()
+    saved = page.locator("#ghi-chu").get_by_role("link", name="Ở hàng xóm nhà mình")
+    expect(saved).to_be_in_viewport()
 
 
 def test_the_chart_follows_every_number(page: Page) -> None:

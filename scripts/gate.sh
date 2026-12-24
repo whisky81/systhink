@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Gate: cùng một commit thì luôn cùng một kết quả. CI và máy bạn chạy đúng file này.
-#   scripts/gate.sh            chạy cả tám lớp
+#   scripts/gate.sh            chạy cả chín lớp
 #   scripts/gate.sh unit       chạy một lớp: static | security | codeql | unit | integration | postgres
-#                              | fuzz | e2e
+#                              | fuzz | screens | e2e
 #   scripts/gate.sh fuzz:text  chạy một phần của fuzz: requests | sequences | text | markdown | import
 #   scripts/gate.sh security:rules  chạy một phần của security: rules | tests
+#   scripts/gate.sh screens:de  soi một ngôn ngữ, hoặc screens:colours để soi mọi bộ màu
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONHASHSEED=0 TZ=UTC LC_ALL=C.UTF-8 SYSTHINK_HYPOTHESIS=gate
@@ -77,7 +78,7 @@ postgres() {
 }
 
 postgres_app() {
-  run pytest tests/integration/test_{access,journal,maps,notebook,web,simulate}.py \
+  run pytest tests/integration/test_{access,journal,maps,moving,notebook,trips,web,simulate}.py \
     --allow-hosts=127.0.0.1 --allow-unix-socket
 }
 
@@ -141,6 +142,17 @@ raw_fuzz() {
   return "$status"
 }
 
+# Mọi trạng thái của mọi trang: vừa màn hình, và đọc được dưới mọi bộ màu.
+screens() {
+  if [[ $# -gt 0 ]]; then look_at "$1"; else
+    together "look_at 1/4" "look_at 2/4" "look_at 3/4" "look_at 4/4"
+  fi
+}
+
+look_at() {
+  SYSTHINK_SCREENS="$1" run --group e2e pytest tests/e2e/test_screens.py
+}
+
 e2e() {
   local image="${SYSTHINK_IMAGE:-systhink:gate}" name="systhink-gate-$$" port status=0
   # shellcheck disable=SC2086
@@ -155,17 +167,17 @@ e2e() {
   fi
   # shellcheck disable=SC2086
   # Bản chạy trên máy chủ dùng đúng image vừa build.
-  SYSTHINK_IMAGE="$image" run --group e2e pytest tests/e2e --base-url "http://127.0.0.1:$port" ${E2E_ARGS:-} || status=$?
+  SYSTHINK_IMAGE="$image" run --group e2e pytest tests/e2e --ignore=tests/e2e/test_screens.py --base-url "http://127.0.0.1:$port" ${E2E_ARGS:-} || status=$?
   return "$status"
 }
 
 if [[ $# -eq 0 ]]; then
-  set -- static security codeql unit integration postgres fuzz e2e
+  set -- static security codeql unit integration postgres fuzz screens e2e
 fi
 for layer in "$@"; do
   case "$layer" in
-    static | security | codeql | unit | integration | postgres | fuzz | e2e) ;;
-    security:rules | security:tests) ;;
+    static | security | codeql | unit | integration | postgres | fuzz | screens | e2e) ;;
+    security:rules | security:tests | screens:*) ;;
     fuzz:requests | fuzz:sequences | fuzz:text | fuzz:markdown | fuzz:import) ;;
     *) echo "Không có lớp '$layer'." >&2; exit 2 ;;
   esac

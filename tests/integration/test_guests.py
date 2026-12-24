@@ -14,7 +14,7 @@ from systhink.domain.note import LESSONS
 from systhink.services import access as rules
 from systhink.services.access import OWNER, NotAllowedError, Person
 from systhink.web.login import GUEST_PATHS
-from systhink.web.place import Place, place_of
+from systhink.web.place import Place, address_of, place_of
 from tests.support import OWNER_EMAIL, Site, build_site
 
 FRIEND = "ban@example.com"
@@ -167,8 +167,7 @@ def test_visitors_are_counted_apart_from_people(site: Site) -> None:
 
 def test_a_visitor_cannot_be_recognised(site: Site) -> None:
     def rows() -> list[Guest]:
-        with site.access.guests.reading() as tx:
-            return list(tx.all(Guest))
+        return list(site.access.guests.all(Guest))
 
     assert here(site, "203.0.113.7", "Trình duyệt lạ") == 1
     [today] = rows()
@@ -243,6 +242,17 @@ def test_where_the_app_runs(app: str, database: str, place: Place, apart: bool) 
     found = place_of({"VERCEL_REGION": app, "DATABASE_URL": database})
     assert (found, found.apart) == (place, apart)
     assert "matkhau" not in repr(found)
+
+
+def test_the_new_database_wins() -> None:
+    old, new = NEON.format("us-east-1"), NEON.format("ap-southeast-1")
+    both = {"DATABASE_URL": old, "NEW_DATABASE_URL": new}
+    assert place_of(both).database == "ap-southeast-1"
+    assert (address_of(both), address_of(both, ""), address_of(both, "NEW_")) == (new, old, new)
+    straight = both | {"DATABASE_URL_UNPOOLED": "cũ", "NEW_DATABASE_URL_UNPOOLED": "mới"}
+    assert (address_of(straight, direct=True), address_of(straight)) == ("mới", new)
+    assert address_of(straight, "", direct=True) == "cũ"
+    assert address_of({}, direct=True) == ""
 
 
 def test_place_names() -> None:

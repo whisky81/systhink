@@ -18,7 +18,7 @@ from systhink.domain.system_map import (
     read_map,
 )
 from systhink.ports import IdGenerator, Store, Transaction
-from systhink.services.lookup import NotFoundError, need
+from systhink.services.lookup import NotFoundError, need, pick
 from systhink.words import say
 
 
@@ -63,30 +63,19 @@ class Maps:
     ids: IdGenerator
 
     def view(self, problem_id: str) -> MapView:
-        with self.store.transaction() as tx:
-            need(tx, Problem, problem_id)
-            system = _load(tx, problem_id)
-            ids = {node.id for node in system.nodes}
-            pins = [pin for pin in tx.all(Pin) if pin.node_id in ids]
-            notes = {note.id: note for note in tx.all(Note)} if pins else {}
+        data = self.store.everything()
+        system = data.map_of(pick(data.problems, problem_id).id)
+        ids = {node.id for node in system.nodes}
+        notes = {note.id: note for note in data.notes}
+        pins = (pin for pin in data.pins if pin.node_id in ids)
         return _read(system, tuple(Pinned(pin, notes[pin.note_id]) for pin in pins))
 
     def systems(self) -> Sequence[SystemCard]:
         """Mọi hệ thống, mới nhất trước. Vấn đề chưa vẽ gì cũng có, để biết còn chỗ nào trống."""
-        with self.store.transaction() as tx:
-            problems = tx.all(Problem)
-            nodes, links = tx.all(MapNode), tx.all(MapLink)
+        data = self.store.everything()
         return [
-            SystemCard(
-                problem,
-                _read(
-                    SystemMap(
-                        tuple(node for node in nodes if node.problem_id == problem.id),
-                        tuple(link for link in links if link.problem_id == problem.id),
-                    )
-                ),
-            )
-            for problem in reversed(problems)
+            SystemCard(problem, _read(data.map_of(problem.id)))
+            for problem in reversed(data.problems)
         ]
 
     def add_node(self, problem_id: str, name: str, stock: bool = False) -> MapNode:
@@ -162,17 +151,16 @@ class Maps:
             tx.remove(need(tx, Pin, pin_id))
 
     def places_of(self, note_id: str) -> Sequence[Place]:
-        with self.store.transaction() as tx:
-            pins = [pin for pin in tx.all(Pin) if pin.note_id == note_id]
-            nodes = {node.id: node for node in tx.all(MapNode)} if pins else {}
-            problems = {problem.id: problem for problem in tx.all(Problem)} if pins else {}
+        data = self.store.everything()
+        nodes = {node.id: node for node in data.map_nodes}
+        problems = {problem.id: problem for problem in data.problems}
+        pins = (pin for pin in data.pins if pin.note_id == note_id)
         return [Place(pin, node := nodes[pin.node_id], problems[node.problem_id]) for pin in pins]
 
     def items(self) -> Sequence[tuple[Problem, Sequence[MapNode]]]:
         """Mọi mục của mọi hệ thống, để chọn chỗ gắn một ghi chú."""
-        with self.store.transaction() as tx:
-            problems, nodes = tx.all(Problem), tx.all(MapNode)
-        found = [(p, [n for n in nodes if n.problem_id == p.id]) for p in reversed(problems)]
+        data = self.store.everything()
+        found = [(problem, data.map_of(problem.id).nodes) for problem in reversed(data.problems)]
         return [(problem, mine) for problem, mine in found if mine]
 
     def add_link(

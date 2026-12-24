@@ -10,7 +10,7 @@ from hashlib import sha256
 
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.note import Note
-from systhink.domain.text import NOT_BLANK_PATTERN, clean_title
+from systhink.domain.text import NOT_BLANK_PATTERN, clean_title, opening
 
 # Những ký tự này có nghĩa riêng trong [[Tên#Đề mục|chữ hiện ra]].
 RESERVED = "[]|#^"
@@ -20,7 +20,11 @@ LINK = re.compile(r"\[\[([^\[\]|#\n]+)(#[^\[\]|\n]*)?(\|[^\[\]\n]*)?\]\]")
 TAG = re.compile(r"(?<![\w/#&])#([\w\u0300-\u036f/-]+)")
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 TICKS = re.compile(r"`+")
+# Dấu của Markdown ở đầu dòng (đề mục, danh sách, trích dẫn) và quanh chữ (đậm, nghiêng, mã).
+LINE_MARKS = re.compile(r"^(?:#{1,6}[ \t]|[>+*-][ \t]|[ \t])+", re.MULTILINE)
+WORD_MARKS = re.compile(r"[*`~]+|(?<!\w)_+|_+(?!\w)")
 SHORT = 60
+BRIEF = 220
 CONTEXT = 160
 # Nhiều hơn thì điện thoại cũ vẽ giật.
 MAX_STARS = 150
@@ -87,9 +91,22 @@ def name_of(note: Note) -> str:
     """Chưa đặt tên thì gọi bằng dòng đầu."""
     if note.title:
         return note.title
-    line = re.sub(r"[#>*_`~\[\]|-]+", " ", note.body.partition("\n")[0])
-    short = " ".join(line.split()) or "…"
+    short = _plain(note.body.partition("\n")[0]) or "…"
     return short if len(short) <= SHORT else f"{short[: SHORT - 1]}…"
+
+
+def brief(note: Note) -> str:
+    """Vài dòng đầu, để nhận ra ghi chú trong một danh sách dài."""
+    first, _, rest = note.body.partition("\n")
+    # Dòng đầu đã đứng làm tên thì không nhắc lại.
+    named = not note.title and len(_plain(first)) <= SHORT
+    return opening(_plain(rest if named else note.body), BRIEF)
+
+
+def _plain(text: str) -> str:
+    """Bỏ các dấu của Markdown và gộp thành một dòng."""
+    named = LINK.sub(lambda link: (link[3] or "")[1:] or link[1], text)
+    return " ".join(WORD_MARKS.sub("", LINE_MARKS.sub("", named)).split())
 
 
 def without_code(body: str) -> str:

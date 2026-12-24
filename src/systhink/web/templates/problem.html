@@ -137,7 +137,7 @@
   {% set early = step in ["look", "draw", "worked"] and not trying %}
   {% if early %}<details><summary>{% if step == "worked" %}{{ _("Thử thêm một thay đổi") }}{% else %}{{ _("Thử một thay đổi luôn, chưa cần vẽ") }}{% endif %}</summary>{% endif %}
   <form class="card" method="post" action="/problems/{{ p.id }}/changes">
-    <label>{{ _("Bạn sẽ thay đổi điều gì?") }} <input name="action" maxlength="{{ MAX_TITLE_LENGTH }}" required value="{{ form.action or '' }}" placeholder="{{ _("Ví dụ: sạc điện thoại ở phòng khách") }}"></label>
+    <label>{{ _("Bạn sẽ thay đổi điều gì?") }} <input name="action" maxlength="{{ MAX_TITLE_LENGTH }}" required value="{{ form.action or '' }}" placeholder="{{ _("Ví dụ: 10 giờ tối tắt máy") }}"></label>
     <fieldset class="stairs">
       <legend>{{ _("Nó tác động ở cấp nào? Càng cao càng mạnh.") }}</legend>
       <div class="steps">
@@ -183,7 +183,7 @@
     {{ writing.writer(rows=2, label=_("Bạn nhận ra điều gì?")) }}
     <button>{{ _("Lưu ghi chú") }}</button>
   </form>
-  {% set find = note_finder() %}{% for note in view.notes %}{{ parts.note_card(note, find) }}{% endfor %}
+  {{ parts.few_notes(view.notes, note_finder(), {}, "/notes?problem=" ~ p.id) }}
 </section>
 
 <section class="extra">

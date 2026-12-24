@@ -10,7 +10,7 @@ from hypothesis.stateful import RuleBasedStateMachine, precondition, rule
 from pydantic import TypeAdapter
 from sqlalchemy import Engine
 
-from systhink.adapters.database import metadata
+from systhink.adapters.database import PARTS, metadata
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import Level, Outcome
 from systhink.domain.note import LESSONS
@@ -53,6 +53,8 @@ class FromEmpty(RuleBasedStateMachine):
 
     def teardown(self) -> None:
         before = journal.export()
+        # Đọc cả chín bảng trong một câu phải ra đúng thứ đọc từng bảng một.
+        assert before == Snapshot(*(tuple(journal.store.all(kind)) for kind in PARTS.values()))
         wipe(other_engine)
         other.restore(read_snapshot(TypeAdapter(Snapshot).dump_json(before)))
         assert other.export() == before, "nhập lại không ra đúng dữ liệu cũ"

@@ -90,15 +90,16 @@ def test_the_inspector_sees_what_it_should() -> None:
 def test_poison_never_runs_and_never_breaks_a_page(world: World, poison: str) -> None:
     """Từng chữ độc, vào mọi ô viết chữ của mọi form, rồi mở lại mọi trang."""
     world.start_again()
-    for at, address in enumerate(_forms(world)):
-        names = [one.name for one in address.fields if one.name in FREE]
-        body = {name: f"{poison}{at}" if name in NAMED else poison for name in names}
-        check(world.ask("An", address, **body), address)
+    forms = _forms(world)
+    # Xóa rồi thì không còn gì để mở lại, nên nút xóa bấm sau cùng.
+    removing = [address for address in forms if address.path.endswith("/delete")]
+    _fill([address for address in forms if address not in removing], world, poison)
     shown = 0
     for path in _pages(world):
         page = world.people["An"].get(path, headers=SAME_SITE)
         check(page, path)
         shown += page.status_code == 200 and "pwned" in page.text
+    _fill(removing, world, poison)
     # Đối chứng: chữ độc có vào tới database, và trang hiện nó ra đúng như đã gõ.
     assert shown >= 8 or "pwned" not in poison
 
@@ -118,6 +119,13 @@ def test_random_words_never_break_a_page(world: World, at: int, texts: list[str]
     address = forms[at % len(forms)]
     names = [one.name for one in address.fields]
     check(world.ask("An", address, **dict(zip(names, texts, strict=False))), address)
+
+
+def _fill(forms: list[Address], world: World, poison: str) -> None:
+    for at, address in enumerate(forms):
+        names = [one.name for one in address.fields if one.name in FREE]
+        body = {name: f"{poison}{at}" if name in NAMED else poison for name in names}
+        check(world.ask("An", address, **body), address)
 
 
 def _forms(world: World) -> list[Address]:

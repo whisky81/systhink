@@ -470,8 +470,8 @@ def test_the_database_alone_does_not_open_the_app(site: Site) -> None:
     asked = site.access.request_code(OWNER_EMAIL)
     code, session = site.mailer.sent[-1][1], client.cookies[SESSION_COOKIE]
     token = session.partition(".")[2]
-    with site.access.store.reading() as tx:
-        stored = repr([*tx.all(LoginSession), *tx.all(LoginCode)])
+    store = site.access.store
+    stored = repr([*store.all(LoginSession), *store.all(LoginCode)])
     assert asked in stored
     assert code not in stored
     assert token not in stored
@@ -515,8 +515,7 @@ def test_old_sessions_are_cleaned_up(site: Site, monkeypatch: pytest.MonkeyPatch
     site.clock.skip(30)
     assert site.access.sessions(OWNER_PERSON) == []
     register(site, OWNER_EMAIL)
-    with site.access.store.reading() as tx:
-        assert len(tx.all(LoginSession)) == 1
+    assert len(site.access.store.all(LoginSession)) == 1
 
 
 def test_a_new_owner_address_ends_the_old_owners_sessions(site: Site) -> None:
@@ -774,8 +773,7 @@ def test_people_can_write_to_the_owner(site: Site) -> None:
     [(reply_to, text)] = site.mailer.letters
     assert reply_to == FRIEND
     assert f"{FRIEND} viết:\n\nNút Sửa bị mờ\nxem giúp\n" in text
-    with site.access.store.reading() as tx:
-        assert "Sửa" not in repr(tx.all(OwnerMail))
+    assert "Sửa" not in repr(site.access.store.all(OwnerMail))
 
 
 def test_writing_to_the_owner_has_limits(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -821,11 +819,10 @@ def test_the_dashboard_never_reads_what_people_wrote(site: Site) -> None:
     assert page.status_code == 200
     assert "BIMAT" not in page.text
     # Không chỉ trang không hiện ra: database cũng không gửi về cột nào có chữ của họ.
-    kinds = [kind for kind in database.TABLES if kind not in database.ACCOUNT_KINDS]
-    counting = asked[content:]
-    assert len(counting) == len(kinds)
-    assert all("GROUP BY" in statement for statement in counting)
-    assert all(statement in asked[:content] for statement in counting)
+    kinds = database.PARTS.values()
+    [counting] = asked[content:]
+    assert counting in asked[:content]
+    assert counting.count("GROUP BY") == len(kinds)
     written = {c.name for kind in kinds for c in database.TABLES[kind].c} - {"id", "user_id", "seq"}
     assert not written & set(results)
 
@@ -965,6 +962,8 @@ LOGIN = dict.fromkeys(LOGIN_SETTINGS, "chu@example.com") | {"SYSTHINK_SECRET": "
         ({"VERCEL": "1", "DATABASE_URL": "postgresql://u:p@x/y"}, "SYSTHINK_SECRET"),
         (LOGIN | {"VERCEL": "1", "DATABASE_URL": "postgresql://u@x/y"}, "OIDC"),
         (LOGIN | {"VERCEL": "1"}, "Postgres"),
+        # Nối database mới mà đặt sai chữ đứng đầu thì phải nói, chứ không lặng lẽ dùng cái cũ.
+        (LOGIN | {"VERCEL": "1", "SIN_DATABASE_URL": "postgresql://u:p@x/y"}, "Connection Name"),
     ],
 )
 def test_refuses_to_start_half_configured(

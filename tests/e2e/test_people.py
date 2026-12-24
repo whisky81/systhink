@@ -3,41 +3,17 @@
 Máy chủ chạy ngay trong test, để đọc được mã trong hộp thư giả và tự đẩy đồng hồ.
 """
 
-import threading
 from collections.abc import Callable, Iterator
 from datetime import timedelta
-from pathlib import Path
 
 import pytest
-import uvicorn
 from playwright.sync_api import Browser, Page, expect
 
 from tests.e2e.steps import ASK
-from tests.support import OWNER_EMAIL, Site, build_site
+from tests.support import OWNER_EMAIL, Site
 
 FRIEND = "ban@example.com"
 type Open = Callable[[str], Page]
-
-
-@pytest.fixture
-def site(tmp_path: Path) -> Site:
-    site = build_site(tmp_path / "app.db")
-    site.clock.step = timedelta(0)
-    return site
-
-
-@pytest.fixture
-def address(site: Site) -> Iterator[str]:
-    server = uvicorn.Server(uvicorn.Config(site.app, port=0, log_level="error"))
-    thread = threading.Thread(target=server.run)
-    thread.start()
-    while not server.started:
-        assert thread.is_alive()
-    port = server.servers[0].sockets[0].getsockname()[1]
-    # Trình duyệt coi localhost là an toàn, nên cookie chỉ-HTTPS vẫn dùng được ở đây.
-    yield f"http://localhost:{port}"
-    server.should_exit = True
-    thread.join()
 
 
 @pytest.fixture

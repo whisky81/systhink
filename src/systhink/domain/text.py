@@ -5,6 +5,8 @@ import unicodedata
 from systhink.domain.errors import SpokenError
 
 MAX_TITLE_LENGTH = 200
+# Đủ kín một màn hình điện thoại.
+MAX_OPENING = 800
 
 # Có ít nhất một ký tự không phải khoảng trắng hay ký tự điều khiển, khớp với clean_title.
 # Bản mô tả API dùng mẫu này để nói trước cho client biết tên nào sẽ bị từ chối.
@@ -36,6 +38,15 @@ def clean_text(raw: str) -> str:
     lines = raw.replace("\r\n", "\n").replace("\r", "\n")
     visible = "".join(c for c in lines if c in "\n\t" or unicodedata.category(c) != "Cc")
     return visible.strip()
+
+
+def opening(text: str, most: int = MAX_OPENING) -> str:
+    """Phần đầu của một đoạn văn dài, cắt ở khoảng trắng gần nhất."""
+    if len(text) <= most:
+        return text
+    start = text[:most]
+    cut = max(start.rfind(" "), start.rfind("\n"))
+    return f"{start[:cut] if cut > 0 else start}…"
 
 
 def matches(query: str, *texts: str) -> bool:

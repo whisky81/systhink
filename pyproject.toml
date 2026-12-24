@@ -45,8 +45,9 @@ build-backend = "hatchling.build"
 packages = ["src/systhink"]
 
 [tool.vercel.scripts]
-# Đổi bảng trước, rồi thử khởi động. Thiếu cấu hình thì build đỏ, bản đang chạy không bị thay.
-build = "python -m alembic upgrade head && python -c 'import app'"
+# Đổi bảng, chép dữ liệu nếu vừa nối một database mới, rồi thử khởi động. Một bước hỏng thì build đỏ,
+# và bản đang chạy không bị thay.
+build = "python -m alembic upgrade head && PYTHONPATH=src python -m systhink.tools move && python -c 'import app'"
 
 [tool.pytest.ini_options]
 # Gate chạy test theo thứ tự cố định. Luồng ban đêm bỏ addopts để xáo trộn thứ tự.

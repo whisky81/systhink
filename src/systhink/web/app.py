@@ -92,7 +92,7 @@ def _error_page(message: str, status: int) -> HTMLResponse:
         f'<!doctype html><html lang="{LANGUAGES[language()].tag}"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f'<title>systhink</title><link rel="icon" href="{STATIC}/icon.svg">'
-        f'<link rel="stylesheet" href="{STATIC}/app.css">'
+        f'<link rel="stylesheet" href="{STATIC}/app.css"><script src="{STATIC}/theme.js"></script>'
         '<header class="top"><a class="brand" href="/">systhink</a></header>'
         f'<main><section class="card"><p role="alert">{escape(message)}</p>'
         f'<p><a class="button" href="/">{escape(say("Về trang chính"))}</a></p></section></main>',
@@ -183,7 +183,7 @@ def create_app(  # noqa: PLR0913
 
         @app.middleware("http")
         async def everyone_is_the_owner(request: Request, call_next: Next) -> Response:
-            with acting_as(OWNER):
+            with acting_as(OWNER), journal.store.page():
                 return await call_next(request)
 
     else:
@@ -203,7 +203,7 @@ def create_app(  # noqa: PLR0913
                     return await call_next(request)
                 return turn_away(request)
             request.state.person = person
-            with acting_as(person.user_id):
+            with acting_as(person.user_id), journal.store.page():
                 return await call_next(request)
 
         app.include_router(make_login(access, templates, secure=https, ip_header=ip_header))
@@ -236,8 +236,8 @@ def create_app(  # noqa: PLR0913
     @app.get("/healthz")
     def health() -> dict[str, str]:
         # Đọc thử database: tiến trình còn sống mà không đọc được dữ liệu thì vẫn là hỏng.
-        with acting_as(OWNER), journal.store.transaction() as tx:
-            tx.get(Problem, "")
+        with acting_as(OWNER):
+            journal.store.get(Problem, "healthz")
         return {"status": "ok"}
 
     maps = Maps(journal.store, journal.ids)

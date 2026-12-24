@@ -10,29 +10,37 @@
   <form method="post" action="/notes/today"><button class="quiet">{{ _("Ghi chú hôm nay") }}</button></form>
   <a class="button night-link" href="/notes/graph">{{ _("Bầu trời ghi chú") }}</a>
 </div>
-<form class="card" method="post" action="/notes">
+<form class="card quick" method="post" action="/notes">
   <label>{{ _("Tên") }} <input name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" placeholder="{{ _("Để trống cũng được") }}"></label>
   {{ writing.writer() }}
   <button>{{ _("Lưu ghi chú") }}</button>
 </form>
-{% set searching = q or lesson or filtered %}
-{% if searching or listing.notes %}
+{% set q = picked.get("query", "") %}
+<section id="danh-sach" data-stay="#danh-sach">
+{% if picked or listing.notes %}
 <form class="inline" method="post" action="/notes/search" role="search">
   <label>{{ _("Tìm, gõ không dấu cũng được") }} <input type="search" name="q" maxlength="200" value="{{ q }}"></label>
-  {{ parts.lesson_select(lesson, _("Mọi bài")) }}
   <button class="quiet">{{ _("Tìm") }}</button>
 </form>
 {% endif %}
 {% if listing.tags %}
 <details class="tags" {% if listing.tag or listing.tags | length <= 12 %}open{% endif %}>
   <summary>{{ _("Thẻ ({n})", n=listing.tags | length) }}</summary>
-  <p>{% for item in listing.tags %}<a class="hashtag" href="/notes?tag={{ code_of(item.name) }}" {% if item.name == listing.tag %}aria-current="true"{% endif %}>#{{ item.name }} <small>{{ item.count }}</small></a>
+  <p>{% for item in listing.tags %}<a class="hashtag" href="/notes?tag={{ code_of(item.name) }}#danh-sach" {% if item.name == listing.tag %}aria-current="true"{% endif %}>#{{ item.name }} <small>{{ item.count }}</small></a>
   {% endfor %}</p>
 </details>
 {% endif %}
-{% if searching %}<p>{% if listing.tag %}{{ _("Đang xem thẻ <strong>#{name}</strong>.", name=listing.tag) }}{% else %}{% if listing.total %}{{ _("Tìm thấy {n} ghi chú.", n=listing.total) }}{% else %}{{ _("Không có ghi chú nào khớp.") }}{% endif %}{% endif %} <a href="/notes">{{ _("Xem mọi ghi chú") }}</a></p>{% endif %}
-{% for note in listing.notes %}{{ parts.note_card(note, find, titles.get(note.problem_id)) }}
-{% else %}{% if not searching %}<p>{{ _("Chưa có ghi chú nào.") }}</p>{% endif %}
+{% if picked %}<p>
+  {% if listing.tag %}{{ _("Đang xem thẻ <strong>#{name}</strong>.", name=listing.tag) }}
+  {% elif picked.lesson %}{{ _("Ghi chú của bài “{name}”.", name=_(LESSONS[picked.lesson])) }}
+  {% elif about %}{{ _("Ghi chú của vấn đề “{name}”.", name=about) }}
+  {% elif listing.total %}{{ _("Tìm thấy {n} ghi chú.", n=listing.total) }}
+  {% else %}{{ _("Không có ghi chú nào khớp.") }}{% endif %}
+  <a href="/notes">{{ _("Xem mọi ghi chú") }}</a></p>{% endif %}
+{% for note in listing.notes %}{{ parts.note_card(note, find, titles.get(note.problem_id), {"q": q, "page": listing.page} if q else {}) }}
+{% else %}{% if not picked %}<p>{{ _("Chưa có ghi chú nào.") }}</p>{% endif %}
 {% endfor %}
-{% if listing.total > SHOWN %}<p class="meta">{{ _("Đang hiện {shown} ghi chú mới nhất trong {total}. Dùng ô tìm để thấy ghi chú khác.", shown=SHOWN, total=listing.total) }}</p>{% endif %}
+{% set filter = "tag=" ~ picked.code ~ "&" if picked.code else "lesson=" ~ picked.lesson ~ "&" if picked.lesson else "problem=" ~ picked.problem_id ~ "&" if picked.problem_id else "" %}
+{{ parts.pager(listing, numbers, q, filter) }}
+</section>
 {% endblock %}

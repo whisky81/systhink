@@ -4,6 +4,7 @@
 {% block hero %}
 <section class="hero">
   <anime-hero>{% include "_scene.html" %}</anime-hero>
+  {% include "_motto.html" %}
   <form class="card capture" method="post" action="/problems">
     <h1><label for="title">{{ _("Chuyện gì cứ lặp lại với bạn?") }}</label></h1>
     <div class="row">
