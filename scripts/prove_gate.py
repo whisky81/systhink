@@ -3,6 +3,7 @@
 Một gate luôn xanh trông giống hệt một gate tốt. File này phân biệt hai trường hợp đó.
     python scripts/prove_gate.py            mọi lỗi
     python scripts/prove_gate.py --no-e2e   bỏ qua lỗi cần Docker
+    python scripts/prove_gate.py --anchors  chỉ kiểm rằng vẫn còn đủ chỗ để cấy
 """
 
 import os
@@ -80,6 +81,38 @@ FAULTS = [
         "test_every_address_is_locked_unless_listed",
     ),
     Fault(
+        "đọc được danh sách của người khác",
+        "integration",
+        f"{SRC}/adapters/database.py",
+        "select(*_columns(kind)).where(table.c.user_id == self._user_id)",
+        "select(*_columns(kind))",
+        "test_nobody_can_reach_the_data_of_another",
+    ),
+    Fault(
+        "mở được một mục của người khác khi biết mã",
+        "integration",
+        f"{SRC}/adapters/database.py",
+        "return table.c.user_id == self._user_id, table.c.id == entity_id",
+        "return (table.c.id == entity_id,)",
+        "test_nobody_can_reach_the_data_of_another",
+    ),
+    Fault(
+        "người thường thêm được người",
+        "integration",
+        f"{SRC}/services/access.py",
+        "    if not actor.is_owner:",
+        "    if not actor.user_id:",
+        "test_only_the_owner_manages_people",
+    ),
+    Fault(
+        "cột số quá nhỏ trên Postgres",
+        "postgres",
+        "migrations/versions/0004_many_users.py",
+        "sa.BigInteger()",
+        "sa.Integer()",
+        "NumericValueOutOfRange",
+    ),
+    Fault(
         "khôi phục cả bản sao lưu hỏng",
         "integration",
         f"{SRC}/adapters/backup.py",
@@ -116,8 +149,8 @@ FAULTS = [
         "sai thứ tự danh sách",
         "integration",
         f"{SRC}/adapters/database.py",
-        ".order_by(TABLES[kind].c.seq)",
-        ".order_by(TABLES[kind].c.seq.desc())",
+        "query.order_by(table.c.seq)",
+        "query.order_by(table.c.seq.desc())",
         "test_list_is_newest_first",
     ),
     Fault(
@@ -143,7 +176,7 @@ FAULTS = [
         f"{SRC}/adapters/database.py",
         '"BEGIN IMMEDIATE"',
         '"BEGIN"',
-        "test_two_requests_at_once_cannot_break_the_limit",
+        "test_the_second_request_waits_for_the_first",
     ),
     Fault(
         "nhập lại bị mất dữ liệu",
@@ -252,7 +285,7 @@ def plant_and_run(fault: Fault) -> str | None:
         target = copy / fault.file
         source = target.read_text(encoding="utf-8")
         if source.count(fault.old) != 1:
-            return "không còn tìm thấy đoạn code để cấy lỗi, cần cập nhật prove_gate.py"
+            return "không còn đúng một chỗ để cấy lỗi, cần cập nhật prove_gate.py"
         target.write_text(source.replace(fault.old, fault.new), encoding="utf-8")
         env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
         # Tên riêng cho từng lỗi, vì các lỗi e2e chạy cùng lúc.
@@ -273,8 +306,19 @@ def plant_and_run(fault: Fault) -> str | None:
     return None
 
 
+def lost_anchors() -> list[str]:
+    return [
+        f"{fault.name}: không còn đúng một chỗ để cấy trong {fault.file}"
+        for fault in FAULTS
+        if (ROOT / fault.file).read_text(encoding="utf-8").count(fault.old) != 1
+    ]
+
+
 def main() -> int:
-    faults = [f for f in FAULTS if f.layer != "e2e" or "--no-e2e" not in sys.argv]
+    if "--anchors" in sys.argv:
+        print("\n".join(lost := lost_anchors()))
+        return int(bool(lost))
+    faults = [f for f in FAULTS if f.layer not in {"e2e", "postgres"} or "--no-e2e" not in sys.argv]
     missed = 0
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
         for fault, problem in zip(faults, pool.map(plant_and_run, faults), strict=True):

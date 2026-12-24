@@ -1,31 +1,18 @@
-"""Lệnh vận hành: python -m systhink.tools password | backup | restore | fresh."""
+"""Lệnh vận hành: python -m systhink.tools backup | restore | fresh."""
 
 import argparse
-import getpass
 import os
-import secrets
 import sys
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from systhink.adapters.backup import BackupError, back_up, list_backups, restore
-from systhink.domain.errors import RuleViolationError
-from systhink.services.access import hash_password
 
 EVERY = timedelta(hours=24)
 # Trễ hơn một lần backup là có chuyện.
 TOO_OLD = EVERY + timedelta(hours=2)
 CHECK_SECONDS = 60
-
-
-def _password() -> None:
-    first = (
-        getpass.getpass("Mật khẩu: ") if sys.stdin.isatty() else sys.stdin.readline().rstrip("\n")
-    )
-    if sys.stdin.isatty() and first != getpass.getpass("Nhập lại: "):
-        raise RuleViolationError("Hai lần nhập không giống nhau.")
-    print(f"SYSTHINK_PASSWORD_HASH={hash_password(first, secrets.token_bytes(16))}")
 
 
 def is_due(folder: Path, now: datetime, age: timedelta) -> bool:
@@ -49,7 +36,6 @@ def _keep_backing_up(database: Path, folder: Path) -> None:
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="systhink.tools")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("password", help="tạo SYSTHINK_PASSWORD_HASH")
     saving = commands.add_parser("backup", help="sao lưu ngay")
     saving.add_argument("--forever", action="store_true", help="sao lưu mỗi 24 giờ")
     loading = commands.add_parser("restore", help="khôi phục từ một bản sao lưu")
@@ -61,9 +47,6 @@ def main(arguments: list[str] | None = None) -> int:
     folder = Path(os.environ.get("SYSTHINK_BACKUPS", "data/backups"))
     now = datetime.now(UTC)
     try:
-        if options.command == "password":
-            _password()
-            return 0
         folder.mkdir(parents=True, exist_ok=True)
         if options.command == "fresh":
             return int(is_due(folder, now, TOO_OLD))
@@ -74,7 +57,7 @@ def main(arguments: list[str] | None = None) -> int:
             _keep_backing_up(database, folder)
         else:
             print(back_up(database, folder, now))
-    except (BackupError, RuleViolationError) as error:
+    except BackupError as error:
         print(error, file=sys.stderr)
         return 1
     return 0

@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from secrets import randbelow
 from uuid import uuid4
 
 
@@ -10,3 +11,8 @@ class SystemClock:
 class UuidGenerator:
     def new_id(self) -> str:
         return str(uuid4())
+
+
+def random_code() -> str:
+    """8 chữ số. Với 5 lần thử mỗi mã và 5 mã mỗi giờ, đoán mò gần như không có cơ hội."""
+    return f"{randbelow(10**8):08}"

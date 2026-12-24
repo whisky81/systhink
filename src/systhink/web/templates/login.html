@@ -4,7 +4,7 @@
 {% block main %}
 <h1>Đăng nhập</h1>
 <form class="card" method="post" action="/login" hx-boost="false">
-  <label>Mật khẩu <input type="password" name="password" autocomplete="current-password" maxlength="200" required autofocus></label>
-  <button>Vào</button>
+  <label>Email <input type="email" name="email" value="{{ email }}" autocomplete="email" maxlength="254" required autofocus></label>
+  <button>Gửi mã cho tôi</button>
 </form>
 {% endblock %}

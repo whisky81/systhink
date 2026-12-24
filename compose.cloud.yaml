@@ -5,7 +5,10 @@ services:
     ports: !reset []
     environment:
       SYSTHINK_HOSTS: 127.0.0.1,${SYSTHINK_DOMAIN:?chưa đặt trong .env}
-      SYSTHINK_PASSWORD_HASH: ${SYSTHINK_PASSWORD_HASH:?chưa đặt trong .env}
+      SYSTHINK_OWNER_EMAIL: ${SYSTHINK_OWNER_EMAIL:?chưa đặt trong .env}
+      SYSTHINK_SECRET: ${SYSTHINK_SECRET:?chưa đặt trong .env}
+      SYSTHINK_GMAIL: ${SYSTHINK_GMAIL:?chưa đặt trong .env}
+      SYSTHINK_GMAIL_APP_PASSWORD: ${SYSTHINK_GMAIL_APP_PASSWORD:?chưa đặt trong .env}
       # Chỉ Caddy gọi được tới app, nên tin địa chỉ người dùng mà Caddy báo.
       FORWARDED_ALLOW_IPS: "*"
 

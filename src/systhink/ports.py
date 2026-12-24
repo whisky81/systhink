@@ -6,13 +6,25 @@ from datetime import datetime
 from typing import Protocol
 
 from systhink.domain.intervention import CheckIn, Intervention
+from systhink.domain.member import LoginCode, Member
 from systhink.domain.note import Note
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixUse
 from systhink.domain.system_map import MapLink, MapNode
 
-type Entity = Problem | Event | Intervention | CheckIn | QuickFixUse | Note | MapNode | MapLink
+type Entity = (
+    Problem
+    | Event
+    | Intervention
+    | CheckIn
+    | QuickFixUse
+    | Note
+    | MapNode
+    | MapLink
+    | Member
+    | LoginCode
+)
 
 
 class Clock(Protocol):
@@ -21,6 +33,16 @@ class Clock(Protocol):
 
 class IdGenerator(Protocol):
     def new_id(self) -> str: ...
+
+
+class MailError(Exception):
+    pass
+
+
+class Mailer(Protocol):
+    def send_code(self, email: str, code: str) -> None:
+        """Chỉ trả về khi thư đã được nhận để gửi. Hỏng thì ném MailError."""
+        ...
 
 
 class Transaction(Protocol):
@@ -39,5 +61,8 @@ class Transaction(Protocol):
 
 class Store(Protocol):
     def transaction(self) -> AbstractContextManager[Transaction]:
-        """Các luật đọc rồi mới ghi, nên không ai khác được ghi xen vào giữa."""
+        """Chỉ thấy dữ liệu của một người.
+
+        Các luật đọc rồi mới ghi, nên không ai khác được ghi xen vào giữa.
+        """
         ...

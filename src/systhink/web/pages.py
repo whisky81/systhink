@@ -63,7 +63,7 @@ MAX_STEPS_TEXT = 4_000
 _SNAPSHOT = TypeAdapter(Snapshot)
 
 
-def make_templates(journal: Journal, *, sign_out: bool) -> Jinja2Templates:
+def make_templates(journal: Journal) -> Jinja2Templates:
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
     def local_time(moment: datetime) -> str:
@@ -87,7 +87,6 @@ def make_templates(journal: Journal, *, sign_out: bool) -> Jinja2Templates:
         "SAMPLES": SAMPLES,
         "MAX_NAME": MAX_NAME,
         "MAX_MONEY": MAX_MONEY,
-        "SIGN_OUT": sign_out,
     }
     return templates
 

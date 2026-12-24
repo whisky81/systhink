@@ -1,4 +1,4 @@
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, fields
 from datetime import UTC, datetime
@@ -7,14 +7,16 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
+    ColumnElement,
     Connection,
     Date,
     Dialect,
     Engine,
-    ForeignKey,
+    ForeignKeyConstraint,
     Integer,
     MetaData,
     String,
@@ -24,6 +26,7 @@ from sqlalchemy import (
     create_engine,
     delete,
     event,
+    func,
     insert,
     select,
     update,
@@ -31,10 +34,12 @@ from sqlalchemy import (
 from sqlalchemy.types import TypeDecorator
 
 from systhink.domain.intervention import CheckIn, Intervention, Level, Outcome
+from systhink.domain.member import LoginCode, Member
 from systhink.domain.note import Note
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixUse
+from systhink.domain.snapshot import ID_PATTERN
 from systhink.domain.system_map import MapLink, MapNode, Relation
 from systhink.ports import Entity
 
@@ -72,16 +77,34 @@ class EnumValue(TypeDecorator[Enum]):
 metadata = MetaData()
 
 
-def _table(name: str, *columns: Any) -> Table:
-    # seq giữ đúng thứ tự tạo, kể cả khi hai dòng trùng thời điểm.
-    seq = Column("seq", Integer, primary_key=True, autoincrement=True)
+def _table(name: str, *columns: Any, parents: tuple[str, ...] = ()) -> Table:
+    """Mỗi dòng thuộc về một người.
+
+    Khóa ngoại gồm cả user_id, nên chính database từ chối nối dòng của người này với người kia.
+    Mã chỉ cần khác nhau trong dữ liệu của một người: hai người nhập cùng một file vẫn được.
+    """
     return Table(
-        name, metadata, seq, Column("id", String(36), nullable=False, unique=True), *columns
+        name,
+        metadata,
+        # seq giữ đúng thứ tự tạo, kể cả khi hai dòng trùng thời điểm.
+        Column("seq", Integer, primary_key=True, autoincrement=True),
+        Column("user_id", String(36), nullable=False),
+        Column("id", String(36), nullable=False),
+        *columns,
+        UniqueConstraint("user_id", "id", name=f"uq_{name}_id"),
+        *(
+            ForeignKeyConstraint(
+                ["user_id", column],
+                [f"{parent}.user_id", f"{parent}.id"],
+                name=f"fk_{name}_{column}",
+            )
+            for column, parent in (link.split(">") for link in parents)
+        ),
     )
 
 
-def _belongs_to(name: str, *, optional: bool = False) -> Column[str]:
-    return Column(f"{name}_id", String(36), ForeignKey(f"{name}.id"), nullable=optional)
+def _id(name: str, *, optional: bool = False) -> Column[str]:
+    return Column(name, String(36), nullable=optional)
 
 
 def _text(name: str) -> Column[str]:
@@ -99,14 +122,15 @@ TABLES: Mapping[type[Any], Table] = {
     ),
     Event: _table(
         "event",
-        _belongs_to("problem"),
+        _id("problem_id"),
         Column("occurred_at", UtcDateTime, nullable=False),
         _text("what"),
         _text("just_before"),
+        parents=("problem_id>problem",),
     ),
     Intervention: _table(
         "intervention",
-        _belongs_to("problem"),
+        _id("problem_id"),
         Column("level", EnumValue(Level), nullable=False),
         Column("started_on", Date, nullable=False),
         Column("review_on", Date, nullable=False),
@@ -118,19 +142,22 @@ TABLES: Mapping[type[Any], Table] = {
         _text("slack"),
         _text("learned"),
         CheckConstraint("review_on > started_on", name="ck_intervention_review_after_start"),
+        parents=("problem_id>problem",),
     ),
     CheckIn: _table(
         "check_in",
-        _belongs_to("intervention"),
+        _id("intervention_id"),
         Column("day", Date, nullable=False),
         Column("done", Boolean, nullable=False),
-        UniqueConstraint("intervention_id", "day", name="uq_check_in_day"),
+        UniqueConstraint("user_id", "intervention_id", "day", name="uq_check_in_day"),
+        parents=("intervention_id>intervention",),
     ),
     QuickFixUse: _table(
         "quick_fix_use",
-        _belongs_to("problem"),
+        _id("problem_id"),
         Column("used_on", Date, nullable=False),
-        Column("amount", Integer),
+        Column("amount", BigInteger),
+        parents=("problem_id>problem",),
     ),
     Note: _table(
         "note",
@@ -138,28 +165,67 @@ TABLES: Mapping[type[Any], Table] = {
         Column("created_at", UtcDateTime, nullable=False),
         Column("updated_at", UtcDateTime, nullable=False),
         Column("lesson", Integer),
-        _belongs_to("problem", optional=True),
-        _belongs_to("intervention", optional=True),
+        _id("problem_id", optional=True),
+        _id("intervention_id", optional=True),
         CheckConstraint("length(body) > 0", name="ck_note_body_not_empty"),
+        parents=(
+            "problem_id>problem",
+            "intervention_id>intervention",
+        ),
     ),
     MapNode: _table(
         "map_node",
-        _belongs_to("problem"),
+        _id("problem_id"),
         Column("name", String(60), nullable=False),
         Column("stock", Boolean, nullable=False),
+        parents=("problem_id>problem",),
     ),
     MapLink: _table(
         "map_link",
-        _belongs_to("problem"),
-        Column("source_id", String(36), ForeignKey("map_node.id"), nullable=False),
-        Column("target_id", String(36), ForeignKey("map_node.id"), nullable=False),
+        _id("problem_id"),
+        _id("source_id"),
+        _id("target_id"),
         Column("relation", EnumValue(Relation), nullable=False),
         Column("delayed", Boolean, nullable=False),
+        parents=(
+            "problem_id>problem",
+            "source_id>map_node",
+            "target_id>map_node",
+        ),
+    ),
+    Member: _table(
+        "member",
+        Column("email", String(254), nullable=False),
+        Column("added_at", UtcDateTime, nullable=False),
+        Column("removed_at", UtcDateTime),
+        UniqueConstraint("user_id", "email", name="uq_member_email"),
+    ),
+    LoginCode: _table(
+        "login_code",
+        Column("email", String(254), nullable=False),
+        Column("signature", String(64), nullable=False),
+        Column("sent_at", UtcDateTime, nullable=False),
+        Column("attempts", Integer, nullable=False),
     ),
 }
 
 
-def make_engine(path: Path) -> Engine:
+def make_engine(target: Path | str) -> Engine:
+    """Path là file SQLite trên máy này. Chuỗi là địa chỉ Postgres."""
+    if isinstance(target, Path):
+        return _sqlite_engine(target)
+    address = target.replace("postgres://", "postgresql://", 1)
+    return create_engine(
+        address.replace("postgresql://", "postgresql+psycopg://", 1),
+        # Kết nối cũ có thể đã bị cắt trong lúc máy chủ serverless ngủ.
+        pool_pre_ping=True,
+        pool_recycle=240,
+        # PgBouncer đổi kết nối giữa các transaction, nên câu lệnh chuẩn bị sẵn sẽ lạc mất.
+        connect_args={"prepare_threshold": None},
+    )
+
+
+def _sqlite_engine(path: Path) -> Engine:
     engine = create_engine(f"sqlite:///{path}")
 
     @event.listens_for(engine, "connect")
@@ -181,31 +247,42 @@ def make_engine(path: Path) -> Engine:
 
 
 class SqlTransaction:
-    def __init__(self, connection: Connection) -> None:
+    """Nơi duy nhất chạm vào các bảng, và mọi câu lệnh ở đây đều kèm user_id."""
+
+    def __init__(self, connection: Connection, user_id: str) -> None:
         self._connection = connection
+        self._user_id = user_id
 
     def add(self, entity: Entity) -> None:
-        self._connection.execute(insert(TABLES[type(entity)]).values(asdict(entity)))
+        values = {"user_id": self._user_id, **asdict(entity)}
+        self._connection.execute(insert(TABLES[type(entity)]).values(values))
 
     def replace(self, entity: Entity) -> None:
         table = TABLES[type(entity)]
         self._connection.execute(
-            update(table).where(table.c.id == entity.id).values(asdict(entity))
+            update(table).where(*self._mine(table, entity.id)).values(asdict(entity))
         )
 
     def remove(self, entity: Entity) -> None:
         table = TABLES[type(entity)]
-        self._connection.execute(delete(table).where(table.c.id == entity.id))
+        self._connection.execute(delete(table).where(*self._mine(table, entity.id)))
 
     def get[T: Entity](self, kind: type[T], entity_id: str) -> T | None:
-        table = TABLES[kind]
-        query = select(*_columns(kind)).where(table.c.id == entity_id)
+        # Mã đến từ địa chỉ trang. Postgres báo lỗi với ký tự NUL thay vì trả lời "không có".
+        if not ID_PATTERN.fullmatch(entity_id):
+            return None
+        query = select(*_columns(kind)).where(*self._mine(TABLES[kind], entity_id))
         row = self._connection.execute(query).mappings().one_or_none()
         return None if row is None else kind(**row)
 
     def all[T: Entity](self, kind: type[T]) -> Sequence[T]:
-        query = select(*_columns(kind)).order_by(TABLES[kind].c.seq)
-        return [kind(**row) for row in self._connection.execute(query).mappings()]
+        table = TABLES[kind]
+        query = select(*_columns(kind)).where(table.c.user_id == self._user_id)
+        rows = self._connection.execute(query.order_by(table.c.seq)).mappings()
+        return [kind(**row) for row in rows]
+
+    def _mine(self, table: Table, entity_id: str) -> tuple[ColumnElement[bool], ...]:
+        return table.c.user_id == self._user_id, table.c.id == entity_id
 
 
 def _columns(kind: type[Any]) -> list[Column[Any]]:
@@ -213,10 +290,17 @@ def _columns(kind: type[Any]) -> list[Column[Any]]:
 
 
 class SqlStore:
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, user: Callable[[], str]) -> None:
+        """user được hỏi lại ở mỗi transaction, vì một app phục vụ nhiều người."""
         self._engine = engine
+        self._user = user
 
     @contextmanager
     def transaction(self) -> Iterator[SqlTransaction]:
+        user_id = self._user()
         with self._engine.begin() as connection:
-            yield SqlTransaction(connection)
+            if self._engine.dialect.name == "postgresql":
+                # SQLite khóa cả file ở BEGIN IMMEDIATE. Với Postgres chỉ cần khóa theo từng người.
+                key = func.hashtextextended(user_id, 0)
+                connection.execute(select(func.pg_advisory_xact_lock(key)))
+            yield SqlTransaction(connection, user_id)
