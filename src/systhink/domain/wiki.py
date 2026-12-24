@@ -8,11 +8,8 @@ from dataclasses import dataclass
 from datetime import date
 from hashlib import sha256
 
-from systhink.domain.causal import MAX_LINKS
 from systhink.domain.errors import RuleViolationError
-from systhink.domain.layout import Scene, lay_out
 from systhink.domain.note import Note
-from systhink.domain.system_map import MapLink, MapNode, Relation, SystemMap
 from systhink.domain.text import NOT_BLANK_PATTERN, clean_title
 
 # Những ký tự này có nghĩa riêng trong [[Tên#Đề mục|chữ hiện ra]].
@@ -25,8 +22,9 @@ FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 TICKS = re.compile(r"`+")
 SHORT = 60
 CONTEXT = 160
-# Nhiều hơn thì tên các đảo đè lên nhau trên điện thoại.
-MAX_LINKED = 16
+# Nhiều hơn thì điện thoại cũ vẽ giật.
+MAX_STARS = 150
+MAX_RAYS = 600
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,20 +209,10 @@ def graph_of(notes: Sequence[Note], center: Note | None = None) -> Graph:
     order = {note.id: place for place, note in enumerate(notes)}
     first = center.id if center else ""
     ranked = sorted(notes, key=lambda n: (n.id != first, -degree[n.id], order[n.id]))
-    kept = ranked[:MAX_LINKED]
+    kept = ranked[:MAX_STARS]
     ids = {note.id for note in kept}
-    drawn = [link for link in links if ids.issuperset(link)][:MAX_LINKS]
+    drawn = [link for link in links if ids.issuperset(link)][:MAX_RAYS]
     return Graph(tuple(kept), tuple(drawn), len(notes) - len(kept))
-
-
-def lay_out_notes(graph: Graph) -> Scene:
-    """Dùng chung cách xếp của bản đồ hệ thống. Ghi chú đầu tiên nằm giữa."""
-    nodes = tuple(MapNode(n.id, "", n.id, stock=not i) for i, n in enumerate(graph.notes))
-    links = tuple(
-        MapLink(f"{i}", "", source, target, Relation.MORE)
-        for i, (source, target) in enumerate(graph.links)
-    )
-    return lay_out(SystemMap(nodes, links), ())
 
 
 def daily_title(day: date) -> str:

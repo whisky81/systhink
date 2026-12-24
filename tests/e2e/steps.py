@@ -2,13 +2,14 @@ from pathlib import Path
 
 from playwright.sync_api import Page, expect
 
+ASK = "Chuyện gì cứ lặp lại với bạn?"
 # Chữ nằm ngoài khung hình, hoặc hai dòng chữ đè lên nhau.
 SPILLS = (Path(__file__).parent / "spills.js").read_text(encoding="utf-8")
 
 
 def record(page: Page, title: str) -> None:
     page.goto("/")
-    page.get_by_label("Chuyện gì vừa hỏng?").fill(title)
+    page.get_by_label(ASK).fill(title)
     page.get_by_role("button", name="Ghi lại").click()
     expect(page.get_by_role("link", name=title).first).to_be_visible()
 

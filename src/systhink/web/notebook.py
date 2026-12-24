@@ -7,21 +7,25 @@ from fastapi.templating import Jinja2Templates
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.note import LESSONS
 from systhink.domain.text import MAX_TITLE_LENGTH, InvalidTitleError, matches
-from systhink.domain.wiki import MAX_LINKED, Graph, by_key, key, lay_out_notes, name_of
+from systhink.domain.wiki import Graph, by_key, key, name_of
 from systhink.services.journal import NoteDraft
+from systhink.services.maps import Maps
 from systhink.services.notebook import FOUND, SHOWN, Notebook
 from systhink.web.api import MAX_NOTE, Lesson, NoteBody
 from systhink.web.markdown import render
+from systhink.web.respond import act
 
 MAX_QUERY = 200
 
 
-def make_notebook(notebook: Notebook, templates: Jinja2Templates) -> APIRouter:  # noqa: PLR0915
+def make_notebook(  # noqa: PLR0915
+    notebook: Notebook, maps: Maps, templates: Jinja2Templates
+) -> APIRouter:
     pages = APIRouter(include_in_schema=False)
     journal = notebook.journal
 
     def show(request: Request, name: str, status: int = 200, **values: Any) -> Response:
-        context = {"error": None, "MAX_LINKED": MAX_LINKED, **values}
+        context = {"error": None, **values}
         return templates.TemplateResponse(request, name, context, status_code=status)
 
     def problem_titles() -> dict[str, str]:
@@ -90,7 +94,7 @@ def make_notebook(notebook: Notebook, templates: Jinja2Templates) -> APIRouter: 
     @pages.get("/notes/graph")
     def graph(request: Request) -> Response:
         found = notebook.graph()
-        return show(request, "graph.html", graph=found, **_drawing(found))
+        return show(request, "graph.html", graph=found, sky=sky(found))
 
     @pages.post("/notes/today")
     def today() -> Response:
@@ -117,16 +121,43 @@ def make_notebook(notebook: Notebook, templates: Jinja2Templates) -> APIRouter: 
             render(body[:MAX_NOTE], lambda name: known[name].id if name in known else None)
         )
 
+    def note_page(request: Request, note_id: str, **extra: Any) -> Response:
+        page = notebook.page(note_id)
+        places = maps.places_of(note_id)
+        taken = {place.node.id for place in places}
+        items = [(p, [n for n in nodes if n.id not in taken]) for p, nodes in maps.items()]
+        values: dict[str, Any] = {
+            "page": page,
+            "titles": problem_titles(),
+            # Ghi chú đang xem đứng đầu, nên nó là ngôi sao ở giữa.
+            "sky": {**sky(page.graph), "center": 0},
+            "places": places,
+            "items": [(problem, free) for problem, free in items if free],
+        }
+        return show(request, "note.html", **values, **extra)
+
     @pages.get("/notes/{note_id}")
     def note(request: Request, note_id: str) -> Response:
-        page = notebook.page(note_id)
-        titles = problem_titles()
-        return show(request, "note.html", page=page, titles=titles, **_drawing(page.graph))
+        return note_page(request, note_id)
+
+    @pages.post("/notes/{note_id}/pins")
+    def pin(request: Request, note_id: str, node_id: Annotated[str, Form()]) -> Response:
+        return act(
+            lambda: maps.pin(node_id, note_id),
+            f"/notes/{note_id}#gan",
+            lambda **extra: note_page(request, note_id, **extra),
+        )
+
+    @pages.post("/notes/{note_id}/pins/{pin_id}/delete")
+    def unpin(note_id: str, pin_id: str) -> Response:
+        maps.unpin(pin_id)
+        return RedirectResponse(f"/notes/{note_id}#gan", status_code=303)
 
     @pages.get("/notes/{note_id}/peek")
     def peek(request: Request, note_id: str) -> Response:
-        """Mảnh trang hiện khi chạm một ghi chú trên đồ thị."""
-        return show(request, "_peek.html", page=notebook.page(note_id), titles=problem_titles())
+        """Mảnh trang hiện khi chạm một ngôi sao."""
+        page, places = notebook.page(note_id), maps.places_of(note_id)
+        return show(request, "_peek.html", page=page, places=places, titles=problem_titles())
 
     @pages.get("/notes/{note_id}/edit")
     def edit_note(request: Request, note_id: str) -> Response:
@@ -156,33 +187,18 @@ def make_notebook(notebook: Notebook, templates: Jinja2Templates) -> APIRouter: 
     return pages
 
 
-def _drawing(graph: Graph) -> dict[str, Any]:
-    """Cảnh phẳng cho SVG và cùng cảnh đó cho bản 3D. JavaScript chỉ vẽ lại."""
-    scene = lay_out_notes(graph)
-    names = {note.id: name_of(note) for note in graph.notes}
-    picture = {
-        **{side: getattr(scene, side) for side in ("left", "top", "width", "height")},
-        "nodes": [
+def sky(graph: Graph) -> dict[str, Any]:
+    """Những ngôi sao và tia sáng của bầu trời ghi chú. JavaScript chỉ xếp chỗ rồi vẽ."""
+    place = {note.id: i for i, note in enumerate(graph.notes)}
+    return {
+        "stars": [
             {
-                "id": spot.id,
-                "x": spot.x,
-                "y": spot.y,
-                "name": names[spot.id],
-                "stock": place == 0,
-                "url": f"/notes/{spot.id}",
-                "on": True,
+                "id": note.id,
+                "name": name_of(note),
+                "url": f"/notes/{note.id}",
+                "peek": f"/notes/{note.id}/peek",
             }
-            for place, spot in enumerate(scene.nodes)
+            for note in graph.notes
         ],
-        "arrows": [
-            {
-                **{name: getattr(arrow, name) for name in ("x1", "y1", "cx", "cy", "x2", "y2")},
-                "relation": "link",
-                "delayed": False,
-                "loop": "plain",
-                "on": True,
-            }
-            for arrow in scene.arrows
-        ],
+        "rays": [[place[source], place[target]] for source, target in graph.links],
     }
-    return {"scene": scene, "names": names, "picture": picture}

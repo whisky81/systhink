@@ -4,6 +4,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from itertools import pairwise
 
 from systhink.domain.causal import (
     MAX_LINKS,
@@ -72,6 +73,9 @@ class SystemMap:
         flows = (link for link in self.links if link.relation is Relation.FLOW)
         CausalMap(ids, tuple(Link(f.source_id, f.target_id, Effect.SAME) for f in flows))
 
+    def node(self, node_id: str) -> MapNode | None:
+        return next((node for node in self.nodes if node.id == node_id), None)
+
     def causal(self) -> CausalMap:
         """Chỉ gồm mũi tên tác động. Trộn dòng chảy vào sẽ sinh ra vòng lặp không có thật."""
         return CausalMap(
@@ -109,6 +113,19 @@ def read_map(system: SystemMap) -> Reading:
         found.complete,
         tuple(Influence(back[i.node], i.outgoing, i.loops) for i in ranked),
     )
+
+
+def turns(system: SystemMap, loop: Loop) -> tuple[tuple[str, bool], ...]:
+    """Đi hết một vòng, bắt đầu bằng mục đầu tiên tăng lên: từng mục, và nó tăng hay giảm.
+
+    Mục đầu tiên có mặt lần nữa ở cuối. Lúc đó nó lại tăng thì vòng này củng cố, giảm thì cân bằng.
+    """
+    effects = {(link.source, link.target): link.effect for link in system.causal().links}
+    up, found = True, [(loop.nodes[0], True)]
+    for source, target in pairwise((*loop.nodes, loop.nodes[0])):
+        up = up == (effects[source, target] is Effect.SAME)
+        found.append((target, up))
+    return tuple(found)
 
 
 def clean_name(raw: str) -> str:

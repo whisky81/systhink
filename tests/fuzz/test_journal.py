@@ -173,11 +173,67 @@ class Drawing(FromEmpty):
             assert relation is not Relation.FLOW or after == before.reading
 
     @precondition(lambda _: journal.export().map_nodes)
+    @rule(data=st.data(), name=st.sampled_from("abcABC"), outward=st.booleans())
+    def answer(self, data: st.DataObject, name: str, outward: bool) -> None:
+        """Trả lời một trong hai câu hỏi trên bản đồ. Tên đã có thì phải nối vào đúng mục đó."""
+        about = data.draw(st.sampled_from(journal.export().map_nodes))
+        before = maps.view(about.problem_id)
+        known = {node.name.casefold(): node for node in before.system.nodes}
+        try:
+            node = maps.tie(about.problem_id, name, Relation.MORE, about.id, outward=outward)
+        except RuleViolationError:
+            assert maps.view(about.problem_id) == before, "bị từ chối mà bản đồ vẫn đổi"
+            return
+        assert node == known.get(name.casefold(), node), "gõ lại tên cũ mà ra một mục khác"
+        ends = (about.id, node.id) if outward else (node.id, about.id)
+        assert ends in {
+            (o.source_id, o.target_id) for o in maps.view(about.problem_id).system.links
+        }
+
+    @precondition(lambda _: journal.export().map_nodes)
+    @rule(data=st.data(), body=st.sampled_from(["", "[[a]]"]))
+    def note_here(self, data: st.DataObject, body: str) -> None:
+        node = data.draw(st.sampled_from(journal.export().map_nodes))
+        note = journal.write_note(NoteDraft(f"- {body}", node_id=node.id))
+        assert [place.node for place in maps.places_of(note.id)] == [node]
+
+    @precondition(lambda _: journal.notes() and journal.export().map_nodes)
+    @rule(data=st.data())
+    def pin(self, data: st.DataObject) -> None:
+        node = data.draw(st.sampled_from(journal.export().map_nodes))
+        note = data.draw(st.sampled_from(journal.notes()))
+        assert maps.pin(node.id, note.id) == maps.pin(node.id, note.id), "gắn hai lần ra hai"
+
+    @precondition(lambda _: journal.export().pins)
+    @rule(data=st.data())
+    def unpin(self, data: st.DataObject) -> None:
+        pin = data.draw(st.sampled_from(journal.export().pins))
+        maps.unpin(pin.id)
+        assert journal.note(pin.note_id), "gỡ ghi chú khỏi mục mà mất luôn ghi chú"
+
+    @precondition(lambda _: journal.notes())
+    @rule(data=st.data())
+    def erase_note(self, data: st.DataObject) -> None:
+        note = data.draw(st.sampled_from(journal.notes()))
+        systems = [card.view.system for card in maps.systems()]
+        journal.delete_note(note.id)
+        assert [card.view.system for card in maps.systems()] == systems, "xóa ghi chú mà mất mục"
+
+    @precondition(lambda _: journal.export().map_nodes)
     @rule(data=st.data())
     def erase_node(self, data: st.DataObject) -> None:
-        node = data.draw(st.sampled_from(journal.export().map_nodes))
+        node, notes = data.draw(st.sampled_from(journal.export().map_nodes)), journal.notes()
         maps.remove_node(node.id)
         assert node not in journal.export().map_nodes
+        assert journal.notes() == notes, "xóa mục mà mất ghi chú"
+
+    @precondition(lambda _: len(journal.problems()) > 1)
+    @rule(data=st.data())
+    def erase_problem(self, data: st.DataObject) -> None:
+        view, notes = data.draw(st.sampled_from(journal.problems())), journal.notes()
+        journal.delete_problem(view.problem.id)
+        assert [n.id for n in journal.notes()] == [n.id for n in notes], "xóa vấn đề mất ghi chú"
+        assert all(node.problem_id != view.problem.id for node in journal.export().map_nodes)
 
 
 TestDrawing = Drawing.TestCase

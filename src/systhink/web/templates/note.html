@@ -4,26 +4,45 @@
 {% block main %}
 <header class="page">
   <h1>{{ name_of(note) }}</h1>
-  <a class="button" href="/notes/{{ note.id }}/edit">Sửa</a>
+  <a class="button" href="/notes/{{ note.id }}/edit">{{ _("Sửa") }}</a>
 </header>
 <p class="meta">
-  Sửa lúc {{ note.updated_at | luc }}
-  {% if note.lesson %}<a class="tag" href="/lessons/{{ note.lesson }}">Bài {{ note.lesson }}: {{ LESSONS[note.lesson] }}</a>{% endif %}
+  {{ _("Sửa lúc {when}", when=note.updated_at | luc) }}
+  {% if note.lesson %}<a class="tag" href="/lessons/{{ note.lesson }}">{{ _("Bài {n}: {name}", n=note.lesson, name=_(LESSONS[note.lesson])) }}</a>{% endif %}
   {% if note.problem_id %}<a class="tag" href="/problems/{{ note.problem_id }}">{{ titles[note.problem_id] }}</a>{% endif %}
 </p>
 <article class="card prose">{{ note.body | markdown(find) }}</article>
 <section>
-  <h2>Được nhắc tới ở đâu</h2>
+  <h2>{{ _("Ghi chú khác nhắc tới nó") }}</h2>
   {% for mention in page.mentions %}
   <article class="note">
     <a href="/notes/{{ mention.note.id }}"><strong>{{ name_of(mention.note) }}</strong></a>
     <div class="prose">{{ mention.line | markdown(find) }}</div>
   </article>
   {% else %}
-  <p>{% if note.title %}Chưa ghi chú nào nối tới đây. Gõ <code>[[{{ note.title }}]]</code> trong một ghi chú khác để nối.{% else %}Đặt tên cho ghi chú này thì ghi chú khác mới nối tới được.{% endif %}</p>
+  <p>{% if note.title %}{{ _("Chưa có. Gõ {link} trong một ghi chú khác để nối tới đây.", link=("[[" ~ note.title ~ "]]")) }}{% else %}{{ _("Đặt tên cho ghi chú này thì ghi chú khác mới nối tới được.") }}{% endif %}</p>
   {% endfor %}
 </section>
+{% if places or items %}
+<section id="gan">
+  <h2>{{ _("Gắn ở hệ thống nào") }}</h2>
+  {% if places %}
+  <ul class="uses">
+    {% for place in places %}
+    <li><span><a href="/problems/{{ place.problem.id }}/map?node={{ place.node.id }}#muc">{{ place.node.name }}</a> <span class="meta">{{ place.problem.title }}</span></span>
+      <form method="post" action="/notes/{{ note.id }}/pins/{{ place.pin.id }}/delete"><button class="link">{{ _("Gỡ") }}</button></form></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if items %}
+  <form class="inline" method="post" action="/notes/{{ note.id }}/pins">
+    <label>{{ _("Gắn vào mục") }} <select name="node_id">{% for problem, nodes in items %}<optgroup label="{{ problem.title }}">{% for node in nodes %}<option value="{{ node.id }}">{{ node.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    <button class="quiet">{{ _("Gắn") }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
 {% endblock %}
 {% block after %}
-{% if page.graph.links %}{% include "_note_graph.html" %}{% endif %}
+{% if page.graph.links %}{% include "_sky.html" %}{% endif %}
 {% endblock %}

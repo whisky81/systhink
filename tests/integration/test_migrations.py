@@ -17,6 +17,7 @@ ALL = {
     "map_link",
     "map_node",
     "note",
+    "pin",
     "member",
     "login_code",
     "login_session",

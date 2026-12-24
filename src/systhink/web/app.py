@@ -35,6 +35,7 @@ from systhink.web.login import (
 from systhink.web.notebook import make_notebook
 from systhink.web.pages import make_pages, make_templates
 from systhink.web.place import HERE, Place
+from systhink.web.systems import make_systems
 
 type Next = Callable[[Request], Awaitable[Response]]
 
@@ -177,5 +178,6 @@ def create_app(  # noqa: PLR0913
     maps = Maps(journal.store, journal.ids)
     app.include_router(make_api(journal, maps))
     app.include_router(make_pages(journal, maps, templates))
-    app.include_router(make_notebook(Notebook(journal), templates))
+    app.include_router(make_systems(journal, maps, templates))
+    app.include_router(make_notebook(Notebook(journal), maps, templates))
     return app

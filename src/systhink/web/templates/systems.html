@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% set tab = "systems" %}
+{% import "_steps.html" as steps with context %}
+{% block title %}{{ _("Hệ thống") }} · systhink{% endblock %}
+{% block main %}
+<header class="page"><h1>{{ _("Hệ thống") }}</h1></header>
+<p class="lead">{{ _("Một hệ thống là những thứ kéo nhau tăng giảm rồi tạo ra chuyện cứ lặp lại. Mỗi vấn đề có hệ thống của riêng nó.") }}</p>
+{% if drawn %}
+<ul class="cards">
+  {% for card in drawn %}
+  <li><a class="card system" href="/problems/{{ card.problem.id }}/map">
+    {{ steps.thumb(card.view) }}
+    <strong>{{ card.problem.title }}</strong>
+    <span class="meta">{{ steps.count_of(card.view) }}</span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if empty %}
+<section>
+  <h2>{{ _("Vấn đề chưa vẽ hệ thống") }}</h2>
+  <ul class="uses">
+    {% for card in empty %}
+    <li><span>{{ card.problem.title }}</span> <a class="button quiet" href="/problems/{{ card.problem.id }}/map">{{ _("Vẽ hệ thống") }}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<form class="card apart" method="post" action="/systems">
+  <h2>{{ _("Vẽ một hệ thống mới") }}</h2>
+  <label for="title">{{ _("Bạn muốn hiểu chuyện gì?") }}</label>
+  <div class="row">
+    <input id="title" name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" value="{{ form.title or '' }}" placeholder="{{ _("Ví dụ: tối nào cũng ngủ muộn") }}">
+    <button>{{ _("Bắt đầu vẽ") }}</button>
+  </div>
+</form>
+{% if not drawn %}
+<form method="post" action="/example"><button class="quiet">{{ _("Xem một ví dụ làm sẵn") }}</button></form>
+{% endif %}
+{% endblock %}

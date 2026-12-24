@@ -2,6 +2,7 @@
 import {
   ConeGeometry, InstancedMesh, Object3D, QuadraticBezierCurve3, SphereGeometry, TubeGeometry, Vector3,
 } from "./three-0.188.0.min.js";
+import { t } from "../words.js";
 import { cloud, inked, island, stage, toon } from "./world.js";
 
 const COLORS = { plain: 0x8d97c9, reinforcing: 0xff5c86, balancing: 0x3d9bff, flow: 0x46c8ff };
@@ -37,6 +38,8 @@ export function build(host, moving) {
     const link = label(box, "a", `name3d${node.on ? "" : " dim"}`, node.name);
     link.href = node.url;
     link.dataset.node = node.id;
+    link.dataset.peek = node.peek;
+    if (node.notes) label(link, "small", "stuck", `★ ${node.notes}`).title = t("Số ghi chú gắn ở đây");
     links.push(link);
     tags.push({ element: link, at: () => group.position.clone().add(new Vector3(0, node.stock ? 1.75 : 1.85, 0)) });
     return group;
@@ -44,7 +47,7 @@ export function build(host, moving) {
 
   const beads = [];
   const arrows = data.arrows.map((arrow) => {
-    const flow = arrow.relation === "flow", link = arrow.relation === "link";
+    const flow = arrow.relation === "flow";
     const start = place(arrow.x1, arrow.y1, 0.12), end = place(arrow.x2, arrow.y2, 0.12);
     const curve = new QuadraticBezierCurve3(start, place(arrow.cx, arrow.cy, 1.5), end);
     const color = COLORS[flow ? "flow" : arrow.loop];
@@ -55,10 +58,10 @@ export function build(host, moving) {
       head.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), curve.getTangent(1));
       group.add(head);
     }
-    // Liên kết giữa hai ghi chú không tăng cũng không giảm, nên không có dấu.
-    if (!flow && !link) {
+    // Dòng chảy không phải tác động, nên không có dấu.
+    if (!flow) {
       const sign = label(box, "span", `sign3d ${arrow.loop}${arrow.on ? "" : " dim"}`, arrow.relation === "more" ? "+" : "−");
-      if (arrow.delayed) sign.dataset.late = "trễ";
+      if (arrow.delayed) sign.dataset.late = t("trễ");
       const middle = curve.getPoint(0.5).add(new Vector3(0, 0.1, 0));
       tags.push({ element: sign, at: () => middle });
     }

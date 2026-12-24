@@ -12,6 +12,7 @@ import pytest
 import uvicorn
 from playwright.sync_api import Browser, Page, expect
 
+from tests.e2e.steps import ASK
 from tests.support import OWNER_EMAIL, Site, build_site
 
 FRIEND = "ban@example.com"
@@ -78,7 +79,7 @@ def sign_up(site: Site, visit: Callable[[], Page]) -> Open:
         page = visit()
         page.get_by_role("link", name="Đăng nhập").first.click()
         give_email(site, page, email)
-        expect(page.get_by_label("Chuyện gì vừa hỏng?")).to_be_visible()
+        expect(page.get_by_label(ASK)).to_be_visible()
         return page
 
     return open_app
@@ -155,16 +156,16 @@ def test_the_dashboard_follows_who_is_here(site: Site, sign_up: Open) -> None:
 
 def test_a_new_person_finds_their_way(site: Site, sign_up: Open) -> None:
     page = sign_up(FRIEND)
-    steps = page.get_by_role("listitem").filter(has_text="Ghi một chuyện cứ lặp lại")
-    expect(steps).not_to_have_class("done")
-    page.get_by_label("Chuyện gì vừa hỏng?").fill("Hết tiền")
-    page.get_by_role("button", name="Ghi lại").click()
-    expect(steps).to_have_class("done")
-    page.get_by_role("link", name="Điền chuyện xảy ra ngay trước đó").click()
-    page.get_by_label("Ngay trước đó có chuyện gì?").first.fill("Đi ăn với bạn")
-    page.get_by_role("button", name="Lưu", exact=True).first.click()
+    expect(page.get_by_role("heading", name="Bốn chặng, làm từng chặng một")).to_be_visible()
+    page.get_by_role("button", name="Xem một ví dụ làm sẵn").click()
+    expect(page.locator(".path [aria-current]")).to_have_text("Thử thay đổi")
     page.get_by_role("link", name="Vấn đề", exact=True).click()
-    expect(page.locator(".start .done")).to_have_count(2)
+    page.get_by_label(ASK).fill("Hết tiền")
+    page.get_by_role("button", name="Ghi lại").click()
+    page.get_by_role("link", name="Tiếp: nhìn chuyện ngay trước đó").click()
+    page.get_by_label("Ngay trước lần gần nhất có chuyện gì?").fill("Đi ăn với bạn")
+    page.get_by_role("button", name="Lưu và đi tiếp").click()
+    expect(page.locator(".path [aria-current]")).to_have_text("Vẽ hệ thống")
 
     page.get_by_role("link", name="Nhắn admin").click()
     page.get_by_label("Bạn gặp chuyện gì").fill("Chào admin")

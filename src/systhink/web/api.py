@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field
 
 from systhink.domain.intervention import CheckIn, Intervention, Level, Outcome
-from systhink.domain.note import LESSONS, Note
+from systhink.domain.note import LESSONS, Note, Pin
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import MAX_AMOUNT, QuickFixUse
@@ -113,6 +113,8 @@ class NoteIn(Body):
     problem_id: str | None = None
     intervention_id: str | None = None
     title: NoteTitle = ""
+    # Mục của hệ thống mà ghi chú này nói về.
+    node_id: str | None = None
 
 
 class NoteText(Body):
@@ -125,6 +127,10 @@ class NoteText(Body):
 class NodeIn(Body):
     name: NodeName
     stock: bool = False
+
+
+class PinIn(Body):
+    note_id: str
 
 
 class LinkIn(Body):
@@ -169,6 +175,7 @@ def make_api(journal: Journal, maps: Maps) -> APIRouter:
             "record_event",
             "start_change",
             "use_quick_fix",
+            "delete_problem",
             "get_map",
             "add_node",
         ),
@@ -183,6 +190,10 @@ def make_api(journal: Journal, maps: Maps) -> APIRouter:
     @api.put("/problems/{problem_id}/purpose")
     def set_purpose(problem_id: str, body: PurposeIn) -> Problem:
         return journal.set_purpose(problem_id, body.purpose)
+
+    @api.delete("/problems/{problem_id}", status_code=204)
+    def delete_problem(problem_id: str) -> None:
+        journal.delete_problem(problem_id)
 
     @api.post("/problems/{problem_id}/close")
     def close_problem(problem_id: str) -> Problem:
@@ -270,7 +281,7 @@ def make_api(journal: Journal, maps: Maps) -> APIRouter:
     @api.post(
         "/problems/{problem_id}/map/nodes",
         status_code=201,
-        responses=_leads_to("node_id", "edit_node", "remove_node"),
+        responses=_leads_to("node_id", "edit_node", "remove_node", "pin_note"),
     )
     def add_node(problem_id: str, body: NodeIn) -> MapNode:
         return maps.add_node(problem_id, body.name, body.stock)
@@ -282,6 +293,18 @@ def make_api(journal: Journal, maps: Maps) -> APIRouter:
     @api.delete("/map/nodes/{node_id}", status_code=204)
     def remove_node(node_id: str) -> None:
         maps.remove_node(node_id)
+
+    @api.post(
+        "/map/nodes/{node_id}/pins",
+        status_code=201,
+        responses=_leads_to("pin_id", "unpin_note"),
+    )
+    def pin_note(node_id: str, body: PinIn) -> Pin:
+        return maps.pin(node_id, body.note_id)
+
+    @api.delete("/map/pins/{pin_id}", status_code=204)
+    def unpin_note(pin_id: str) -> None:
+        maps.unpin(pin_id)
 
     @api.post(
         "/problems/{problem_id}/map/links",

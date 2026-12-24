@@ -6,11 +6,11 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from systhink.domain.errors import RuleViolationError
-from systhink.domain.layout import Placed
 from systhink.domain.note import Note
 from systhink.domain.wiki import (
     CONTEXT,
-    MAX_LINKED,
+    MAX_RAYS,
+    MAX_STARS,
     RESERVED,
     SHORT,
     Tag,
@@ -21,7 +21,6 @@ from systhink.domain.wiki import (
     graph_of,
     has_tag,
     key,
-    lay_out_notes,
     links_in,
     mentions_of,
     name_from,
@@ -184,20 +183,19 @@ def test_graph() -> None:
     assert whole.links == (("a", "b"), ("b", "c"), ("b", "a"))
     near = graph_of(notes, notes[2])
     assert ([n.id for n in near.notes], near.links, near.hidden) == (["c", "b"], (("b", "c"),), 0)
-    scene = lay_out_notes(near)
-    assert scene.nodes[0] == Placed("c", 0, 0)
-    assert len(scene.arrows) == 1
-    assert lay_out_notes(graph_of([])).nodes == ()
+    assert graph_of([]).notes == ()
 
 
 def test_a_big_graph_keeps_the_most_connected_notes() -> None:
-    names = [f"n{i}" for i in range(MAX_LINKED + 5)]
+    names = [f"n{i}" for i in range(MAX_STARS + 5)]
     everyone = " ".join(f"[[{name}]]" for name in names)
-    notes = [note(name, name, everyone if i > MAX_LINKED else "x") for i, name in enumerate(names)]
+    notes = [note(name, name, everyone if i > MAX_STARS else "x") for i, name in enumerate(names)]
     graph = graph_of(notes)
-    assert (len(graph.notes), graph.hidden) == (MAX_LINKED, 5)
-    assert {n.id for n in notes[MAX_LINKED + 1 :]} <= {n.id for n in graph.notes}
-    assert len(lay_out_notes(graph).nodes) == MAX_LINKED
+    assert (len(graph.notes), graph.hidden) == (MAX_STARS, 5)
+    assert {n.id for n in notes[MAX_STARS + 1 :]} <= {n.id for n in graph.notes}
+    # Bốn ghi chú nối với tất cả, trừ chính nó.
+    assert len(graph.links) == 4 * (MAX_STARS - 1)
+    assert len(graph_of([note(n, n, everyone) for n in names]).links) == MAX_RAYS
 
 
 def test_codes_hide_names_but_lead_back() -> None:

@@ -15,7 +15,7 @@ def moving(page: Page) -> Page:
 def open_sample(page: Page, title: str) -> Locator:
     record(page, title)
     page.get_by_role("link", name=title, exact=True).first.click()
-    page.get_by_role("link", name="Bản đồ").click()
+    page.locator("#he-thong").get_by_role("link", name="Vẽ hệ thống").click()
     page.get_by_role("button", name="Mở mẫu").click()
     return page.locator("anime-map")
 
@@ -30,7 +30,31 @@ def test_3d_shows_the_same_map(moving: Page) -> None:
 
     # force: đảo luôn bập bềnh nên nhãn không bao giờ đứng yên hẳn.
     scene.locator(".name3d", has_text="Ăn ngoài").click(force=True)
-    expect(moving.get_by_label("Tên mục").first).to_have_value("Ăn ngoài")
+    look = moving.get_by_role("dialog", name="Xem nhanh")
+    expect(look.get_by_role("heading", level=2)).to_have_text("Ăn ngoài")
+
+
+def test_tap_an_island_to_see_the_item(moving: Page) -> None:
+    moving.set_viewport_size({"width": 390, "height": 780})
+    scene = open_sample(moving, "Chạm vào đảo")
+    expect(scene).to_have_attribute("data-state", "3d")
+    look = moving.get_by_role("dialog", name="Xem nhanh")
+    target = scene.locator(".name3d", has_text="Nợ thẻ").get_attribute("data-node")
+    # Chạm đúng vào hòn đảo, không phải vào nhãn tên.
+    x, y = scene.evaluate("(it, id) => it.world.spot(id)", target)
+    scene.locator("canvas").click(position={"x": x, "y": y})
+    expect(look.get_by_role("heading", level=2)).to_have_text("Nợ thẻ")
+    look.get_by_label("Viết một ghi chú về “Nợ thẻ”").fill("Trả dần")
+    look.get_by_role("button", name="Lưu và gắn vào đây").click()
+    # Hòn đảo mang theo một ngôi sao, vì có một ghi chú gắn vào nó.
+    expect(scene.locator(".name3d", has_text="Nợ thẻ")).to_contain_text("★ 1")
+
+    # Kéo để xoay thì không mở gì.
+    scene.locator("canvas").hover(position={"x": x, "y": y})
+    moving.mouse.down()
+    moving.mouse.move(x + 60, y + 40, steps=4)
+    moving.mouse.up()
+    expect(look).to_be_hidden()
 
 
 def test_choice_of_flat_is_remembered(moving: Page) -> None:

@@ -47,7 +47,7 @@ from systhink.domain.member import (
     Standing,
     Usage,
 )
-from systhink.domain.note import Note
+from systhink.domain.note import Note, Pin
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixUse
@@ -210,6 +210,13 @@ TABLES: Mapping[type[Any], Table] = {
             "source_id>map_node",
             "target_id>map_node",
         ),
+    ),
+    Pin: _table(
+        "pin",
+        _id("note_id"),
+        _id("node_id"),
+        UniqueConstraint("user_id", "note_id", "node_id", name="uq_pin_pair"),
+        parents=("note_id>note", "node_id>map_node"),
     ),
     Member: _table(
         "member",

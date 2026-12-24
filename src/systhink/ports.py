@@ -15,7 +15,7 @@ from systhink.domain.member import (
     SignUpRule,
     Usage,
 )
-from systhink.domain.note import Note
+from systhink.domain.note import Note, Pin
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixUse
@@ -30,6 +30,7 @@ type Entity = (
     | Note
     | MapNode
     | MapLink
+    | Pin
     | Member
     | LoginCode
     | LoginSession

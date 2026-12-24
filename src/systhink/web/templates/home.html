@@ -1,44 +1,47 @@
 {% extends "base.html" %}{% set tab = "home" %}
 {% import "_parts.html" as parts with context %}
+{% import "_steps.html" as steps with context %}
 {% block hero %}
 <section class="hero">
   <anime-hero>{% include "_scene.html" %}</anime-hero>
   <form class="card capture" method="post" action="/problems">
-    <h1><label for="title">Chuyện gì vừa hỏng?</label></h1>
+    <h1><label for="title">{{ _("Chuyện gì cứ lặp lại với bạn?") }}</label></h1>
     <div class="row">
-      <input id="title" name="title" maxlength="200" autocomplete="off" value="{{ form.title or '' }}" placeholder="Hết tiền trước kỳ lương">
-      <button>Ghi lại</button>
+      <input id="title" name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" value="{{ form.title or '' }}" placeholder="{{ _("Ví dụ: hết tiền trước kỳ lương") }}">
+      <button>{{ _("Ghi lại") }}</button>
     </div>
   </form>
 </section>
 {% endblock %}
 {% block main %}
-{% set events = problems | map(attribute="events") | sum(start=()) %}
-{% set changes = problems | map(attribute="changes") | sum(start=()) %}
-{% if not changes %}
-{% set newest = "/problems/" ~ problems[0].problem.id if problems else "" %}
+{% if not problems %}
 <section class="card start">
-  <h2>Ba bước đầu tiên</h2>
+  <h2>{{ _("Bốn chặng, làm từng chặng một") }}</h2>
   <ol>
-    <li {% if problems %}class="done"{% endif %}><strong>Ghi một chuyện cứ lặp lại</strong> vào ô phía trên. Vài chữ là đủ.</li>
-    <li {% if events | selectattr("just_before") | list %}class="done"{% endif %}><strong>{% if newest %}<a href="{{ newest }}">Điền chuyện xảy ra ngay trước đó</a>{% else %}Điền chuyện xảy ra ngay trước đó{% endif %}</strong>. Manh mối thường nằm ở đây.</li>
-    <li><strong>{% if newest %}<a href="{{ newest }}#thay-doi">Thử một thay đổi nhỏ</a>{% else %}Thử một thay đổi nhỏ{% endif %}</strong>. Mỗi ngày trả lời một câu là có làm hay không, tới hẹn thì chấm.</li>
+    <li><strong>{{ _("Ghi lại") }}</strong> {{ _("một chuyện cứ lặp lại, ở ô phía trên. Vài chữ là đủ.") }}</li>
+    <li><strong>{{ _("Vẽ hệ thống") }}</strong> {{ _("tạo ra nó: cái gì làm nó tăng, cái gì làm nó giảm.") }}</li>
+    <li><strong>{{ _("Thử thay đổi") }}</strong> {{ _("một điều nhỏ. Mỗi ngày trả lời một câu là có làm hay không.") }}</li>
+    <li><strong>{{ _("Chấm kết quả") }}</strong> {{ _("khi tới hẹn, không sớm hơn.") }}</li>
   </ol>
+  <div class="row">
+    <form method="post" action="/example"><button class="quiet">{{ _("Xem một ví dụ làm sẵn") }}</button></form>
+    <a class="button quiet" href="/lessons/1">{{ _("Đọc bài đầu tiên") }}</a>
+  </div>
 </section>
 {% endif %}
 {% set running = problems | map(attribute="running") | select | list %}
 {% if running %}
 <section>
-  <h2>Hôm nay</h2>
+  <h2>{{ _("Hôm nay") }}</h2>
   {% for change in running %}
   {% set i = change.intervention %}
   <article class="card today">
     <h3><a href="/problems/{{ i.problem_id }}#thay-doi">{{ i.action }}</a></h3>
     {% if change.can_review %}
-    <p>Đã hết độ trễ. <a class="button" href="/problems/{{ i.problem_id }}#thay-doi">Đánh giá kết quả</a></p>
+    <p>{{ _("Đã hết độ trễ.") }} <a class="button" href="/problems/{{ i.problem_id }}#thay-doi">{{ _("Đánh giá kết quả") }}</a></p>
     {% else %}
     {{ parts.check_in(change, today, "home") }}
-    <p class="meta">Đánh giá từ {{ i.review_on | ngay }}. Trước đó chỉ cần giữ nhịp.</p>
+    <p class="meta">{{ _("Chấm từ {day}. Trước đó chỉ cần giữ nhịp.", day=i.review_on | ngay) }}</p>
     {% endif %}
   </article>
   {% endfor %}
@@ -47,29 +50,29 @@
 
 {% set open = problems | rejectattr("problem.closed_at") | list %}
 {% set closed = problems | selectattr("problem.closed_at") | list %}
+{% if open %}
 <section>
-  <h2>Đang theo dõi</h2>
-  {% if open %}
+  <h2>{{ _("Đang theo dõi") }}</h2>
   <ul class="cards">
     {% for view in open %}
     <li class="card problem">
       <h3><a href="/problems/{{ view.problem.id }}">{{ view.problem.title }}</a></h3>
       <p class="meta">
-        Đã xảy ra {{ view.events | length }} lần{% if view.events %}, gần nhất {{ view.events[0].occurred_at | luc }}{% endif %}
+        {% if view.events %}{{ _("Đã xảy ra {n} lần, gần nhất {when}", n=view.events | length, when=view.events[0].occurred_at | luc) }}{% else %}{{ _("Chưa ghi lần nào") }}{% endif %}
       </p>
-      {% if view.pattern.missing_just_before %}<p class="hint">Đã lặp lại. Điều gì xảy ra ngay trước mỗi lần?</p>{% endif %}
-      {% if view.alarm.ringing %}<p class="hint hot">Cách sửa nhanh đang thành vấn đề.</p>{% endif %}
-      <form method="post" action="/problems/{{ view.problem.id }}/again"><button class="quiet">Lại xảy ra</button></form>
+      {% if view.alarm.ringing %}<p class="hint hot">{{ _("Cách chữa cháy đang thành một phần của vấn đề.") }}</p>{% endif %}
+      <div class="row foot">
+        {{ steps.next_link(view) }}
+        <form method="post" action="/problems/{{ view.problem.id }}/again"><button class="quiet">{{ _("Lại xảy ra") }}</button></form>
+      </div>
     </li>
     {% endfor %}
   </ul>
-  {% else %}
-  <p>Chưa có vấn đề nào.</p>
-  {% endif %}
 </section>
+{% endif %}
 {% if closed %}
 <details>
-  <summary>Đã đóng ({{ closed | length }})</summary>
+  <summary>{{ _("Đã đóng ({n})", n=closed | length) }}</summary>
   <ul>{% for view in closed %}<li><a href="/problems/{{ view.problem.id }}">{{ view.problem.title }}</a></li>{% endfor %}</ul>
 </details>
 {% endif %}

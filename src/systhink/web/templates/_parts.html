@@ -3,18 +3,18 @@
 <form class="inline" method="post" action="/problems/{{ i.problem_id }}/changes/{{ i.id }}/check-in">
   <input type="hidden" name="day" value="{{ today }}">
   <input type="hidden" name="back" value="{{ back }}">
-  <span>Hôm nay có làm không?</span>
-  <button class="quiet" name="done" value="true" {% if change.done_today is true %}aria-pressed="true"{% endif %}>Có</button>
-  <button class="quiet" name="done" value="false" {% if change.done_today is false %}aria-pressed="true"{% endif %}>Không</button>
+  <span>{{ _("Hôm nay có làm không?") }}</span>
+  <button class="quiet" name="done" value="true" {% if change.done_today is true %}aria-pressed="true"{% endif %}>{{ _("Có") }}</button>
+  <button class="quiet" name="done" value="false" {% if change.done_today is false %}aria-pressed="true"{% endif %}>{{ _("Không") }}</button>
 </form>
 {% endmacro %}
 
 {% macro lesson_select(chosen, empty) %}
-<label>Bài học
+<label>{{ _("Bài học") }}
   <select name="lesson">
     <option value="">{{ empty }}</option>
     {% for number, name in LESSONS.items() %}
-    <option value="{{ number }}" {% if number == chosen %}selected{% endif %}>{{ number }}. {{ name }}</option>
+    <option value="{{ number }}" {% if number == chosen %}selected{% endif %}>{{ number }}. {{ _(name) }}</option>
     {% endfor %}
   </select>
 </label>
@@ -25,10 +25,10 @@
   {% if note.title %}<h3><a href="/notes/{{ note.id }}">{{ note.title }}</a></h3>{% endif %}
   <p class="meta">
     {{ note.updated_at | luc }}
-    {% if note.lesson %}<a class="tag" href="/lessons/{{ note.lesson }}">Bài {{ note.lesson }}: {{ LESSONS[note.lesson] }}</a>{% endif %}
+    {% if note.lesson %}<a class="tag" href="/lessons/{{ note.lesson }}">{{ _("Bài {n}: {name}", n=note.lesson, name=_(LESSONS[note.lesson])) }}</a>{% endif %}
     {% if title %}<a class="tag" href="/problems/{{ note.problem_id }}">{{ title }}</a>{% endif %}
   </p>
   <div class="prose">{{ note.body | markdown(find) }}</div>
-  <p class="row"><a href="/notes/{{ note.id }}">Mở</a> <a href="/notes/{{ note.id }}/edit">Sửa</a></p>
+  <p class="row"><a href="/notes/{{ note.id }}">{{ _("Mở") }}</a> <a href="/notes/{{ note.id }}/edit">{{ _("Sửa") }}</a></p>
 </article>
 {% endmacro %}

@@ -10,32 +10,44 @@
   {# historyCacheSize 0: mặc định HTMX chép trang vào bộ nhớ trình duyệt, và nó còn đó sau khi đăng xuất. #}
   <meta name="htmx-config" content='{"historyCacheSize":0,"includeIndicatorStyles":false,"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":".*","swap":true}]}'>
   <script src="/static/htmx-2.0.11.min.js" defer></script>
-  <script src="/static/notes.js" type="module"></script>
-  <script src="/static/3d/main.js" type="module"></script>
-  <script src="/static/toys.js" type="module"></script>
+  {% for name in ["notes", "3d/main", "sky", "toys"] %}<script src="/static/{{ name }}.js" type="module"></script>
+  {% endfor %}
   {% if request.state.person or is_guest() %}<script src="/static/presence.js" type="module"></script>{% endif %}
 </head>
 {# Bấm sang trang khác khi trang trước chưa tải xong thì bỏ lần tải trước, như trình duyệt vẫn làm. Nếu không,
    câu trả lời tới muộn sẽ đè lên trang người dùng vừa mở. #}
 <body hx-boost="true" hx-sync="body:replace">
+  {% macro icon(paths) %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">{{ caller() }}</svg>{% endmacro %}
+  {% macro page_link(href, name, own) %}<a href="{{ href }}" {% if tab == own %}aria-current="page"{% endif %}>{{ name }}</a>{% endmacro %}
   <header class="top">
     <a class="brand" href="/">systhink</a>
-    {% block nav %}{% if request.state.person %}{% if request.state.person.is_owner %}<a class="admin" href="/admin" {% if tab == "admin" %}aria-current="page"{% endif %}>Quản trị</a>{% else %}<a class="admin" href="/contact" {% if tab == "contact" %}aria-current="page"{% endif %}><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M2 2h16v12H2zl8 7 8-7"/></svg>Nhắn admin</a>{% endif %}{% endif %}
-    {% if is_guest() %}
-    <nav>
-      <a href="/lessons" {% if tab == "lessons" %}aria-current="page"{% endif %}>Bài học</a>
-      <a href="/simulate">Mô phỏng</a>
-      <a href="/login">Đăng nhập</a>
+    {% block nav %}{% set person = request.state.person %}
+    <nav aria-label="{{ _("Trang chính") }}">
+      {% if is_guest() %}
+      {{ page_link("/lessons", _("Bài học"), "lessons") }}
+      {{ page_link("/simulate", _("Mô phỏng"), "simulate") }}
+      {% else %}
+      {{ page_link("/", _("Vấn đề"), "home") }}
+      {{ page_link("/systems", _("Hệ thống"), "systems") }}
+      {{ page_link("/notes", _("Ghi chú"), "notes") }}
+      {{ page_link("/lessons", _("Bài học"), "lessons") }}
+      {% endif %}
     </nav>
-    {% else %}
-    <nav>
-      <a href="/" {% if tab == "home" %}aria-current="page"{% endif %}>Vấn đề</a>
-      <a href="/notes" {% if tab == "notes" %}aria-current="page"{% endif %}>Ghi chú</a>
-      <a href="/lessons" {% if tab == "lessons" %}aria-current="page"{% endif %}>Bài học</a>
-      <a href="/notes" data-find>Tìm</a>
-      <a href="/data" {% if tab == "data" %}aria-current="page"{% endif %}>Dữ liệu</a>
-    </nav>
-    {% endif %}{% endblock %}
+    <div class="side">
+      {% if is_guest() %}
+      <a class="pill" href="/login">{{ _("Đăng nhập") }}</a>
+      {% else %}
+      <a class="round" href="/notes" data-find aria-label="{{ _("Tìm") }}" title="{{ _("Tìm (Ctrl K)") }}">{% call icon() %}<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5.5 5.5"/>{% endcall %}</a>
+      {% if person and person.is_owner %}
+      <a class="round admin" href="/admin" aria-label="{{ _("Quản trị") }}" title="{{ _("Quản trị") }}" {% if tab == "admin" %}aria-current="page"{% endif %}>{% call icon() %}<path d="M12 3l8 3v6c0 5-3.5 8-8 9.500C7.500 20 4 17 4 12V6z"/>{% endcall %}</a>
+      {% elif person %}
+      <a class="round admin" href="/contact" aria-label="{{ _("Nhắn admin") }}" title="{{ _("Nhắn admin") }}" {% if tab == "contact" %}aria-current="page"{% endif %}>{% call icon() %}<path d="M3 5.500h18v13H3zl9 7.500 9-7.500"/>{% endcall %}</a>
+      {% endif %}
+      {% set mine = _("Tài khoản") if person else _("Dữ liệu") %}
+      <a class="round" href="{{ "/account" if person else "/data" }}" aria-label="{{ mine }}" title="{{ mine }}" {% if tab == "data" %}aria-current="page"{% endif %}>{% call icon() %}<circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.800 3.900-7 8-7s7.400 2.200 8 7"/>{% endcall %}</a>
+      {% endif %}
+    </div>
+    {% endblock %}
   </header>
   {% block hero %}{% endblock %}
   {% block wide %}{% endblock %}
@@ -45,10 +57,11 @@
   </main>
   {% block after %}{% endblock %}
   {% if not is_guest() %}
-  <dialog id="tim-nhanh" aria-label="Tìm nhanh">
-    <input type="search" name="q" maxlength="200" autocomplete="off" aria-label="Tìm nhanh" placeholder="Tên ghi chú hoặc vấn đề" hx-post="/notes/find" hx-sync="this:replace" hx-trigger="input changed delay:120ms, open" hx-target="next ul">
+  <dialog id="tim-nhanh" aria-label="{{ _("Tìm nhanh") }}">
+    <input type="search" name="q" maxlength="200" autocomplete="off" aria-label="{{ _("Tìm nhanh") }}" placeholder="{{ _("Tên ghi chú hoặc vấn đề") }}" hx-post="/notes/find" hx-sync="this:replace" hx-trigger="input changed delay:120ms, open" hx-target="next ul">
     <ul class="found"></ul>
   </dialog>
+  <dialog id="xem-nhanh" class="peek" aria-label="{{ _("Xem nhanh") }}"></dialog>
   {% endif %}
 </body>
 </html>

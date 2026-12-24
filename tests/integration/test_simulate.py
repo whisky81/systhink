@@ -56,7 +56,7 @@ def test_bad_numbers_show_the_reason(client: TestClient, query: str, reason: str
     response = client.post("/simulate", data=filled(query))
     assert response.status_code == 409
     assert reason in response.text
-    assert "<svg" not in response.text
+    assert 'class="plot"' not in response.text
 
 
 def test_not_even_a_number(client: TestClient) -> None:

@@ -1,0 +1,32 @@
+{# Bốn chặng của một vấn đề. Người mới luôn thấy mình đang ở đâu, và chỉ phải làm một việc tiếp theo. #}
+{% macro path(step) %}
+{% set order = ["look", "draw", "try", "judge"] %}
+{% set at = {"look": 0, "draw": 1, "try": 2, "keep": 3, "judge": 3, "rest": 4}[step.value] %}
+<ol class="path" aria-label="{{ _("Các chặng") }}">
+  {% for name in [_("Ghi lại"), _("Vẽ hệ thống"), _("Thử thay đổi"), _("Chấm kết quả")] %}
+  <li {% if loop.index0 < at %}class="done"{% elif loop.index0 == at %}aria-current="step"{% endif %}>{{ name }}</li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{# Liên kết tới việc nên làm tiếp, dùng trên thẻ ở trang chính. #}
+{% macro next_link(view) %}
+{% set at, step = "/problems/" ~ view.problem.id, view.step.value %}
+{% if step == "look" %}<a class="button" href="{{ at }}#tiep">{{ _("Tiếp: nhìn chuyện ngay trước đó") }}</a>
+{% elif step == "draw" %}<a class="button" href="{{ at }}/map">{{ _("Tiếp: vẽ thứ tạo ra nó") }}</a>
+{% elif step == "try" %}<a class="button" href="{{ at }}#thay-doi">{{ _("Tiếp: thử một thay đổi nhỏ") }}</a>
+{% elif step == "keep" %}<a class="button quiet" href="{{ at }}#tiep">{{ _("Đang thử một thay đổi") }}</a>
+{% elif step == "judge" %}<a class="button" href="{{ at }}#thay-doi">{{ _("Tới hẹn: chấm kết quả") }}</a>
+{% endif %}
+{% endmacro %}
+
+{# Ảnh thu nhỏ của một hệ thống. Chỉ có hình, tên các mục nằm trong nhãn cho trình đọc màn hình. #}
+{% macro thumb(view) %}
+{% set scene = view.scene %}
+<svg class="thumb" viewBox="{{ scene.left }} {{ scene.top }} {{ scene.width }} {{ scene.height }}" role="img" aria-label="{{ _("Hệ thống gồm:") }} {{ view.system.nodes | map(attribute="name") | join(", ") }}">
+  {% for a in scene.arrows %}<path class="{{ a.loop.value if a.loop else "plain" }}" d="M{{ a.x1 }} {{ a.y1 }}Q{{ a.cx }} {{ a.cy }} {{ a.x2 }} {{ a.y2 }}"/>{% endfor %}
+  {% for spot in scene.nodes %}<rect class="{{ "stock" if view.system.node(spot.id).stock }}" x="{{ spot.x - 85 }}" y="{{ spot.y - 34 }}" width="170" height="68" rx="{{ 34 if view.system.node(spot.id).stock else 16 }}"/>{% endfor %}
+</svg>
+{% endmacro %}
+
+{% macro count_of(view) %}{{ _("{n} mục", n=view.system.nodes | length) }}{% if view.reading.loops %}, {{ _("{n} vòng lặp", n=view.reading.loops | length) }}{% endif %}{% endmacro %}

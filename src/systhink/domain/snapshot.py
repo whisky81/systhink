@@ -8,7 +8,7 @@ from datetime import datetime
 
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import MAX_ACTIVE, CheckIn, Intervention
-from systhink.domain.note import Note
+from systhink.domain.note import Note, Pin
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixUse
@@ -29,6 +29,7 @@ class Snapshot:
     notes: tuple[Note, ...] = ()
     map_nodes: tuple[MapNode, ...] = ()
     map_links: tuple[MapLink, ...] = ()
+    pins: tuple[Pin, ...] = ()
 
     def map_of(self, problem_id: str) -> SystemMap:
         return SystemMap(
@@ -44,9 +45,10 @@ def verify(snapshot: Snapshot) -> None:
     _by_id("sự kiện", snapshot.events)
     _by_id("lần điểm danh", snapshot.check_ins)
     _by_id("lần sửa nhanh", snapshot.quick_fix_uses)
-    _by_id("ghi chú", snapshot.notes)
-    _by_id("mục trên bản đồ", snapshot.map_nodes)
+    notes = _by_id("ghi chú", snapshot.notes)
+    nodes = _by_id("mục trên bản đồ", snapshot.map_nodes)
     _by_id("mũi tên", snapshot.map_links)
+    _by_id("chỗ gắn ghi chú", snapshot.pins)
 
     children: tuple[Event | Intervention | QuickFixUse | MapNode | MapLink, ...] = (
         *snapshot.events,
@@ -68,6 +70,12 @@ def verify(snapshot: Snapshot) -> None:
             or interventions[note.intervention_id].problem_id == note.problem_id,
             f"{note.id} nối với thay đổi của một vấn đề khác.",
         )
+
+    for pin in snapshot.pins:
+        _require(pin.note_id in notes, f"{pin.id} gắn một ghi chú không có.")
+        _require(pin.node_id in nodes, f"{pin.id} gắn vào một mục không có.")
+    pairs = Counter((pin.note_id, pin.node_id) for pin in snapshot.pins)
+    _require(all(n == 1 for n in pairs.values()), "Có ghi chú gắn hai lần vào một mục.")
 
     days = Counter((c.intervention_id, c.day) for c in snapshot.check_ins)
     _require(all(n == 1 for n in days.values()), "Có ngày được điểm danh hai lần.")
@@ -123,7 +131,7 @@ def _is_clean(clean: Callable[[str], str], name: str) -> bool:
         return False
 
 
-def _by_id[T: (Problem, Event, Intervention, CheckIn, QuickFixUse, Note, MapNode, MapLink)](
+def _by_id[T: (Problem, Event, Intervention, CheckIn, QuickFixUse, Note, MapNode, MapLink, Pin)](
     kind: str, items: Iterable[T]
 ) -> Mapping[str, T]:
     found: dict[str, T] = {}

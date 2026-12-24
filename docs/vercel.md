@@ -50,7 +50,7 @@ Mỗi lần build, Vercel chạy migration rồi thử khởi động app. Một
 
 1. Mở `https://TÊN-MIỀN.vercel.app/healthz`. Thấy `{"status":"ok"}` là app đã đọc được database.
 2. Mở tên miền, nhập email chủ app, lấy mã trong hộp thư. Lần đầu hãy xem cả mục Spam.
-3. Có nút **Quản trị** ở góc trên là bạn đã vào đúng vai chủ app.
+3. Có nút hình cái khiên (**Quản trị**) ở góc trên là bạn đã vào đúng vai chủ app.
 4. Mở một cửa sổ ẩn danh. Bài học đọc được ngay, và ô **khách chưa đăng nhập** ở trang Quản trị lên 1 trong khoảng 10 giây. Đăng ký bằng một email khác thì ô **người dùng** lên 2.
 
 Nếu người khác mở link mà bị đòi đăng nhập Vercel: vào **Settings → Deployment Protection**, chọn **Standard Protection**, và gửi họ tên miền chính chứ không phải link của một lần deploy.

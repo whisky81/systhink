@@ -1,0 +1,58 @@
+{# Mọi thứ về một mục của hệ thống. Trang hệ thống và ô xem nhanh dùng chung mảnh này. #}
+{% macro panel(problem, chosen, view, names, notes, dialog=False) %}
+{% set page = "/problems/" ~ problem.id ~ "/map" %}
+{% set at = page ~ "/nodes/" ~ chosen.id %}
+<header class="page">
+  <h2>{{ chosen.name }}</h2>
+  {% if dialog %}<button type="button" class="quiet" data-close autofocus>{{ _("Đóng") }}</button>{% endif %}
+</header>
+{% set into = view.system.links | selectattr("target_id", "equalto", chosen.id) | list %}
+{% set out = view.system.links | selectattr("source_id", "equalto", chosen.id) | list %}
+<div class="effects">
+  <div>
+    <h3>{{ _("Thứ tác động tới nó") }}</h3>
+    <ul>{% for link in into %}<li class="{{ link.relation.value }}">{{ names[link.source_id] }} <span class="meta">{{ _(RELATIONS[link.relation]) }}{% if link.delayed %}, {{ _("có trễ") }}{% endif %}</span></li>{% else %}<li class="meta">{{ _("Chưa có") }}</li>{% endfor %}</ul>
+  </div>
+  <div>
+    <h3>{{ _("Thứ nó tác động tới") }}</h3>
+    <ul>{% for link in out %}<li class="{{ link.relation.value }}"><span class="meta">{{ _(RELATIONS[link.relation]) }}</span> {{ names[link.target_id] }}{% if link.delayed %}<span class="meta">, {{ _("có trễ") }}</span>{% endif %}</li>{% else %}<li class="meta">{{ _("Chưa có") }}</li>{% endfor %}</ul>
+  </div>
+</div>
+{% if dialog %}<p><a class="button" href="{{ page }}?node={{ chosen.id }}#them">{{ _("Vẽ tiếp quanh mục này") }}</a></p>{% endif %}
+<h3>{{ _("Ghi chú gắn ở đây") }}</h3>
+{% set pinned = view.notes_on(chosen.id) %}
+{% if pinned %}
+<ul class="uses">
+  {% for item in pinned %}
+  <li><a href="/notes/{{ item.note.id }}" data-peek="/notes/{{ item.note.id }}/peek">{{ name_of(item.note) }}</a>
+    <form method="post" action="{{ at }}/pins/{{ item.pin.id }}/delete"><button class="link" title="{{ _("Ghi chú vẫn còn, chỉ rời khỏi mục này") }}">{{ _("Gỡ") }}</button></form></li>
+  {% endfor %}
+</ul>
+{% endif %}
+<form method="post" action="{{ at }}/notes">
+  <label>{{ _("Viết một ghi chú về “{name}”", name=chosen.name) }} <textarea name="body" rows="2" maxlength="{{ MAX_NOTE }}" required placeholder="{{ _("Ví dụ: tuần nào về muộn cũng ăn ngoài") }}"></textarea></label>
+  <button>{{ _("Lưu và gắn vào đây") }}</button>
+</form>
+{% set taken = pinned | map(attribute="note.id") | list %}
+{% set free = notes | rejectattr("id", "in", taken) | list %}
+{% if free %}
+<details>
+  <summary>{{ _("Gắn một ghi chú đã có") }}</summary>
+  <form class="inline" method="post" action="{{ at }}/pins">
+    <label>{{ _("Ghi chú") }} <select name="note_id">{% for note in free %}<option value="{{ note.id }}">{{ name_of(note) }}</option>{% endfor %}</select></label>
+    <button class="quiet">{{ _("Gắn") }}</button>
+  </form>
+</details>
+{% endif %}
+<details>
+  <summary>{{ _("Đổi tên hoặc xóa mục này") }}</summary>
+  <form method="post" action="{{ at }}">
+    <label>{{ _("Tên mục") }} <input name="name" maxlength="{{ MAX_NAME }}" required value="{{ chosen.name }}"></label>
+    <label class="check"><input type="checkbox" name="stock" value="true" {% if chosen.stock %}checked{% endif %}> {{ _("Tích lũy theo thời gian, như tiền tiết kiệm") }}</label>
+    <div class="row end">
+      <button class="quiet" formaction="{{ at }}/delete" formnovalidate>{{ _("Xóa cùng mũi tên") }}</button>
+      <button>{{ _("Lưu mục") }}</button>
+    </div>
+  </form>
+</details>
+{% endmacro %}

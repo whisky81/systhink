@@ -1,14 +1,14 @@
 {# Ô viết Markdown. Không có JavaScript thì vẫn là một ô chữ bình thường. #}
-{% macro writer(body="", rows=4, label="Viết ghi chú") %}
+{% macro writer(body="", rows=4, label=None) %}
 <div class="writer">
-  <label>{{ label }} <textarea name="body" rows="{{ rows }}" maxlength="{{ MAX_NOTE }}" required data-wiki placeholder="Gõ [[ để nối tới ghi chú khác, # để gắn thẻ">{{ body }}</textarea></label>
-  <ul class="names" aria-label="Ghi chú để nối tới" aria-live="polite"></ul>
+  <label>{{ label or _("Viết ghi chú") }} <textarea name="body" rows="{{ rows }}" maxlength="{{ MAX_NOTE }}" required data-wiki placeholder="{{ _("Gõ [[ để nối tới ghi chú khác, # để gắn thẻ") }}">{{ body }}</textarea></label>
+  <ul class="names" aria-label="{{ _("Ghi chú để nối tới") }}" aria-live="polite"></ul>
   <div class="tools" hidden>
-    <button type="button" class="quiet" data-wrap="[[|">Nối ghi chú</button>
-    <button type="button" class="quiet" data-wrap="#|">Thẻ</button>
-    <button type="button" class="quiet" data-wrap="**|**">Đậm</button>
-    <button type="button" class="quiet" data-wrap="- |">Danh sách</button>
-    <button type="button" class="quiet" hx-post="/notes/preview" hx-sync="this:replace" hx-include="closest .writer" hx-target="next .preview">Xem trước</button>
+    <button type="button" class="quiet" data-wrap="[[|">{{ _("Nối ghi chú") }}</button>
+    <button type="button" class="quiet" data-wrap="#|">{{ _("Thẻ") }}</button>
+    <button type="button" class="quiet" data-wrap="**|**">{{ _("Đậm") }}</button>
+    <button type="button" class="quiet" data-wrap="- |">{{ _("Danh sách") }}</button>
+    <button type="button" class="quiet" hx-post="/notes/preview" hx-sync="this:replace" hx-include="closest .writer" hx-target="next .preview">{{ _("Xem trước") }}</button>
   </div>
   <div class="prose preview" aria-live="polite"></div>
 </div>

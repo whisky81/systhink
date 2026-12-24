@@ -1,17 +1,18 @@
 {% extends "base.html" %}{% set tab = "notes" %}
 {% import "_parts.html" as parts with context %}
 {% import "_writer.html" as writing with context %}
-{% block title %}{{ "Sửa ghi chú" if note_id else "Ghi chú mới" }} · systhink{% endblock %}
+{% set heading = _("Sửa ghi chú") if note_id else _("Ghi chú mới") %}
+{% block title %}{{ heading }} · systhink{% endblock %}
 {% block main %}
-<h1>{{ "Sửa ghi chú" if note_id else "Ghi chú mới" }}</h1>
+<h1>{{ heading }}</h1>
 <form class="card" method="post" action="/notes{% if note_id %}/{{ note_id }}{% endif %}">
-  <label>Tên <input name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" value="{{ title }}" placeholder="Có tên thì ghi chú khác nối tới được"></label>
+  <label>{{ _("Tên") }} <input name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" value="{{ title }}" placeholder="{{ _("Có tên thì ghi chú khác nối tới được") }}"></label>
   {{ writing.writer(body, 14) }}
-  {{ parts.lesson_select(lesson, "Không gắn bài nào") }}
+  {{ parts.lesson_select(lesson, _("Không gắn bài nào")) }}
   <div class="row end">
-    {% if note_id %}<button class="quiet" formaction="/notes/{{ note_id }}/delete" formnovalidate>Xóa</button>{% endif %}
-    <button>Lưu</button>
+    {% if note_id %}<button class="quiet" formaction="/notes/{{ note_id }}/delete" formnovalidate>{{ _("Xóa") }}</button>{% endif %}
+    <button>{{ _("Lưu") }}</button>
   </div>
 </form>
-{% if note_id %}<p class="meta">Đổi tên thì mọi liên kết tới ghi chú này tự đổi theo.</p>{% endif %}
+{% if note_id %}<p class="meta">{{ _("Đổi tên thì mọi liên kết tới ghi chú này tự đổi theo.") }}</p>{% endif %}
 {% endblock %}

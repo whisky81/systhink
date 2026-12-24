@@ -10,6 +10,7 @@ from systhink.domain.system_map import (
     SystemMap,
     clean_name,
     read_map,
+    turns,
 )
 
 MORE, LESS, FLOW = Relation.MORE, Relation.LESS, Relation.FLOW
@@ -112,3 +113,22 @@ def test_names_are_unique_and_short() -> None:
     assert clean_name(" " + "a" * 60) == "a" * 60
     with pytest.raises(RuleViolationError, match=r"^Tên mục dài tối đa 60 ký tự\.$"):
         clean_name("a" * 61)
+
+
+def test_walking_a_loop_says_what_goes_up_and_what_goes_down() -> None:
+    """Vòng củng cố quay lại vẫn tăng, vòng cân bằng quay lại thì giảm."""
+    debt = make("ab", ("a", LESS, "b"), ("b", LESS, "a"))
+    assert turns(debt, read_map(debt).loops[0]) == (("a", True), ("b", False), ("a", True))
+    spending = make("abc", ("a", MORE, "b"), ("b", MORE, "c"), ("c", LESS, "a"))
+    assert turns(spending, read_map(spending).loops[0]) == (
+        ("a", True),
+        ("b", True),
+        ("c", True),
+        ("a", False),
+    )
+
+
+def test_find_an_item() -> None:
+    system = make("ab")
+    assert system.node("b") == system.nodes[1]
+    assert system.node("zz") is None

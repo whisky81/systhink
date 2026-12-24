@@ -40,3 +40,15 @@ class Note:
             raise RuleViolationError("Ghi chú không được để trống.")
         if self.lesson is not None and self.lesson not in LESSONS:
             raise RuleViolationError("Không có bài học này.")
+
+
+@dataclass(frozen=True, slots=True)
+class Pin:
+    """Một ghi chú được gắn vào một mục của hệ thống.
+
+    Ghi chú và hệ thống là hai thứ khác nhau, và đây là cây cầu duy nhất giữa chúng.
+    """
+
+    id: str
+    note_id: str
+    node_id: str
