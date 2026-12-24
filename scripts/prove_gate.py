@@ -3,6 +3,7 @@
 Một gate luôn xanh trông giống hệt một gate tốt. File này phân biệt hai trường hợp đó.
     python scripts/prove_gate.py            mọi lỗi
     python scripts/prove_gate.py --no-e2e   bỏ qua lỗi cần Docker
+    python scripts/prove_gate.py --anchors  chỉ kiểm rằng vẫn còn đủ chỗ để cấy
 """
 
 import os
@@ -148,8 +149,8 @@ FAULTS = [
         "sai thứ tự danh sách",
         "integration",
         f"{SRC}/adapters/database.py",
-        ".order_by(TABLES[kind].c.seq)",
-        ".order_by(TABLES[kind].c.seq.desc())",
+        "query.order_by(table.c.seq)",
+        "query.order_by(table.c.seq.desc())",
         "test_list_is_newest_first",
     ),
     Fault(
@@ -284,7 +285,7 @@ def plant_and_run(fault: Fault) -> str | None:
         target = copy / fault.file
         source = target.read_text(encoding="utf-8")
         if source.count(fault.old) != 1:
-            return "không còn tìm thấy đoạn code để cấy lỗi, cần cập nhật prove_gate.py"
+            return "không còn đúng một chỗ để cấy lỗi, cần cập nhật prove_gate.py"
         target.write_text(source.replace(fault.old, fault.new), encoding="utf-8")
         env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
         # Tên riêng cho từng lỗi, vì các lỗi e2e chạy cùng lúc.
@@ -305,7 +306,18 @@ def plant_and_run(fault: Fault) -> str | None:
     return None
 
 
+def lost_anchors() -> list[str]:
+    return [
+        f"{fault.name}: không còn đúng một chỗ để cấy trong {fault.file}"
+        for fault in FAULTS
+        if (ROOT / fault.file).read_text(encoding="utf-8").count(fault.old) != 1
+    ]
+
+
 def main() -> int:
+    if "--anchors" in sys.argv:
+        print("\n".join(lost := lost_anchors()))
+        return int(bool(lost))
     faults = [f for f in FAULTS if f.layer not in {"e2e", "postgres"} or "--no-e2e" not in sys.argv]
     missed = 0
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
