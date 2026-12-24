@@ -21,7 +21,11 @@ addEventListener("pageshow", () => document.querySelectorAll("[data-sent]").forE
 // đầu. Phần nào của trang ghi data-stay thì gửi form ở đó xong vẫn ở lại đó, thấy ngay thứ vừa lưu.
 document.addEventListener("htmx:beforeSwap", ({ detail }) => {
   const { elt, verb, boosted } = detail.requestConfig, place = elt.closest("[data-stay]")?.dataset.stay;
-  if (place && boosted && verb === "post" && !detail.isError) detail.swapOverride = `show:${place}:top`;
+  if (!boosted || verb !== "post" || detail.isError) return;
+  // Xóa một thứ rồi vẫn ở trang đó thì trang đứng yên, chỉ thứ đó biến mất.
+  const landed = detail.xhr.getResponseHeader("hx-push-url") ?? new URL(detail.xhr.responseURL).pathname;
+  if (elt.matches(".ask") && landed === location.pathname) detail.swapOverride = "show:none";
+  else if (place) detail.swapOverride = `show:${place}:top`;
 });
 
 // Mất mạng thì HTMX im lặng. Người dùng cần biết là chưa gửi được, và chữ mình gõ còn nguyên.

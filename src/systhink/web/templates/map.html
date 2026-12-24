@@ -130,13 +130,9 @@
   <summary>{{ _("Nối hai mục đã có") }}</summary>
   <form class="card" method="post" action="{{ at }}/links">
     <div class="row">
-      <label>{{ _("Từ") }} <select name="source_id">{% for node in view.system.nodes %}<option value="{{ node.id }}">{{ node.name }}</option>{% endfor %}</select></label>
-      <label>{{ _("Tác động") }} <select name="relation">
-        <option value="more">{{ _("tăng thì làm tăng") }}</option>
-        <option value="less">{{ _("tăng thì làm giảm") }}</option>
-        <option value="flow">{{ _("chảy vào, như lương vào tài khoản") }}</option>
-      </select></label>
-      <label>{{ _("Tới") }} <select name="target_id">{% for node in view.system.nodes %}<option value="{{ node.id }}" {% if loop.index == 2 %}selected{% endif %}>{{ node.name }}</option>{% endfor %}</select></label>
+      <label>{{ _("Từ") }} <select name="source_id" class="cut">{% for node in view.system.nodes %}<option value="{{ node.id }}">{{ node.name }}</option>{% endfor %}</select></label>
+      <label>{{ _("Tác động") }} <select name="relation">{% for relation, name in RELATIONS.items() %}<option value="{{ relation.value }}">{{ _(name) }}</option>{% endfor %}</select></label>
+      <label>{{ _("Tới") }} <select name="target_id" class="cut">{% for node in view.system.nodes %}<option value="{{ node.id }}" {% if loop.index == 2 %}selected{% endif %}>{{ node.name }}</option>{% endfor %}</select></label>
     </div>
     <label class="check"><input type="checkbox" name="delayed" value="true"> {{ _("Lâu sau mới thấy") }}</label>
     <button>{{ _("Thêm mũi tên") }}</button>

@@ -6,11 +6,15 @@ Hiện tại ghi được vấn đề và sự kiện, thử một thay đổi r
 
 Ghi chú và hệ thống là hai thứ khác nhau. Tia sáng giữa hai ghi chú chỉ nói "ghi chú này nhắc tới ghi chú kia". Mũi tên giữa hai mục nói "cái này tăng thì cái kia tăng hoặc giảm". Cầu nối giữa hai bên là gắn một ghi chú vào một mục.
 
+Đang viết ghi chú mà gõ `[[` thì danh sách ghi chú hiện ra ngay tại con trỏ. Ghi chú nào vừa được nhắc tên mà chưa nối thì đứng đầu hàng gợi ý bên dưới ô viết. Trang Ghi chú chia trang, mỗi ghi chú chỉ hiện vài dòng đầu, bấm vào thì đọc được cả bài.
+
 Trang Mô phỏng vẽ mức nước theo tháng, có và không có một thay đổi.
 
 Trang Bài học có 17 bài đầy đủ, mỗi bài có hình tự vẽ và một hình kéo thử được. Ai cũng đọc được bài học và chạy mô phỏng mà không cần đăng nhập.
 
 App nói 9 thứ tiếng: Việt, Anh, Trung (chữ giản thể), Đức, Tây Ban Nha, Pháp, Bồ Đào Nha, Nhật và Hàn. Nút hình quả địa cầu đổi tiếng bất cứ lúc nào. Người mở lần đầu thấy tiếng của nước họ đang ở, hoặc tiếng của trình duyệt khi không biết nước ([cách chọn](docs/vercel.md#app-chọn-ngôn-ngữ-nào)).
+
+Nút hình bảng màu đổi màu cả trang: tám bộ màu có sẵn, sáng hoặc tối, hoặc tự chọn màu nền và màu nút. App tự chỉnh màu chữ cho đủ rõ. Lựa chọn nằm trong trình duyệt của mỗi người.
 
 ## Chạy
 
@@ -37,8 +41,8 @@ Khôi phục được khi app đang chạy. Dữ liệu ngay trước đó đư�
 ## Gate
 
 ```sh
-scripts/gate.sh            # cả tám lớp, giống hệt CI
-scripts/gate.sh unit       # một lớp: static, security, codeql, unit, integration, postgres, fuzz, e2e
+scripts/gate.sh            # cả chín lớp, giống hệt CI
+scripts/gate.sh unit       # một lớp: static, security, codeql, unit, integration, postgres, fuzz, screens, e2e
 ```
 
 Cần [uv](https://docs.astral.sh/uv/) và Docker. Lớp fuzz và codeql cần Linux x86_64 hoặc WSL, và lớp codeql tải khoảng 560 MB ở lần chạy đầu. Trước lần chạy e2e đầu tiên: `uv run --group e2e playwright install chromium`.
@@ -52,7 +56,8 @@ Cần [uv](https://docs.astral.sh/uv/) và Docker. Lớp fuzz và codeql cần L
 | integration | Sai SQL, migration lệch với code, route sai |
 | postgres | Chạy đúng trên SQLite nhưng hỏng trên Postgres |
 | fuzz | Request lạ làm app lỗi 500 hoặc trả về thứ không có trong mô tả API, chuỗi thao tác lách luật, file nhập hỏng, ghi chú chèn được script |
-| e2e | Image không chạy được, trang hỏng trên trình duyệt thật, chữ trong hình bài học tràn hoặc đè lên nhau, bản dịch dài hơn màn hình điện thoại, bấm đúp thành ghi hai lần, mất mạng mà app im lặng, bản máy chủ (Caddy, HTTPS, đăng nhập) hỏng, không khôi phục được trên máy sạch |
+| screens | Chữ tràn, cụt, bị bẻ giữa từ, đè lên nhau, nút quá nhỏ, chữ khó đọc: mọi trạng thái của mọi trang, 9 thứ tiếng, 5 cỡ màn hình, 21 bộ màu |
+| e2e | Image không chạy được, trang hỏng trên trình duyệt thật, chữ trong hình bài học tràn hoặc đè lên nhau, bấm đúp thành ghi hai lần, mất mạng mà app im lặng, bản máy chủ (Caddy, HTTPS, đăng nhập) hỏng, không khôi phục được trên máy sạch |
 
 Quy tắc của gate: cùng một commit thì luôn cùng kết quả. Vì vậy không có retry, và fuzz dừng theo số ca chứ không theo thời gian. Việc phụ thuộc vào ngày hoặc may rủi (seed mới, mutation test, quét lỗ hổng) nằm ở `scripts/nightly.sh`.
 

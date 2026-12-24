@@ -30,7 +30,16 @@ from systhink.domain.member import (
     clean_email,
 )
 from systhink.domain.text import clean_text
-from systhink.ports import Census, Clock, IdGenerator, Mailer, MailError, Store, Transaction
+from systhink.ports import (
+    Census,
+    Clock,
+    IdGenerator,
+    Mailer,
+    MailError,
+    Reading,
+    Store,
+    Transaction,
+)
 from systhink.words import language, say, speaking
 
 SESSION = timedelta(days=30)
@@ -282,39 +291,32 @@ class Access:
         if not token:
             # Khách không có phiên. Không hỏi database thì bài học vẫn mở được cả khi database nghỉ.
             return None
-        with self.store.reading() as tx:
-            found = tx.get(LoginSession, session_id)
-            if (
-                found is None
-                or not _same(found.signature, self._sign("session", session_id, token))
-                or self.clock.now() - found.started_at >= SESSION
-            ):
-                return None
-            member = None if found.person_id == OWNER else tx.get(Member, found.person_id)
+        found, member = self.store.follow(LoginSession, session_id, "person_id", Member)
+        if (
+            found is None
+            or not _same(found.signature, self._sign("session", session_id, token))
+            or self.clock.now() - found.started_at >= SESSION
+        ):
+            return None
         # Đổi SYSTHINK_OWNER_EMAIL là phiên của chủ cũ hết hiệu lực.
         still_owner = found.person_id == OWNER and found.email == self.owner_email
         if not (still_owner or _active(member)):
             return None
-        self._mark_seen(found)
+        self._mark_seen(found, member)
         return Person(found.person_id, found.email, session_id)
 
-    def _mark_seen(self, session: LoginSession) -> None:
+    def _mark_seen(self, session: LoginSession, member: Member | None) -> None:
         now = self.clock.now()
         if session.seen_at is not None and now - session.seen_at < MARK_EVERY:
             return
+        self.store.touch(LoginSession, session.id, now)
         hour = now.replace(minute=0, second=0, microsecond=0)
-        with self.store.transaction() as tx:
-            # Đọc lại cả hai: phiên có thể vừa bị đăng xuất, và người này vừa bị khóa.
-            if latest := tx.get(LoginSession, session.id):
-                tx.replace(replace(latest, seen_at=now))
-            member = tx.get(Member, session.person_id)
-            if member is not None and member.seen_at != hour:
-                tx.replace(replace(member, seen_at=hour))
+        if member is not None and member.seen_at != hour:
+            self.store.touch(Member, member.id, hour)
 
     def sessions(self, person: Person) -> Sequence[LoginSession]:
         """Mới nhất trước."""
-        with self.store.reading() as tx:
-            mine = [s for s in tx.all(LoginSession) if s.person_id == person.user_id]
+        mine = [s for s in self.store.all(LoginSession) if s.person_id == person.user_id]
         return [s for s in reversed(mine) if self.clock.now() - s.started_at < SESSION]
 
     def end_session(self, person: Person, session_id: str) -> None:
@@ -372,8 +374,7 @@ class Access:
         day = now.date().isoformat()
         source = self._sign("guest-source", day, network)
         guest = Guest(self._sign("guest", day, network, agent)[:32], source, now)
-        with self.guests.reading() as tx:
-            known = tx.get(Guest, guest.id)
+        known = self.guests.get(Guest, guest.id)
         if known is not None and now - known.seen_at < MARK_EVERY:
             return
         with self.guests.transaction() as tx:
@@ -396,25 +397,23 @@ class Access:
     def guests_online(self, actor: Person) -> int:
         _need_owner(actor)
         now = self.clock.now()
-        with self.guests.reading() as tx:
-            return sum(now - guest.seen_at < ONLINE for guest in tx.all(Guest))
+        return sum(now - guest.seen_at < ONLINE for guest in self.guests.all(Guest))
 
     def online(self, actor: Person) -> Sequence[Online]:
         """Ai đang mở app. Không đụng tới dữ liệu của họ."""
         _need_owner(actor)
         now = self.clock.now()
-        with self.store.reading() as tx:
-            here = [s for s in tx.all(LoginSession) if s.seen_at and now - s.seen_at < ONLINE]
+        sessions = self.store.all(LoginSession)
+        here = [s for s in sessions if s.seen_at and now - s.seen_at < ONLINE]
         devices = Counter((s.email, s.person_id == OWNER) for s in here)
         return [Online(email, count, mine) for (email, mine), count in devices.items()]
 
     def overview(self, actor: Person) -> Overview:
         _need_owner(actor)
         now, usage = self.clock.now(), self.census.usage()
-        with self.store.reading() as tx:
-            members, mode = tx.all(Member), _mode(tx)
-            sessions = [s for s in tx.all(LoginSession) if now - s.started_at < SESSION]
-            codes = [code for code in tx.all(LoginCode) if now - code.sent_at < DAY]
+        members, mode = self.store.all(Member), _mode(self.store)
+        sessions = [s for s in self.store.all(LoginSession) if now - s.started_at < SESSION]
+        codes = [code for code in self.store.all(LoginCode) if now - code.sent_at < DAY]
         devices = Counter(session.person_id for session in sessions)
         return Overview(
             rows=[Row(m, devices[m.id], usage.get(m.id, Usage())) for m in members],
@@ -491,7 +490,7 @@ def _active(member: Member | None) -> bool:
     return member is not None and member.standing is Standing.ACTIVE
 
 
-def _mode(tx: Transaction) -> SignUp:
+def _mode(tx: Reading) -> SignUp:
     rule = tx.get(SignUpRule, RULE)
     return SignUp.OPEN if rule is None else rule.mode
 

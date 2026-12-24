@@ -39,7 +39,7 @@
 <details>
   <summary>{{ _("Gắn một ghi chú đã có") }}</summary>
   <form class="inline" method="post" action="{{ at }}/pins">
-    <label>{{ _("Ghi chú") }} <select name="note_id">{% for note in free %}<option value="{{ note.id }}">{{ name_of(note) }}</option>{% endfor %}</select></label>
+    <label>{{ _("Ghi chú") }} <select name="note_id" class="cut">{% for note in free %}<option value="{{ note.id }}">{{ name_of(note) }}</option>{% endfor %}</select></label>
     <button class="quiet">{{ _("Gắn") }}</button>
   </form>
 </details>

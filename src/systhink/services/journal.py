@@ -1,6 +1,6 @@
 """Mọi thao tác của người dùng. Mỗi thao tác là một transaction: đọc, áp luật, rồi mới ghi."""
 
-from collections.abc import Container, Sequence
+from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, tzinfo
 
@@ -18,7 +18,7 @@ from systhink.domain.system_map import MapLink, MapNode
 from systhink.domain.text import MAX_TITLE_LENGTH, clean_text, matches
 from systhink.domain.wiki import clean_note_title, key, retarget
 from systhink.ports import Clock, Entity, IdGenerator, Store, Transaction
-from systhink.services.lookup import need
+from systhink.services.lookup import need, pick
 
 EARLIEST = date(1970, 1, 1)
 LATEST_YEAR = 9000
@@ -307,67 +307,60 @@ class Journal:
             tx.remove(note)
 
     def note(self, note_id: str) -> Note:
-        with self.store.transaction() as tx:
-            return need(tx, Note, note_id)
+        return pick(self.store.everything().notes, note_id)
 
     def notes(self, query: str = "", lesson: int | None = None) -> Sequence[Note]:
-        with self.store.transaction() as tx:
-            found = [
-                note
-                for note in tx.all(Note)
-                if matches(query, note.title, note.body) and lesson in {None, note.lesson}
-            ]
-        return found[::-1]
+        """Mới nhất trước."""
+        return [
+            note
+            for note in reversed(self.store.everything().notes)
+            if matches(query, note.title, note.body) and lesson in {None, note.lesson}
+        ]
 
     # Đọc
 
     def problems(self) -> Sequence[ProblemView]:
         """Mới nhất trước."""
-        with self.store.transaction() as tx:
-            return self._views(tx)
+        data = self.store.everything()
+        return [self._view(data, problem) for problem in reversed(data.problems)]
 
     def problem(self, problem_id: str) -> ProblemView:
-        with self.store.transaction() as tx:
-            need(tx, Problem, problem_id)
-            return next(v for v in self._views(tx) if v.problem.id == problem_id)
+        data = self.store.everything()
+        return self._view(data, pick(data.problems, problem_id))
 
-    def _views(self, tx: Transaction) -> Sequence[ProblemView]:
+    def titles(self) -> Mapping[str, str]:
+        """Tên của từng vấn đề, theo mã."""
+        return {problem.id: problem.title for problem in self.store.everything().problems}
+
+    def _view(self, data: Snapshot, problem: Problem) -> ProblemView:
         today = self.today()
-        data = _read(tx)
-        drawn = {link.problem_id for link in data.map_links}
-        views = []
-        for problem in reversed(data.problems):
-            mine = [i for i in data.interventions if i.problem_id == problem.id]
-            events = [e for e in data.events if e.problem_id == problem.id]
-            uses = [u for u in data.quick_fix_uses if u.problem_id == problem.id]
-            days = [e.occurred_at.astimezone(self.zone).date() for e in events]
-            views.append(
-                ProblemView(
-                    problem=problem,
-                    events=tuple(sorted(events, key=lambda e: e.occurred_at, reverse=True)),
-                    pattern=check_pattern(events),
-                    changes=tuple(_change(i, data.check_ins, today) for i in reversed(mine)),
-                    advice=changes.advise_level(mine),
-                    quick_fix_uses=tuple(sorted(uses, key=lambda u: u.used_on, reverse=True)),
-                    alarm=check_quick_fix(uses),
-                    notes=tuple(n for n in reversed(data.notes) if n.problem_id == problem.id),
-                    step=next_step(
-                        problem,
-                        events,
-                        mine,
-                        drawn=problem.id in drawn,
-                        today=today,
-                        last_seen=max(days, default=None),
-                    ),
-                )
-            )
-        return views
+        mine = [i for i in data.interventions if i.problem_id == problem.id]
+        events = [e for e in data.events if e.problem_id == problem.id]
+        uses = [u for u in data.quick_fix_uses if u.problem_id == problem.id]
+        days = [e.occurred_at.astimezone(self.zone).date() for e in events]
+        return ProblemView(
+            problem=problem,
+            events=tuple(sorted(events, key=lambda e: e.occurred_at, reverse=True)),
+            pattern=check_pattern(events),
+            changes=tuple(_change(i, data.check_ins, today) for i in reversed(mine)),
+            advice=changes.advise_level(mine),
+            quick_fix_uses=tuple(sorted(uses, key=lambda u: u.used_on, reverse=True)),
+            alarm=check_quick_fix(uses),
+            notes=tuple(n for n in reversed(data.notes) if n.problem_id == problem.id),
+            step=next_step(
+                problem,
+                events,
+                mine,
+                drawn=any(link.problem_id == problem.id for link in data.map_links),
+                today=today,
+                last_seen=max(days, default=None),
+            ),
+        )
 
     # Xuất và nhập
 
     def export(self) -> Snapshot:
-        with self.store.transaction() as tx:
-            return _read(tx)
+        return self.store.everything()
 
     def restore(self, snapshot: Snapshot) -> None:
         """Chỉ nhập vào app đang trống, để không bao giờ ghi đè dữ liệu đang có."""

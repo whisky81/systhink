@@ -8,12 +8,14 @@ from hypothesis import strategies as st
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.note import Note
 from systhink.domain.wiki import (
+    BRIEF,
     CONTEXT,
     MAX_RAYS,
     MAX_STARS,
     RESERVED,
     SHORT,
     Tag,
+    brief,
     clean_note_title,
     code_of,
     count_tags,
@@ -58,6 +60,7 @@ def test_keys_ignore_case_and_spacing_but_not_accents() -> None:
     [
         ("Tên", "x", "Tên"),
         ("", "## **Độ trễ** là [[gì]]\nhai", "Độ trễ là gì"),
+        ("", "> - _Nợ_ snake_case, COVID-19 #tiền [[A#x|b]].", "Nợ snake_case, COVID-19 #tiền b."),
         ("", "```", "…"),
         ("", "a" * SHORT, "a" * SHORT),
         ("", "a" * (SHORT + 1), "a" * (SHORT - 1) + "…"),
@@ -65,6 +68,28 @@ def test_keys_ignore_case_and_spacing_but_not_accents() -> None:
 )
 def test_names(title: str, body: str, name: str) -> None:
     assert name_of(note("n", title, body)) == name
+
+
+@pytest.mark.parametrize(
+    ("title", "body", "lines"),
+    [
+        ("Tên", "# Một\n\n**hai**\nba", "Một hai ba"),
+        # Không có tên thì dòng đầu đứng làm tên, nên không nhắc lại.
+        ("", "một\nhai", "hai"),
+        ("", "một", ""),
+        ("", "a" * (SHORT + 1), "a" * (SHORT + 1)),
+        ("Tên", "chữ " * 99, "chữ " * 54 + "chữ…"),
+    ],
+)
+def test_the_first_lines(title: str, body: str, lines: str) -> None:
+    assert brief(note("n", title, body)) == lines
+
+
+@given(MESSY.filter(str.strip))
+def test_the_first_lines_are_one_short_line(body: str) -> None:
+    lines = brief(note("n", "Tên", body))
+    assert "\n" not in lines
+    assert len(lines) <= BRIEF + 1
 
 
 @pytest.mark.parametrize(

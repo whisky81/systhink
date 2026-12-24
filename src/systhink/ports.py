@@ -20,6 +20,7 @@ from systhink.domain.note import Note, Pin
 from systhink.domain.pattern import Event
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixUse
+from systhink.domain.snapshot import Snapshot
 from systhink.domain.system_map import MapLink, MapNode
 
 type Entity = (
@@ -59,34 +60,53 @@ class Mailer(Protocol):
         ...
 
 
-class Transaction(Protocol):
-    def add(self, entity: Entity) -> None: ...
-
-    def replace(self, entity: Entity) -> None: ...
-
-    def remove(self, entity: Entity) -> None: ...
-
+class Reading(Protocol):
     def get[T: Entity](self, kind: type[T], entity_id: str) -> T | None: ...
 
     def all[T: Entity](self, kind: type[T]) -> Sequence[T]:
         """Theo thứ tự được thêm vào."""
         ...
 
+
+class Transaction(Reading, Protocol):
+    def add(self, entity: Entity) -> None: ...
+
+    def replace(self, entity: Entity) -> None: ...
+
+    def remove(self, entity: Entity) -> None: ...
+
     def wipe(self) -> None:
         """Xóa mọi thứ người này đã viết. Không lấy lại được."""
         ...
 
 
-class Store(Protocol):
-    def transaction(self) -> AbstractContextManager[Transaction]:
-        """Chỉ thấy dữ liệu của một người.
+class Store(Reading, Protocol):
+    """Chỉ thấy dữ liệu của một người.
 
-        Các luật đọc rồi mới ghi, nên không ai khác được ghi xen vào giữa.
-        """
+    Database có thể ở rất xa, nên thứ đáng đếm là số lượt hỏi. Trừ transaction, mỗi lời gọi ở đây
+    là đúng một lượt, và không phải đợi ai đang ghi.
+    """
+
+    def transaction(self) -> AbstractContextManager[Transaction]:
+        """Các luật đọc rồi mới ghi, nên không ai khác được ghi xen vào giữa."""
         ...
 
-    def reading(self) -> AbstractContextManager[Transaction]:
-        """Chỉ đọc, không phải đợi ai đang ghi."""
+    def follow[A: Entity, B: Entity](
+        self, kind: type[A], entity_id: str, field: str, other: type[B]
+    ) -> tuple[A | None, B | None]:
+        """Một thứ, kèm thứ mà cột field của nó trỏ tới."""
+        ...
+
+    def touch(self, kind: type[Entity], entity_id: str, seen_at: datetime) -> None:
+        """Ghi lại lúc vừa thấy. Không đọc lại dòng đó: nếu nó vừa bị xóa thì không có gì xảy ra."""
+        ...
+
+    def everything(self) -> Snapshot:
+        """Mọi thứ người này đã viết."""
+        ...
+
+    def page(self) -> AbstractContextManager[None]:
+        """Trong lúc dựng một trang thì chỉ hỏi everything một lần, miễn là chưa ghi thêm gì."""
         ...
 
 

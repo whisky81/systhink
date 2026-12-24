@@ -67,8 +67,9 @@ class World:
 
     def remember(self) -> None:
         self.cookies = {who: dict(client.cookies) for who, client in self.people.items()}
-        self.engine.dispose()
-        shutil.copy(self.db, self.db.with_suffix(".start"))
+        if self.engine.dialect.name == "sqlite":
+            self.engine.dispose()
+            shutil.copy(self.db, self.db.with_suffix(".start"))
 
     def start_again(self) -> None:
         """Trả lại database và cookie như lúc đầu, để lần thử trước không che lỗi của lần sau."""

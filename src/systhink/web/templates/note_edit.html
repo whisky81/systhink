@@ -6,17 +6,13 @@
 {% block main %}
 <h1>{{ heading }}</h1>
 <form class="card" method="post" action="/notes{% if note_id %}/{{ note_id }}{% endif %}">
-  <label>{{ _("Tên") }} <input name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" value="{{ title }}" placeholder="{{ _("Có tên thì ghi chú khác nối tới được") }}"></label>
+  <label>{{ _("Tên") }} <input name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" value="{{ title }}" placeholder="{{ _("Đặt tên để nối tới được") }}"></label>
   {{ writing.writer(body, 14) }}
   {{ parts.lesson_select(lesson, _("Không gắn bài nào")) }}
   <button>{{ _("Lưu") }}</button>
 </form>
 {% if note_id %}
 <p class="meta">{{ _("Đổi tên thì mọi liên kết tới ghi chú này tự đổi theo.") }}</p>
-<details>
-  <summary>{{ _("Xóa ghi chú này") }}</summary>
-  <p>{{ _("Xóa rồi thì <strong>không lấy lại được</strong>.") }}</p>
-  <form method="post" action="/notes/{{ note_id }}/delete"><button class="quiet hot">{{ _("Xóa vĩnh viễn") }}</button></form>
-</details>
+{{ parts.erase(old, _("Xóa ghi chú này")) }}
 {% endif %}
 {% endblock %}

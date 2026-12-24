@@ -1,8 +1,14 @@
+import threading
 from collections.abc import Iterator
+from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
+import uvicorn
 from playwright.sync_api import Page
+
+from tests.support import Site, build_site
 
 
 @pytest.fixture(scope="session")
@@ -30,3 +36,24 @@ def no_browser_errors(page: Page) -> Iterator[list[str]]:
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     yield errors
     assert [e for e in errors if not any(known in e for known in EXPECTED)] == []
+
+
+@pytest.fixture
+def site(tmp_path: Path) -> Site:
+    site = build_site(tmp_path / "app.db", country_header="x-country")
+    site.clock.step = timedelta(0)
+    return site
+
+
+@pytest.fixture
+def address(site: Site) -> Iterator[str]:
+    server = uvicorn.Server(uvicorn.Config(site.app, port=0, log_level="error"))
+    thread = threading.Thread(target=server.run)
+    thread.start()
+    while not server.started:
+        assert thread.is_alive()
+    port = server.servers[0].sockets[0].getsockname()[1]
+    # Trình duyệt coi localhost là an toàn, nên cookie chỉ-HTTPS vẫn dùng được ở đây.
+    yield f"http://localhost:{port}"
+    server.should_exit = True
+    thread.join()

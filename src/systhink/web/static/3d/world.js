@@ -7,7 +7,6 @@ import {
 } from "./three-0.188.0.min.js";
 
 const INK = 0x1c2452;
-const dark = matchMedia("(prefers-color-scheme: dark)");
 
 // Ba nấc sáng thay cho chuyển màu mượt: đó là thứ làm hình trông như vẽ tay.
 const ramp = new DataTexture(new Uint8Array([120, 190, 255]), 3, 1, RedFormat);
@@ -149,9 +148,9 @@ export function stage(host, moving, { frame, fit, angle = 32 }) {
   scene.add(ambient, sun);
 
   const light = () => {
-    ambient.color = new Color(dark.matches ? 0x9aa6ff : 0xffffff);
-    ambient.intensity = dark.matches ? 1.1 : 1.5;
-    sun.intensity = dark.matches ? 1.3 : 2.2;
+    ambient.color = new Color(theme.isDark() ? 0x9aa6ff : 0xffffff);
+    ambient.intensity = theme.isDark() ? 1.1 : 1.5;
+    sun.intensity = theme.isDark() ? 1.3 : 2.2;
     draw();
   };
   let seconds = 0, last = 0, request = 0, visible = true;
@@ -190,7 +189,7 @@ export function stage(host, moving, { frame, fit, angle = 32 }) {
       box.prepend(renderer.domElement);
       resize.observe(box);
       watch.observe(box);
-      dark.addEventListener("change", light);
+      addEventListener("theme", light);
       light();
       run();
     },
@@ -199,7 +198,7 @@ export function stage(host, moving, { frame, fit, angle = 32 }) {
       cancelAnimationFrame(request);
       resize.disconnect();
       watch.disconnect();
-      dark.removeEventListener("change", light);
+      removeEventListener("theme", light);
       scene.traverse((object) => {
         object.geometry?.dispose();
         object.material?.dispose();

@@ -1,3 +1,4 @@
+import re
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, Request
@@ -10,13 +11,14 @@ from systhink.domain.text import MAX_TITLE_LENGTH, InvalidTitleError, matches
 from systhink.domain.wiki import Graph, by_key, key, name_of
 from systhink.services.journal import NoteDraft
 from systhink.services.maps import Maps
-from systhink.services.notebook import FOUND, SHOWN, Notebook
+from systhink.services.notebook import FOUND, Notebook
 from systhink.web.api import MAX_NOTE, Lesson, NoteBody
 from systhink.web.markdown import render
-from systhink.web.respond import act, go
+from systhink.web.respond import act, go, page_of
 from systhink.words import tell
 
 MAX_QUERY = 200
+PAGE = re.compile(r"[1-9][0-9]{0,3}")
 
 
 def make_notebook(  # noqa: PLR0915
@@ -29,32 +31,45 @@ def make_notebook(  # noqa: PLR0915
         context = {"error": None, **values}
         return templates.TemplateResponse(request, name, context, status_code=status)
 
-    def problem_titles() -> dict[str, str]:
-        return {view.problem.id: view.problem.title for view in journal.problems()}
-
     def editor(request: Request, note_id: str | None, status: int = 200, **values: Any) -> Response:
         """note_id là None khi viết ghi chú mới. Lỗi thì giữ lại đúng những gì đang viết."""
-        return show(request, "note_edit.html", status, note_id=note_id, **values)
+        old = journal.note(note_id) if note_id else None
+        return show(request, "note_edit.html", status, note_id=note_id, old=old, **values)
 
-    def listing(request: Request, q: str, lesson: str, tag: str) -> Response:
-        # Ô chọn "mọi bài" gửi lên chuỗi rỗng.
-        number = int(lesson) if lesson in map(str, LESSONS) else None
-        found = notebook.listing(q[:MAX_QUERY], number, tag)
-        values: dict[str, Any] = {"q": q[:MAX_QUERY], "lesson": number, "filtered": bool(tag)}
-        return show(
-            request, "notes.html", listing=found, SHOWN=SHOWN, titles=problem_titles(), **values
-        )
+    def listing(request: Request, page: str, **picked: Any) -> Response:
+        """picked: chữ đang tìm, bài học, vấn đề, hoặc mã của thẻ. Không có gì thì xem tất cả."""
+        found = notebook.listing(int(page) if PAGE.fullmatch(page) else 1, **picked)
+        titles = journal.titles()
+        values: dict[str, Any] = {
+            "listing": found,
+            "numbers": numbers(found.page, found.pages),
+            "titles": titles,
+            "about": titles.get(picked.get("problem_id") or ""),
+        }
+        return show(request, "notes.html", picked=picked, **values)
 
     @pages.get("/notes")
-    def notes(request: Request, lesson: str = "", tag: str = "") -> Response:
-        return listing(request, "", lesson, tag)
+    def notes(
+        request: Request, lesson: str = "", problem: str = "", tag: str = "", page: str = ""
+    ) -> Response:
+        if tag:
+            return listing(request, page, code=tag)
+        if problem:
+            return listing(request, page, problem_id=problem)
+        if lesson in map(str, LESSONS):
+            return listing(request, page, lesson=int(lesson))
+        return listing(request, page)
+
+    def found_by(request: Request, page: str, q: str) -> Response:
+        query = q.strip()[:MAX_QUERY]
+        return listing(request, page, query=query) if query else listing(request, page)
 
     @pages.post("/notes/search")
     def search(
-        request: Request, q: Annotated[str, Form()] = "", lesson: Annotated[str, Form()] = ""
+        request: Request, q: Annotated[str, Form()] = "", page: Annotated[str, Form()] = ""
     ) -> Response:
         """POST chứ không GET: chữ đang tìm là chuyện riêng, đừng để nó nằm trong log máy chủ."""
-        return listing(request, q, lesson, "")
+        return found_by(request, page, q)
 
     # Bốn địa chỉ này chỉ nhận form. Không nói riêng thì "today" bị hiểu là mã của một ghi chú.
     @pages.get("/notes/search")
@@ -106,18 +121,14 @@ def make_notebook(  # noqa: PLR0915
         return go(f"/notes/{notebook.open_today().id}/edit")
 
     @pages.post("/notes/find")
-    def find(
-        request: Request, q: Annotated[str, Form()] = "", names: Annotated[bool, Form()] = False
-    ) -> Response:
-        """Mảnh trang cho ô tìm nhanh, và cho danh sách gợi ý khi đang gõ [[ trong ghi chú."""
+    def find(request: Request, q: Annotated[str, Form()] = "") -> Response:
+        """Mảnh trang cho ô tìm nhanh."""
         q = q[:MAX_QUERY]
         found = notebook.named(q)
         exact = any(key(note.title) == key(q) for note in found)
-        problems = (
-            [] if names else [i for i in problem_titles().items() if matches(q, i[1])][:FOUND]
-        )
-        values: dict[str, Any] = {"notes": found, "problems": problems, "names": names}
-        return show(request, "_found.html", q=q, new=bool(q.strip()) and not exact, **values)
+        problems = [one for one in journal.titles().items() if matches(q, one[1])][:FOUND]
+        new = bool(q.strip()) and not exact
+        return show(request, "_found.html", q=q, new=new, notes=found, problems=problems)
 
     @pages.post("/notes/preview")
     def preview(body: Annotated[str, Form()] = "") -> Response:
@@ -133,7 +144,8 @@ def make_notebook(  # noqa: PLR0915
         items = [(p, [n for n in nodes if n.id not in taken]) for p, nodes in maps.items()]
         values: dict[str, Any] = {
             "page": page,
-            "titles": problem_titles(),
+            "graph": page.graph,
+            "titles": journal.titles(),
             # Ghi chú đang xem đứng đầu, nên nó là ngôi sao ở giữa.
             "sky": {**sky(page.graph), "center": 0},
             "places": places,
@@ -162,7 +174,7 @@ def make_notebook(  # noqa: PLR0915
     def peek(request: Request, note_id: str) -> Response:
         """Mảnh trang hiện khi chạm một ngôi sao."""
         page, places = notebook.page(note_id), maps.places_of(note_id)
-        return show(request, "_peek.html", page=page, places=places, titles=problem_titles())
+        return show(request, "_peek.html", page=page, places=places, titles=journal.titles())
 
     @pages.get("/notes/{note_id}/edit")
     def edit_note(request: Request, note_id: str) -> Response:
@@ -185,11 +197,30 @@ def make_notebook(  # noqa: PLR0915
         return go(f"/notes/{note_id}")
 
     @pages.post("/notes/{note_id}/delete")
-    def delete_note(note_id: str) -> Response:
+    def delete_note(
+        request: Request,
+        note_id: str,
+        q: Annotated[str, Form()] = "",
+        page: Annotated[str, Form()] = "",
+    ) -> Response:
+        """Xóa ở đâu thì ở lại đó, trừ trang của chính ghi chú vừa xóa."""
         journal.delete_note(note_id)
-        return go("/notes")
+        if q and request.headers.get("hx-request"):
+            # Kết quả tìm kiếm không có địa chỉ riêng để quay lại, nên dựng lại nó ngay tại đây.
+            found = found_by(request, page, q)
+            found.headers["hx-push-url"] = "/notes/search"
+            return found
+        here = page_of(request)
+        return go(here if here and note_id not in here else "/notes")
 
     return pages
+
+
+def numbers(page: int, pages: int) -> list[int]:
+    """Những số trang để bấm: đầu, cuối, và quanh trang đang xem. Số 0 là chỗ bỏ bớt."""
+    near = [n for n in range(1, pages + 1) if n in {1, pages} or abs(n - page) <= 1]
+    gaps = {n for n in near if n > 1 and n - 1 not in near}
+    return [one for n in near for one in ((0, n) if n in gaps else (n,))]
 
 
 def sky(graph: Graph) -> dict[str, Any]:

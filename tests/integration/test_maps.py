@@ -206,7 +206,7 @@ def test_notes_on_an_island(client: TestClient) -> None:
     client.post("/notes", data={"title": "Quẹt thẻ", "body": "xem [[Nợ]]"})
     at = "/problems/id-1/map/nodes/id-3"
     page = client.post(f"{at}/notes", data={"body": "trả <b>một phần"}).text
-    assert ("trả &lt;b một phần" in page, 'id="muc"' in page) == (True, True)
+    assert ("trả &lt;b&gt;một phần" in page, 'id="muc"' in page) == (True, True)
     client.post(f"{at}/pins", data={"note_id": "id-4"})
     look = client.get(f"{at}/peek").text
     assert "<html" not in look

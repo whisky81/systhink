@@ -152,7 +152,7 @@ def test_write_then_find_a_note(page: Page) -> None:
     page.goto("/notes")
     page.get_by_label("Tìm, gõ không dấu cũng được").fill("do tre")
     page.get_by_role("button", name="Tìm", exact=True).click()
-    expect(page.locator(".note strong").first).to_have_text("Độ trễ")
+    expect(page.locator(".note h3").first).to_have_text("Độ trễ làm mình bỏ cuộc sớm")
 
 
 def test_download_a_backup(page: Page, tmp_path: Path) -> None:

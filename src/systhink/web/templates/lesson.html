@@ -37,7 +37,7 @@
   {{ writing.writer(rows=3, label=_("Bạn thấy bài này ở đâu trong đời mình?")) }}
   <button>{{ _("Lưu ghi chú") }}</button>
 </form>
-{% for note in notes %}{{ parts.note_card(note, find, titles.get(note.problem_id)) }}{% endfor %}
+{{ parts.few_notes(notes, find, titles, "/notes?lesson=" ~ number) }}
 </section>
 {% endif %}
 <nav class="row pager" aria-label="{{ _("Bài khác") }}">

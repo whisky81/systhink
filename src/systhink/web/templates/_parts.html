@@ -20,15 +20,59 @@
 </label>
 {% endmacro %}
 
-{% macro note_card(note, find, title=None) %}
+{# Xóa rồi không lấy lại được, nên hỏi lại một lần. Trình duyệt tự mở và đóng ô hỏi, không cần JavaScript.
+   within: hai nơi cùng có nút xóa của một ghi chú thì ô hỏi phải khác tên.
+   back: đang xem kết quả tìm kiếm nào thì xóa xong vẫn ở lại kết quả đó. #}
+{% macro erase(note, text=None, look="link", within="xoa", back={}) %}
+{% set ask = within ~ "-" ~ note.id %}
+<button type="button" class="{{ look }}" popovertarget="{{ ask }}">{{ text or _("Xóa") }}</button>
+<form id="{{ ask }}" class="ask" popover method="post" action="/notes/{{ note.id }}/delete">
+  {% for name, value in back.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <p><strong>{{ name_of(note) }}</strong></p>
+  <p>{{ _("Xóa rồi thì <strong>không lấy lại được</strong>.") }}</p>
+  <div class="row save">
+    <button class="quiet hot">{{ _("Xóa vĩnh viễn") }}</button>
+    <button type="button" class="quiet" popovertarget="{{ ask }}" popovertargetaction="hide" autofocus>{{ _("Để lại") }}</button>
+  </div>
+</form>
+{% endmacro %}
+
+{# Một ghi chú trong danh sách: chỉ vài dòng đầu. Bấm vào thì xem được ngay, vì nội dung đã đi kèm trang. #}
+{% macro note_card(note, find, title=None, back={}) %}
+{% set text, peek = brief(note), "/notes/" ~ note.id ~ "/peek" %}
 <article class="note">
-  {% if note.title %}<h3><a href="/notes/{{ note.id }}">{{ note.title }}</a></h3>{% endif %}
-  <p class="meta">
-    {{ note.updated_at | luc }}
+  <h3><a href="/notes/{{ note.id }}" data-peek="{{ peek }}">{{ name_of(note) }}</a></h3>
+  <template data-of="{{ peek }}">{{ note.body | opening | markdown(find) }}</template>
+  {% if text %}<p class="brief">{{ text }}</p>{% endif %}
+  <div class="row meta">
+    <span>{{ note.updated_at | luc }}</span>
     {% if note.lesson %}<a class="tag" href="/lessons/{{ note.lesson }}">{{ _("Bài {n}: {name}", n=note.lesson, name=_(LESSONS[note.lesson])) }}</a>{% endif %}
     {% if title %}<a class="tag" href="/problems/{{ note.problem_id }}">{{ title }}</a>{% endif %}
-  </p>
-  <div class="prose">{{ note.body | markdown(find) }}</div>
-  <p class="row"><a href="/notes/{{ note.id }}">{{ _("Mở") }}</a> <a href="/notes/{{ note.id }}/edit">{{ _("Sửa") }}</a></p>
+    <span class="acts"><a href="/notes/{{ note.id }}/edit">{{ _("Sửa") }}</a> {{ erase(note, back=back) }}</span>
+  </div>
 </article>
+{% endmacro %}
+
+{# Vài ghi chú mới nhất của một bài hay một vấn đề. Phần còn lại nằm ở trang ghi chú, có chia trang. #}
+{% macro few_notes(notes, find, titles, all) %}
+{% for note in notes[:3] %}{{ note_card(note, find, titles.get(note.problem_id)) }}{% endfor %}
+{% if notes | length > 3 %}<p><a class="button quiet" href="{{ all }}#danh-sach">{{ _("Xem cả {n} ghi chú", n=notes | length) }}</a></p>{% endif %}
+{% endmacro %}
+
+{# Chuyển trang khi đang xem kết quả tìm kiếm thì gửi form, vì chữ đang tìm không được nằm trong địa chỉ. #}
+{% macro pager(listing, numbers, q, filter) %}
+{% if listing.pages > 1 %}
+<nav aria-label="{{ _("Các trang") }}">
+<form class="pages" method="post" action="/notes/search">
+  <input type="hidden" name="q" value="{{ q }}">
+  {% for n in numbers %}
+  {% if n == 0 %}<span>…</span>
+  {% elif n == listing.page %}<strong aria-current="page">{{ n }}</strong>
+  {% elif q %}<button class="quiet" name="page" value="{{ n }}">{{ n }}</button>
+  {% else %}<a class="button quiet" href="/notes?{{ filter }}page={{ n }}#danh-sach">{{ n }}</a>
+  {% endif %}
+  {% endfor %}
+</form>
+</nav>
+{% endif %}
 {% endmacro %}

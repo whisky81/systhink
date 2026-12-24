@@ -167,8 +167,7 @@ def test_visitors_are_counted_apart_from_people(site: Site) -> None:
 
 def test_a_visitor_cannot_be_recognised(site: Site) -> None:
     def rows() -> list[Guest]:
-        with site.access.guests.reading() as tx:
-            return list(tx.all(Guest))
+        return list(site.access.guests.all(Guest))
 
     assert here(site, "203.0.113.7", "Trình duyệt lạ") == 1
     [today] = rows()

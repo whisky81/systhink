@@ -387,3 +387,18 @@ def test_vercel_entry_point(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("SYSTHINK_DB", str(tmp_path / "app.db"))
     monkeypatch.setattr("sys.path", [*sys.path])
     assert isinstance(runpy.run_path(str(ROOT / "app.py"))["app"], FastAPI)
+
+
+def test_the_default_colours_are_the_same_in_both_files() -> None:
+    """theme.js tính các bộ màu khác từ những màu đã viết trong app.css."""
+    css, js = (
+        (ROOT / "src/systhink/web/static" / name).read_text("utf-8")
+        for name in ("app.css", "theme.js")
+    )
+    pair = r"light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)"
+    default = {name: (day, dusk) for name, day, dusk in re.findall(rf"--([a-z]+): {pair}", css)}
+    signals = re.findall(r'(\w+): \["(#[0-9a-f]{6})", "(#[0-9a-f]{6})", [\d.]+\]', js)
+    assert len(signals) == 8
+    for name, day, dusk in signals:
+        assert default[name] == (day, dusk), name
+    assert f'?? ["{default["page"][0]}", "{default["page"][1]}", "{default["go"][0]}"]' in js
