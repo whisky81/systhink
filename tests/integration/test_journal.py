@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from threading import Event
 
 import pytest
 from sqlalchemy.exc import IntegrityError
@@ -64,6 +65,24 @@ def test_one_full_round(journal: Journal, clock: FakeClock) -> None:
     assert journal.problem(problem.id).problem.closed_at is None
     journal.delete_event(second.id)
     assert len(journal.problem(problem.id).events) == 2
+
+
+def test_the_second_request_waits_for_the_first(journal: Journal) -> None:
+    """Dựng đúng tình huống xấu nhất thay vì trông chờ các luồng tình cờ chen nhau."""
+    second_is_in = Event()
+
+    def second() -> int:
+        with journal.store.transaction() as tx:
+            second_is_in.set()
+            return len(tx.all(Problem))
+
+    with ThreadPoolExecutor(1) as pool:
+        with journal.store.transaction() as tx:
+            assert tx.all(Problem) == []
+            waiting = pool.submit(second)
+            assert not second_is_in.wait(1)
+            tx.add(Problem("p", "x", datetime(2026, 1, 1, tzinfo=UTC)))
+        assert waiting.result(10) == 1
 
 
 def test_two_requests_at_once_cannot_break_the_limit(journal: Journal) -> None:
