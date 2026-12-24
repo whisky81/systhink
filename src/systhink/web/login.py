@@ -5,7 +5,7 @@ from ipaddress import IPv6Address, ip_address, ip_network
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, Request, Response
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 
 from systhink.domain.errors import RuleViolationError
@@ -18,6 +18,7 @@ from systhink.services.access import (
     Person,
     WaitingError,
 )
+from systhink.web.respond import go
 from systhink.words import say, tell
 
 COOKIE = "systhink_session"
@@ -104,7 +105,7 @@ def network_of(request: Request, ip_header: str | None) -> str:
 def turn_away(request: Request) -> Response:
     if request.url.path.startswith("/api/"):
         return JSONResponse({"detail": say("Chưa đăng nhập.")}, 401)
-    return RedirectResponse("/login", status_code=303)
+    return go("/login")
 
 
 def shower(templates: Jinja2Templates) -> Callable[..., HTMLResponse]:
@@ -117,7 +118,7 @@ def shower(templates: Jinja2Templates) -> Callable[..., HTMLResponse]:
 
 
 def signed_out(*, secure: bool) -> Response:
-    response = RedirectResponse("/login", status_code=303)
+    response = go("/login")
     response.delete_cookie(
         cookie_name(COOKIE, secure=secure), httponly=True, secure=secure, samesite="lax"
     )
@@ -160,7 +161,7 @@ def make_login(
         except MailError as reason:
             return show(request, "login.html", 502, error=tell(reason), **typed)
         back = f"?lesson={typed['lesson']}" if typed["lesson"] else ""
-        response = RedirectResponse(f"/login/code{back}", status_code=303)
+        response = go(f"/login/code{back}")
         remember(response, asked_cookie, request_id, CODE_LIFE.total_seconds())
         return response
 
@@ -179,14 +180,14 @@ def make_login(
         try:
             session = access.sign_in(asked, code, device_of(request))
         except WaitingError:
-            response = RedirectResponse("/login/waiting", status_code=303)
+            response = go("/login/waiting")
             forget(response, asked_cookie)
             return response
         if session is None:
             values = {"error": say("Mã không đúng hoặc đã hết hạn."), "lesson": lesson}
             return show(request, "code.html", 401, **values)
         goto = f"/lessons/{lesson}#ghi-chu" if lesson else "/"
-        response = RedirectResponse(goto, status_code=303)
+        response = go(goto)
         remember(response, session_cookie, session, SESSION.total_seconds())
         forget(response, asked_cookie)
         return response

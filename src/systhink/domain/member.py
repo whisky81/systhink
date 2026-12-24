@@ -50,7 +50,9 @@ class LoginCode:
     stranger: bool
     signature: str
     sent_at: datetime
+    # Số lần gõ sai.
     attempts: int = 0
+    used: bool = False
 
 
 @dataclass(frozen=True, slots=True)

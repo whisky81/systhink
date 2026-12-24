@@ -139,8 +139,8 @@ def test_removed_people_stay_locked_out_after_the_upgrade(tmp_path: Path) -> Non
     insert = "INSERT INTO member (user_id, id, email, added_at, removed_at) VALUES "
     engine = make_engine(db)
     with engine.begin() as connection:
-        connection.execute(text(f"{insert} ('accounts', 'a', 'a@x.vn', '2026', NULL)"))
-        connection.execute(text(f"{insert} ('accounts', 'b', 'b@x.vn', '2026', '2027')"))
+        connection.execute(text(f"{insert} ('accounts', 'a', 'a@example.com', '2026', NULL)"))
+        connection.execute(text(f"{insert} ('accounts', 'b', 'b@example.com', '2026', '2027')"))
     engine.dispose()
 
     def standings(column: str) -> list[str | None]:

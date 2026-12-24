@@ -14,12 +14,13 @@ concurrency:
 
 jobs:
   layer:
+    name: layer (${{ matrix.layer }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        layer: [static, unit, integration, postgres, fuzz, e2e]
+        layer: [static, security, codeql, unit, integration, postgres, fuzz, e2e]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,16 +30,19 @@ jobs:
           version: "0.11.32"
       - if: matrix.layer == 'e2e'
         run: uv run --locked --group e2e playwright install --with-deps chromium
-      - run: scripts/gate.sh ${{ matrix.layer }}
+      - run: scripts/gate.sh "$LAYER"
+        env:
+          LAYER: ${{ matrix.layer }}
 
   prove:
+    name: prove (${{ matrix.shard }})
     # Cấy lỗi vào bản sao và đòi gate phải đỏ. Chặn PR làm gate yếu đi.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,9 +51,12 @@ jobs:
         with:
           version: "0.11.32"
       - run: uv run --locked --group e2e playwright install --with-deps chromium
-      - run: uv run --locked python scripts/prove_gate.py --shard ${{ matrix.shard }}/3
+      - run: uv run --locked python scripts/prove_gate.py --shard "$SHARD/4"
+        env:
+          SHARD: ${{ matrix.shard }}
 
   gate:
+    name: gate
     # Ruleset chỉ cần đòi đúng một check tên "gate".
     if: always()
     needs: [layer, prove]

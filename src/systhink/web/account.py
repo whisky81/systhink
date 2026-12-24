@@ -4,13 +4,13 @@ from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Request, Response
-from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from systhink.domain.errors import RuleViolationError
 from systhink.ports import MailError
 from systhink.services.access import MAX_MESSAGE, Access, Person
 from systhink.web.login import shower, signed_out
+from systhink.web.respond import go
 from systhink.words import tell
 
 
@@ -37,7 +37,7 @@ def make_account(
     @pages.post("/account/sessions/{session_id}/end")
     def end_one(request: Request, session_id: str) -> Response:
         access.end_session(request.state.person, session_id)
-        return RedirectResponse("/account", status_code=303)
+        return go("/account")
 
     @pages.post("/account/delete")
     def leave(request: Request, email: Annotated[str, Form()] = "") -> Response:

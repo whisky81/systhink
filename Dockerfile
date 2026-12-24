@@ -21,4 +21,4 @@ ENV PATH=/app/.venv/bin:$PATH SYSTHINK_DB=/data/systhink.db SYSTHINK_BACKUPS=/ba
 VOLUME /data
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s CMD ["python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/healthz')"]
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn --factory systhink.web.main:build --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn --factory systhink.web.main:build --host 0.0.0.0 --port 8000 --no-server-header"]

@@ -141,7 +141,7 @@ Mã 8 số gửi qua Gmail, không phải nút "Đăng nhập với Google". App
 
 | Kẻ tấn công thử | App làm gì |
 | --- | --- |
-| Đoán mã | 8 chữ số, sai 5 lần là mã chết, sống 10 phút, dùng một lần |
+| Đoán mã | 8 chữ số, sai 5 lần là mã chết, sống 10 phút, dùng một lần. Có quá nhiều lần gõ sai trong ngày thì app gửi thư báo chủ app |
 | Lấy trộm mã | Mã chỉ dùng được trên trình duyệt đã xin nó. Nhưng trang giả vẫn có thể xin mã thay bạn rồi lừa bạn đọc mã, nên đừng nhập mã ở tên miền khác |
 | Lấy trộm cookie | JavaScript không đọc được cookie, và nó chỉ đi qua HTTPS. Trang Tài khoản cho đăng xuất từng thiết bị |
 | Dò xem ai có tài khoản | Mọi email nhận cùng một câu trả lời |
@@ -152,6 +152,8 @@ Mã 8 số gửi qua Gmail, không phải nút "Đăng nhập với Google". App
 | Đọc log máy chủ | Chữ đang tìm, tên thẻ, thu nhập không nằm trên địa chỉ trang, và lỗi database không in giá trị ra log |
 
 Những gì app không chặn được: kẻ xấu có nhiều mạng dùng hết 60 lượt đăng ký trong ngày (người đã có tài khoản vẫn vào được), người biết email của chủ app có thể xin mã liên tục từ nhiều mạng để bạn tạm không nhận được mã mới (thiết bị đang đăng nhập vẫn dùng bình thường), Gmail của bạn bị chiếm, mật khẩu database bị lộ, tài khoản Vercel hay GitHub bị chiếm. Hãy bật xác minh 2 bước ở cả bốn nơi.
+
+Bản đầy đủ theo OWASP Top 10, kèm test canh từng mục, nằm ở [security.md](security.md).
 
 ## Sao lưu
 

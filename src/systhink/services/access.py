@@ -53,6 +53,10 @@ MAX_WAITING = 200
 MAX_MAILS_PER_PERSON = 3
 MAX_MAILS_A_DAY = 30
 MAX_MESSAGE = 2_000
+# Người thật gõ nhầm mã vài lần là cùng. Tới mức này trong 24 giờ là có người đang dò.
+MANY_WRONG_CODES = 25
+# Tên người gửi của thư do app tự viết cho chủ app.
+WATCH = "watch"
 
 # Trình duyệt đang mở app báo lại mỗi 30 giây (static/presence.js). Lỡ một nhịp vẫn tính là còn.
 ONLINE = timedelta(seconds=75)
@@ -106,6 +110,7 @@ class Overview:
     seen_this_week: int
     codes_today: int
     strangers_today: int
+    wrong_codes_today: int
     mode: SignUp
 
     def having(self, standing: Standing) -> Sequence[Row]:
@@ -190,30 +195,34 @@ class Access:
 
     def sign_in(self, request_id: str, code: str, device: str = "") -> str | None:
         """Trả về phiên mới, hoặc None nếu mã sai, đã dùng, quá hạn hoặc thử quá nhiều lần."""
-        now, newcomer = self.clock.now(), False
+        now, member, newcomer = self.clock.now(), None, False
         with self.store.transaction() as tx:
             asked = tx.get(LoginCode, request_id)
             if (
                 asked is None
-                or now - asked.sent_at >= CODE_LIFE
+                or asked.used
                 or asked.attempts >= MAX_ATTEMPTS
-                or not _same(asked.signature, self._sign("code", request_id, code.strip()))
+                or now - asked.sent_at >= CODE_LIFE
             ):
-                if asked is not None:
-                    tx.replace(replace(asked, attempts=asked.attempts + 1))
                 return None
-            # Đánh dấu đã dùng thay vì xóa, để nó vẫn được tính vào số mã đã gửi.
-            tx.replace(replace(asked, attempts=MAX_ATTEMPTS))
-            if asked.email == self.owner_email:
-                return self._open(tx, OWNER, asked.email, device)
-            member = _member(tx, asked.email)
-            if member is None:
-                member, newcomer = self._register(tx, asked.email), True
-            elif member.standing is Standing.WAITING and _mode(tx) is SignUp.OPEN:
-                member = replace(member, standing=Standing.ACTIVE)
-                tx.replace(member)
-            if _active(member):
-                return self._open(tx, member.id, member.email, device)
+            if not _same(asked.signature, self._sign("code", request_id, code.strip())):
+                tx.replace(replace(asked, attempts=asked.attempts + 1))
+            else:
+                # Đánh dấu đã dùng thay vì xóa, để nó vẫn được tính vào số mã đã gửi.
+                tx.replace(replace(asked, used=True))
+                if asked.email == self.owner_email:
+                    return self._open(tx, OWNER, asked.email, device)
+                member = _member(tx, asked.email)
+                if member is None:
+                    member, newcomer = self._register(tx, asked.email), True
+                elif member.standing is Standing.WAITING and _mode(tx) is SignUp.OPEN:
+                    member = replace(member, standing=Standing.ACTIVE)
+                    tx.replace(member)
+                if _active(member):
+                    return self._open(tx, member.id, member.email, device)
+        if member is None:
+            self._watch_wrong_codes(now)
+            return None
         if member.standing is Standing.BLOCKED:
             return None
         if newcomer:
@@ -225,6 +234,24 @@ class Access:
                     "Mở trang Quản trị để duyệt hoặc từ chối.\n",
                 )
         raise WaitingError
+
+    def _watch_wrong_codes(self, now: datetime) -> None:
+        """Nhật ký chỉ có ích khi có người đọc, nên app tự báo. Mỗi ngày tối đa một thư."""
+        with self.store.transaction() as tx:
+            wrong = sum(code.attempts for code in tx.all(LoginCode) if now - code.sent_at < DAY)
+            told = any(mail.person_id == WATCH for mail in _mails_today(tx, now))
+            if wrong < MANY_WRONG_CODES or told:
+                return
+            tx.add(OwnerMail(self.ids.new_id(), WATCH, now))
+        with suppress(MailError):
+            self._tell_owner(
+                "systhink: nhiều lần gõ sai mã đăng nhập",
+                f"Trong 24 giờ qua có {wrong} lần gõ sai mã đăng nhập. Có thể ai đó đang dò mã.\n\n"
+                f"Họ khó mà đoán trúng: mã có 8 chữ số, sai {MAX_ATTEMPTS} lần là hỏng, và chỉ "
+                "dùng được trong 10 phút. Bạn chưa cần làm gì.\n\n"
+                "Nếu ngày nào cũng có thư này, hãy mở trang Quản trị và đổi mục người lạ đăng ký "
+                "sang chờ duyệt.\n",
+            )
 
     def _register(self, tx: Transaction, email: str) -> Member:
         mode = _mode(tx)
@@ -321,12 +348,7 @@ class Access:
         if not text or len(text) > MAX_MESSAGE:
             raise RuleViolationError("Lời nhắn cần có chữ và dài tối đa {n} ký tự.", n=MAX_MESSAGE)
         with self.store.transaction() as tx:
-            today = []
-            for old in tx.all(OwnerMail):
-                if now - old.sent_at >= DAY:
-                    tx.remove(old)
-                else:
-                    today.append(old)
+            today = _mails_today(tx, now)
             mine = sum(old.person_id == person.user_id for old in today)
             if mine >= MAX_MAILS_PER_PERSON or len(today) >= MAX_MAILS_A_DAY:
                 raise RuleViolationError("Hôm nay đã hết lượt nhắn. Hãy thử lại vào ngày mai.")
@@ -400,6 +422,7 @@ class Access:
             seen_this_week=sum(m.seen_at is not None and now - m.seen_at < WEEK for m in members),
             codes_today=len(codes),
             strangers_today=sum(code.stranger for code in codes),
+            wrong_codes_today=sum(code.attempts for code in codes),
             mode=mode,
         )
 
@@ -471,6 +494,17 @@ def _active(member: Member | None) -> bool:
 def _mode(tx: Transaction) -> SignUp:
     rule = tx.get(SignUpRule, RULE)
     return SignUp.OPEN if rule is None else rule.mode
+
+
+def _mails_today(tx: Transaction, now: datetime) -> Sequence[OwnerMail]:
+    """Thư gửi chủ app trong 24 giờ qua. Dòng cũ hơn thì dọn luôn."""
+    today = []
+    for old in tx.all(OwnerMail):
+        if now - old.sent_at >= DAY:
+            tx.remove(old)
+        else:
+            today.append(old)
+    return today
 
 
 def _may_ask(tx: Transaction, member: Member | None) -> bool:

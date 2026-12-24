@@ -18,8 +18,12 @@
   <div><dt>{{ _("Chờ duyệt") }}</dt><dd>{{ waiting | length }}</dd></div>
   <div><dt>{{ _("Mã đã gửi hôm nay") }}</dt><dd>{{ view.codes_today }}</dd></div>
   <div><dt>{{ _("Trong đó cho người lạ") }}</dt><dd>{{ view.strangers_today }}<small> / {{ MAX_STRANGERS }}</small></dd></div>
+  <div><dt>{{ _("Mã gõ sai hôm nay") }}</dt><dd>{{ view.wrong_codes_today }}</dd></div>
   <div><dt>{{ _("Mục đang lưu") }}</dt><dd>{{ view.total.items | so }}</dd></div>
 </dl>
+{% if view.wrong_codes_today >= MANY_WRONG %}
+<p class="hint hot">{{ _("Có thể ai đó đang dò mã đăng nhập. Mỗi mã chỉ thử được {tries} lần nên họ khó đoán trúng. Nếu ngày nào cũng vậy, hãy chuyển người lạ sang chờ duyệt.", tries=MAX_ATTEMPTS) }}</p>
+{% endif %}
 {% if place.app or place.database %}
 <p {% if place.apart %}class="hint hot"{% else %}class="meta"{% endif %}>{{ _("App chạy ở {app}, database ở {database}.", app=place.app_name or _("nơi chưa rõ"), database=place.database_name or _("nơi chưa rõ")) }}{% if place.apart %} {{ _("Hai nơi xa nhau nên mỗi trang chờ lâu hơn. Cách chuyển database nằm trong docs/vercel.md.") }}{% endif %}</p>
 {% endif %}

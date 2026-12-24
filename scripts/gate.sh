@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Gate: cùng một commit thì luôn cùng một kết quả. CI và máy bạn chạy đúng file này.
-#   scripts/gate.sh            chạy cả sáu lớp
-#   scripts/gate.sh unit       chạy một lớp: static | unit | integration | postgres | fuzz | e2e
+#   scripts/gate.sh            chạy cả tám lớp
+#   scripts/gate.sh unit       chạy một lớp: static | security | codeql | unit | integration | postgres
+#                              | fuzz | e2e
 #   scripts/gate.sh fuzz:text  chạy một phần của fuzz: requests | sequences | text | markdown | import
+#   scripts/gate.sh security:rules  chạy một phần của security: rules | tests
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONHASHSEED=0 TZ=UTC LC_ALL=C.UTF-8 SYSTHINK_HYPOTHESIS=gate
@@ -20,6 +22,32 @@ static() {
   run python scripts/words.py check
   # Lỗi cấy trỏ vào code đã đổi thì biết ngay ở đây, thay vì sau 20 phút.
   run python scripts/prove_gate.py --anchors
+}
+
+# Mỗi phần nhìn thấy một kiểu lỗ hổng khác nhau. Xem docs/security.md.
+security() {
+  if [[ $# -gt 0 ]]; then "security_$1"; else
+    security_rules
+    security_tests
+  fi
+}
+
+security_rules() {
+  run python scripts/security.py
+  # Đọc workflow như kẻ phá: quyền thừa, lệnh ghép từ chữ của người lạ, khóa bị để lại trên máy.
+  run zizmor --offline --persona=auditor --quiet .github
+}
+
+security_tests() {
+  run pytest tests/security --allow-hosts=127.0.0.1 --allow-unix-socket
+}
+
+codeql() {
+  if [[ "$(uname -sm)" != "Linux x86_64" ]]; then
+    echo "Bản CodeQL đã ghim cần Linux x86_64 (WSL cũng được). Lớp codeql KHÔNG chạy được ở đây." >&2
+    return 1
+  fi
+  run python scripts/codeql.py
 }
 
 unit() {
@@ -131,10 +159,13 @@ e2e() {
   return "$status"
 }
 
-if [[ $# -eq 0 ]]; then set -- static unit integration postgres fuzz e2e; fi
+if [[ $# -eq 0 ]]; then
+  set -- static security codeql unit integration postgres fuzz e2e
+fi
 for layer in "$@"; do
   case "$layer" in
-    static | unit | integration | postgres | fuzz | e2e) ;;
+    static | security | codeql | unit | integration | postgres | fuzz | e2e) ;;
+    security:rules | security:tests) ;;
     fuzz:requests | fuzz:sequences | fuzz:text | fuzz:markdown | fuzz:import) ;;
     *) echo "Không có lớp '$layer'." >&2; exit 2 ;;
   esac

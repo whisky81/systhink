@@ -95,6 +95,11 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     return openFinder();
   }
+  if (key === "Escape" && finder()?.contains(target)) {
+    // Mặc định, lần bấm đầu chỉ xóa chữ trong ô tìm và phải bấm thêm lần nữa mới đóng.
+    event.preventDefault();
+    return finder().close();
+  }
   const box = target.closest?.(".writer, #tim-nhanh");
   const choices = [...(box?.querySelectorAll(".names button, .found a, .found button") ?? [])];
   if (!choices.length) return;

@@ -37,15 +37,17 @@ Khôi phục được khi app đang chạy. Dữ liệu ngay trước đó đư�
 ## Gate
 
 ```sh
-scripts/gate.sh            # cả sáu lớp, giống hệt CI
-scripts/gate.sh unit       # một lớp: static, unit, integration, postgres, fuzz, e2e
+scripts/gate.sh            # cả tám lớp, giống hệt CI
+scripts/gate.sh unit       # một lớp: static, security, codeql, unit, integration, postgres, fuzz, e2e
 ```
 
-Cần [uv](https://docs.astral.sh/uv/) và Docker. Lớp fuzz cần Linux x86_64 hoặc WSL. Trước lần chạy e2e đầu tiên: `uv run --group e2e playwright install chromium`.
+Cần [uv](https://docs.astral.sh/uv/) và Docker. Lớp fuzz và codeql cần Linux x86_64 hoặc WSL, và lớp codeql tải khoảng 560 MB ở lần chạy đầu. Trước lần chạy e2e đầu tiên: `uv run --group e2e playwright install chromium`.
 
 | Lớp | Chặn cái gì |
 | --- | --- |
 | static | Sai kiểu, sai định dạng, `domain` import thứ không được phép, câu chưa dịch đủ 8 thứ tiếng |
+| security | Lỗ hổng theo OWASP Top 10: đóng vai kẻ phá để thử mọi địa chỉ, đổ dữ liệu độc vào mọi ô, tìm khóa bí mật và cấu hình hở ([chi tiết](docs/security.md)) |
+| codeql | Dữ liệu người dùng gõ đi qua nhiều hàm rồi tới chỗ nguy hiểm |
 | unit | Sai luật trong `domain`, nhánh không có test |
 | integration | Sai SQL, migration lệch với code, route sai |
 | postgres | Chạy đúng trên SQLite nhưng hỏng trên Postgres |
@@ -60,6 +62,10 @@ Quy tắc của gate: cùng một commit thì luôn cùng kết quả. Vì vậy
 Hệ thống và cảnh mở đầu có bản 3D bằng Three.js, nằm chồng lên bản phẳng. Python tính mọi vị trí, JavaScript chỉ vẽ lại. Bầu trời ghi chú vẽ bằng canvas (`static/sky.js`), và mỗi ngôi sao là một liên kết thật nên bàn phím và trình đọc màn hình vẫn dùng được. Máy không có WebGL hoặc bật giảm chuyển động thì dùng bản phẳng. File Three.js đã đóng gói sẵn trong repo (`scripts/vendor_three.sh`), nên Docker và CI không cần Node.
 
 Khi luồng ban đêm tìm ra lỗi: viết ca đó thành test cố định trước, rồi mới sửa code.
+
+## Bảo mật
+
+[docs/security.md](docs/security.md) đi qua từng mục của OWASP Top 10: kẻ phá làm gì, app chặn ra sao, test nào canh, và điều gì vẫn còn.
 
 ## Chữ và bản dịch
 

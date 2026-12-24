@@ -175,6 +175,40 @@ def test_guessing_runs_out(site: Site) -> None:
     assert site.access.sign_in(request, site.mailer.sent[-1][1]) is None
 
 
+def test_the_owner_hears_about_guessing_once_a_day(site: Site) -> None:
+    owner = signed_in(site, OWNER_EMAIL)
+
+    def guess(times: int) -> None:
+        for at in range(times):
+            if at % rules.MAX_ATTEMPTS == 0:
+                request = site.access.request_code(f"ban{at}@example.com", f"mạng {at}")
+            assert site.access.sign_in(request, "99999999") is None
+
+    warning = "đang dò mã đăng nhập"
+    guess(rules.MANY_WRONG_CODES - 1)
+    assert warning not in owner.get("/admin").text
+    assert site.mailer.notices == []
+    guess(1)
+    assert warning in owner.get("/admin").text
+    told = [(OWNER_EMAIL, "systhink: nhiều lần gõ sai mã đăng nhập")]
+    assert site.mailer.notices == told
+    # Dò tiếp thì vẫn chỉ một thư. Nếu không, chính lời báo lại dội bom hộp thư.
+    guess(10)
+    assert site.mailer.notices == told
+    assert site.access.overview(OWNER_PERSON).wrong_codes_today == rules.MANY_WRONG_CODES + 10
+    # Gõ đúng thì không tính là sai.
+    signed_in(site, OWNER_EMAIL)
+    assert site.access.overview(OWNER_PERSON).wrong_codes_today == rules.MANY_WRONG_CODES + 10
+    site.clock.skip(1)
+    owner = signed_in(site, OWNER_EMAIL)
+    assert warning not in owner.get("/admin").text
+    # Thư báo hỏng thì người đăng nhập vẫn chỉ thấy "mã không đúng".
+    site.mailer.broken, asked = False, site.access.request_code(OWNER_EMAIL)
+    guess(rules.MANY_WRONG_CODES - 1)
+    site.mailer.broken = True
+    assert site.access.sign_in(asked, "99999999") is None
+
+
 # Chống gửi thư rác
 
 
