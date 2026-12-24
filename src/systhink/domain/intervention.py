@@ -82,7 +82,7 @@ def start(new: Intervention, existing: Sequence[Intervention]) -> Intervention:
         )
     if len(active) >= MAX_ACTIVE:
         raise RuleViolationError(
-            f"Đang có {MAX_ACTIVE} thay đổi chạy dở. Kết thúc một cái trước khi mở thêm."
+            "Đang có {n} thay đổi chạy dở. Kết thúc một cái trước khi mở thêm.", n=MAX_ACTIVE
         )
     advice = advise_level([i for i in existing if i.problem_id == new.problem_id])
     if new.level < advice.minimum:
@@ -98,8 +98,8 @@ def review(
         raise RuleViolationError("Thay đổi này đã được đánh giá.")
     if today < intervention.review_on and outcome is not Outcome.ABANDONED:
         raise RuleViolationError(
-            f"Chưa hết độ trễ. Đến {intervention.review_on:%d/%m/%Y} mới đánh giá được, "
-            "giờ chỉ ghi là có làm hay không."
+            "Chưa hết độ trễ. Đến {day} mới đánh giá được, giờ chỉ ghi là có làm hay không.",
+            day=intervention.review_on,
         )
     return replace(intervention, outcome=outcome, learned=learned)
 

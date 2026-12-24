@@ -1,18 +1,22 @@
 {% extends "base.html" %}{% set tab = "lessons" %}
-{% block title %}Mô phỏng · systhink{% endblock %}
+{% block title %}{{ _("Mô phỏng") }} · systhink{% endblock %}
 {% block main %}
-<h1>Mô phỏng mức nước</h1>
-<p>Thử một thay đổi trên giấy trước khi thử trong đời thật. Ban đầu các ô chứa chuyện của Tom: lương tăng từ 3.000 lên 3.600 mà vẫn không dư đồng nào.</p>
+<h1>{{ _("Mô phỏng mức nước") }}</h1>
+<p>{{ _("Thử một thay đổi trên giấy trước khi thử trong đời thật. Ban đầu các ô chứa chuyện của Tom: lương tăng từ {before} lên {after} mà vẫn không dư đồng nào.", before=3000, after=3600) }}</p>
 {% if chart %}
 {% set last = chart.months[-1] %}
 <section class="card">
-  <h2>Sau {{ last.number }} tháng, thay đổi này {% if last.changed > last.unchanged %}để lại thêm {{ (last.changed - last.unchanged) | tien }}{% elif last.changed < last.unchanged %}làm mất {{ (last.unchanged - last.changed) | tien }}{% else %}không tạo ra khác biệt{% endif %}</h2>
+  <h2>
+    {%- if last.changed > last.unchanged %}{{ _("Sau {n} tháng, thay đổi này để lại thêm {amount}", n=last.number, amount=(last.changed - last.unchanged) | so) }}
+    {%- elif last.changed < last.unchanged %}{{ _("Sau {n} tháng, thay đổi này làm mất {amount}", n=last.number, amount=(last.unchanged - last.changed) | so) }}
+    {%- else %}{{ _("Sau {n} tháng, thay đổi này không tạo ra khác biệt", n=last.number) }}{% endif -%}
+  </h2>
   <ul class="legend">
-    <li><i class="key changed"></i>Có cất riêng: <strong>{{ last.changed | tien }}</strong></li>
-    <li><i class="key unchanged"></i>Giữ nguyên: <strong>{{ last.unchanged | tien }}</strong></li>
+    <li><i class="key changed"></i>{{ _("Có cất riêng") }}: <strong>{{ last.changed | so }}</strong></li>
+    <li><i class="key unchanged"></i>{{ _("Giữ nguyên") }}: <strong>{{ last.unchanged | so }}</strong></li>
   </ul>
   <div class="plot">
-  <svg viewBox="0 0 720 300" role="img" aria-label="Số tiền còn lại theo tháng, có và không có thay đổi. Bảng số nằm ngay bên dưới.">
+  <svg viewBox="0 0 720 300" role="img" aria-label="{{ _("Số tiền còn lại theo tháng, có và không có thay đổi. Bảng số nằm ngay bên dưới.") }}">
     {% for tick in chart.y_ticks %}
     <line class="grid" x1="84" x2="700" y1="{{ tick.at }}" y2="{{ tick.at }}"/><text class="tick" x="76" y="{{ tick.at }}" text-anchor="end">{{ tick.label }}</text>
     {% endfor %}
@@ -31,43 +35,43 @@
         <line class="cross" x1="{{ m.x }}" x2="{{ m.x }}" y1="16" y2="266"/>
         <circle class="end unchanged" cx="{{ m.x }}" cy="{{ m.y_unchanged }}" r="4.5"/><circle class="end changed" cx="{{ m.x }}" cy="{{ m.y_changed }}" r="4.5"/>
         <rect class="tip-back" x="{{ left }}" y="20" width="190" height="76" rx="10"/>
-        <text class="tick" x="{{ left + 12 }}" y="37">{{ "Hiện tại" if m.number == 0 else "Cuối tháng " ~ m.number }}</text>
-        <path class="line changed" d="M{{ left + 12 }} 58h14"/><text x="{{ left + 34 }}" y="58"><tspan class="value">{{ m.changed | tien }}</tspan> cất riêng</text>
-        <path class="line unchanged" d="M{{ left + 12 }} 80h14"/><text x="{{ left + 34 }}" y="80"><tspan class="value">{{ m.unchanged | tien }}</tspan> giữ nguyên</text>
+        <text class="tick" x="{{ left + 12 }}" y="37">{{ _("Hiện tại") if m.number == 0 else _("Cuối tháng {number}", number=m.number) }}</text>
+        <path class="line changed" d="M{{ left + 12 }} 58h14"/><text x="{{ left + 34 }}" y="58"><tspan class="value">{{ m.changed | so }}</tspan></text>
+        <path class="line unchanged" d="M{{ left + 12 }} 80h14"/><text x="{{ left + 34 }}" y="80"><tspan class="value">{{ m.unchanged | so }}</tspan></text>
       </g>
     </g>
     {% endfor %}
   </svg>
   </div>
-  {% if crossing is not none and crossing > f.transfer_from %}<p class="hint">Bắt đầu từ tháng {{ f.transfer_from }}, mà phải tới tháng {{ crossing }} mới thấy khác biệt. Đó là độ trễ: chấm trước lúc đó thì dễ bỏ một thay đổi đúng.</p>{% endif %}
+  {% if crossing is not none and crossing > f.transfer_from %}<p class="hint">{{ _("Bắt đầu từ tháng {start}, mà phải tới tháng {seen} mới thấy khác biệt. Đó là độ trễ: chấm trước lúc đó thì dễ bỏ một thay đổi đúng.", start=f.transfer_from, seen=crossing) }}</p>{% endif %}
   <details>
-    <summary>Xem bảng số</summary>
+    <summary>{{ _("Xem bảng số") }}</summary>
     <table class="numbers">
-      <thead><tr><th>Tháng</th><th>Có cất riêng</th><th>Giữ nguyên</th></tr></thead>
-      <tbody>{% for m in chart.months %}<tr><td>{{ m.number }}</td><td>{{ m.changed | tien }}</td><td>{{ m.unchanged | tien }}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th>{{ _("Tháng") }}</th><th>{{ _("Có cất riêng") }}</th><th>{{ _("Giữ nguyên") }}</th></tr></thead>
+      <tbody>{% for m in chart.months %}<tr><td>{{ m.number }}</td><td>{{ m.changed | so }}</td><td>{{ m.unchanged | so }}</td></tr>{% endfor %}</tbody>
     </table>
   </details>
 </section>
 {% endif %}
 <form class="card" method="post" action="/simulate">
   <div class="row">
-    <label>Đang có <input type="number" name="start" min="0" max="{{ MAX_MONEY }}" value="{{ f.start }}" required></label>
-    <label>Thu mỗi tháng <input type="number" name="income" min="0" max="{{ MAX_MONEY }}" value="{{ f.income }}" required></label>
-    <label>Chi mỗi tháng <input type="number" name="spending" min="0" max="{{ MAX_MONEY }}" value="{{ f.spending }}" required></label>
+    <label>{{ _("Đang có") }} <input type="number" name="start" min="0" max="{{ MAX_MONEY }}" value="{{ f.start }}" required></label>
+    <label>{{ _("Thu mỗi tháng") }} <input type="number" name="income" min="0" max="{{ MAX_MONEY }}" value="{{ f.income }}" required></label>
+    <label>{{ _("Chi mỗi tháng") }} <input type="number" name="spending" min="0" max="{{ MAX_MONEY }}" value="{{ f.spending }}" required></label>
   </div>
   <div class="row">
-    <label>Thu nhập đổi thành, nếu có <input type="number" name="later_income" min="0" max="{{ MAX_MONEY }}" value="{{ f.later_income if f.later_income is not none }}"></label>
-    <label>Từ tháng thứ <input type="number" name="later_from" min="1" max="120" value="{{ f.later_from }}" required></label>
+    <label>{{ _("Thu nhập đổi thành, nếu có") }} <input type="number" name="later_income" min="0" max="{{ MAX_MONEY }}" value="{{ f.later_income if f.later_income is not none }}"></label>
+    <label>{{ _("Từ tháng thứ") }} <input type="number" name="later_from" min="1" max="120" value="{{ f.later_from }}" required></label>
   </div>
-  <label>Có thêm tiền thì chi tiêu đuổi theo nhanh cỡ nào? (phần trăm mỗi tháng) <input type="number" name="drift" min="0" max="100" value="{{ f.drift }}" required></label>
-  <h2>Thay đổi muốn thử</h2>
+  <label>{{ _("Có thêm tiền thì chi tiêu đuổi theo nhanh cỡ nào? (phần trăm mỗi tháng)") }} <input type="number" name="drift" min="0" max="100" value="{{ f.drift }}" required></label>
+  <h2>{{ _("Thay đổi muốn thử") }}</h2>
   <div class="row">
-    <label>Tự động cất riêng mỗi tháng <input type="number" name="transfer" min="0" max="{{ MAX_MONEY }}" value="{{ f.transfer }}" required></label>
-    <label>Từ tháng thứ <input type="number" name="transfer_from" min="1" max="120" value="{{ f.transfer_from }}" required></label>
-    <label>Lãi mỗi năm (phần trăm) <input type="number" name="interest" min="0" max="100" value="{{ f.interest }}" required></label>
+    <label>{{ _("Tự động cất riêng mỗi tháng") }} <input type="number" name="transfer" min="0" max="{{ MAX_MONEY }}" value="{{ f.transfer }}" required></label>
+    <label>{{ _("Từ tháng thứ") }} <input type="number" name="transfer_from" min="1" max="120" value="{{ f.transfer_from }}" required></label>
+    <label>{{ _("Lãi mỗi năm (phần trăm)") }} <input type="number" name="interest" min="0" max="100" value="{{ f.interest }}" required></label>
   </div>
-  <label>Xem trong bao nhiêu tháng? <input type="number" name="months" min="1" max="120" value="{{ f.months }}" required></label>
-  <button>Chạy thử</button>
+  <label>{{ _("Xem trong bao nhiêu tháng?") }} <input type="number" name="months" min="1" max="120" value="{{ f.months }}" required></label>
+  <button>{{ _("Chạy thử") }}</button>
 </form>
-<p class="meta">Đây là mô hình đơn giản để hiểu cấu trúc, không phải dự báo tài chính. Mức âm là đang nợ, và mô hình không tính lãi nợ. Địa chỉ trang chứa toàn bộ con số, nên bạn đánh dấu trang hoặc dán vào ghi chú để xem lại được.</p>
+<p class="meta">{{ _("Đây là mô hình đơn giản để hiểu cấu trúc, không phải dự báo tài chính. Mức âm là đang nợ, và mô hình không tính lãi nợ.") }}</p>
 {% endblock %}

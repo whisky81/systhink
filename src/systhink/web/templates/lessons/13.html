@@ -1,21 +1,21 @@
 {% import "lessons/_parts.html" as p %}
-<p>Một lịch kín từng giờ trông rất hiệu quả, cho tới khi chuyến xe đầu tiên trễ hai mươi phút. Cuộc hẹn thứ nhất đẩy cuộc thứ hai, cuộc thứ hai đẩy cuộc thứ ba, và tới tối thì cả ngày đã đổ.</p>
-<p>Phần sức chứa cố ý để trống gọi là <strong>khoảng dư</strong>.</p>
-{% call p.figure(206, "Hai chiếc thùng. Thùng trái đầy tới miệng nên chuyện bất ngờ tràn ra ngoài. Thùng phải còn trống một phần nên chứa được chuyện bất ngờ.", "Cùng một chuyện bất ngờ. Một bên tràn, một bên chứa được.", "slack") %}
+<p>{{ _("Một lịch kín từng giờ trông rất hiệu quả, cho tới khi chuyến xe đầu tiên trễ hai mươi phút. Cuộc hẹn thứ nhất đẩy cuộc thứ hai, cuộc thứ hai đẩy cuộc thứ ba, và tới tối thì cả ngày đã đổ.") }}</p>
+<p>{{ _("Phần sức chứa cố ý để trống gọi là <strong>khoảng dư</strong>.") }}</p>
+{% call p.figure(206, _("Hai chiếc thùng. Thùng trái đầy tới miệng nên chuyện bất ngờ tràn ra ngoài. Thùng phải còn trống một phần nên chứa được chuyện bất ngờ."), _("Cùng một chuyện bất ngờ. Một bên tràn, một bên chứa được."), "slack") %}
 <rect class="f-water" x="41" y="64" width="98" height="105"/><path class="o f-none" d="M40 64V170H140V64"/><rect class="o f-hot" x="52" y="38" width="76" height="24" rx="6"/><path class="pour" d="M36 58Q22 62 22 88M144 58Q158 62 158 88M22 110v10M158 110v10"/>
-<rect class="f-water" data-p="work" x="221" y="112" width="98" height="57"/><path class="o f-none" d="M220 64V170H320V64"/><g data-p="surprise"><rect class="o f-hot" x="232" y="84" width="76" height="24" rx="6"/><text x="270" y="96">bất ngờ</text></g><path class="pour" data-p="spill" visibility="hidden" d="M216 58Q202 62 202 88M324 58Q338 62 338 88M202 110v10M338 110v10"/>
-<text x="90" y="50">bất ngờ</text>
+<rect class="f-water" data-p="work" x="221" y="112" width="98" height="57"/><path class="o f-none" d="M220 64V170H320V64"/><g data-p="surprise"><rect class="o f-hot" x="232" y="84" width="76" height="24" rx="6"/><text x="270" y="96">{{ _("bất ngờ") }}</text></g><path class="pour" data-p="spill" visibility="hidden" d="M216 58Q202 62 202 88M324 58Q338 62 338 88M202 110v10M338 110v10"/>
+<text x="90" y="50">{{ _("bất ngờ") }}</text>
 <path class="way" d="M90 8V32"/>
 <path data-p="arrow" class="way" d="M270 8V76"/>
-<text class="on-water" x="90" y="140">việc</text>
-<text class="on-water" x="270" y="146">việc</text>
-<text x="90" y="190">Kín lịch</text>
-<text data-p="name" x="270" y="190">Có khoảng dư</text>
+<text class="on-water" x="90" y="140">{{ _("việc") }}</text>
+<text class="on-water" x="270" y="146">{{ _("việc") }}</text>
+<text x="90" y="190">{{ _("Kín lịch") }}</text>
+<text data-p="name" x="270" y="190">{{ _("Có khoảng dư") }}</text>
 {% endcall %}
-<h2>Trông lãng phí cho tới ngày có chuyện</h2>
-<p>Ngày thường, khoảng dư không làm gì cả. Hai giờ trống trong tuần, ba tháng chi tiêu nằm yên trong tài khoản, một server chỉ chạy 60%. Khi phải cắt giảm, đây luôn là thứ bị cắt đầu tiên, vì cắt xong thì hôm đó chẳng hỏng gì.</p>
-<p>Cái giá chỉ hiện ra vào ngày xấu, và hôm đó thì không mua lại kịp. Điện thoại hỏng mà không có tiền dự phòng thì phải vay. Vay thì tháng sau càng hết chỗ trống. Một chuyện nhỏ vừa thành một vòng lặp.</p>
-<h2>Bao nhiêu là vừa</h2>
-<p>Dư quá nhiều cũng mất: tiền nằm yên thì mất giá, thời gian trống thì có thứ khác lấp vào. Một cách ước lượng là nhìn lại ba lần bất ngờ gần nhất, xem mỗi lần cần bao nhiêu tiền và bao nhiêu giờ, rồi để dành đủ cho lần lớn nhất.</p>
-{% call p.rule() %}Cố ý chừa một phần tiền và một phần thời gian không lên kế hoạch, để một chuyện bất ngờ không làm đổ mọi thứ.{% endcall %}
-{% call p.in_app() %}Khi tạo thay đổi, app hỏi hôm có chuyện bất ngờ thì bạn làm gì.{% endcall %}
+<h2>{{ _("Trông lãng phí cho tới ngày có chuyện") }}</h2>
+<p>{{ _("Ngày thường, khoảng dư không làm gì cả. Hai giờ trống trong tuần, ba tháng chi tiêu nằm yên trong tài khoản, một server chỉ chạy 60%. Khi phải cắt giảm, đây luôn là thứ bị cắt đầu tiên, vì cắt xong thì hôm đó chẳng hỏng gì.") }}</p>
+<p>{{ _("Cái giá chỉ hiện ra vào ngày xấu, và hôm đó thì không mua lại kịp. Điện thoại hỏng mà không có tiền dự phòng thì phải vay. Vay thì tháng sau càng hết chỗ trống. Một chuyện nhỏ vừa thành một vòng lặp.") }}</p>
+<h2>{{ _("Bao nhiêu là vừa") }}</h2>
+<p>{{ _("Dư quá nhiều cũng mất: tiền nằm yên thì mất giá, thời gian trống thì có thứ khác lấp vào. Một cách ước lượng là nhìn lại ba lần bất ngờ gần nhất, xem mỗi lần cần bao nhiêu tiền và bao nhiêu giờ, rồi để dành đủ cho lần lớn nhất.") }}</p>
+{% call p.rule() %}{{ _("Cố ý chừa một phần tiền và một phần thời gian không lên kế hoạch, để một chuyện bất ngờ không làm đổ mọi thứ.") }}{% endcall %}
+{% call p.in_app() %}{{ _("Khi tạo thay đổi, app hỏi hôm có chuyện bất ngờ thì bạn làm gì.") }}{% endcall %}

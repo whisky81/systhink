@@ -1,4 +1,6 @@
 // Lớp 3D nằm chồng lên trang đã dùng được. Hỏng ở bất kỳ đâu thì bản phẳng vẫn còn nguyên.
+import { t } from "../words.js";
+
 const KEY = "systhink-3d";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -54,7 +56,7 @@ class Scene3D extends HTMLElement {
 
   show() {
     this.dataset.state = this.world ? "3d" : "flat";
-    this.button.textContent = this.world ? "Xem phẳng" : "Xem 3D";
+    this.button.textContent = this.world ? t("Xem phẳng") : t("Xem 3D");
   }
 }
 

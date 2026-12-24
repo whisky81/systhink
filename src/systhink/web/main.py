@@ -87,5 +87,6 @@ def build(settings: Mapping[str, str] = os.environ) -> FastAPI:
         access,
         https=access is not None,
         ip_header=ip_header,
+        country_header="x-vercel-ip-country" if settings.get("VERCEL") else None,
         place=place_of(settings),
     )

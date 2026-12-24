@@ -176,9 +176,9 @@ def test_every_page_of_a_full_round(client: TestClient, clock: FakeClock) -> Non
     for part in (
         "## Hết tiền (đã đóng)",
         "Mục đích: Ngủ ngon",
-        "- 01/12/2025 08:30: xảy ra. Ngay trước đó: nhận lương",
-        "Thay đổi ở cấp quy tắc, từ 01/01/2026 tới 11/01/2026: Chuyển tự động. "
-        "Làm 1 ngày, có tác dụng. Học được: tốt",
+        "- 01/12/2025 08:30: …\n  - Ngay trước đó: nhận lương",
+        "- Thay đổi: Chuyển tự động\n  - Quy tắc, 01/01/2026 → 11/01/2026, 1 ngày, Có tác dụng\n"
+        "  - Học được: tốt",
         "Bài 6: Độ trễ, Hết tiền\n\n**đậm**",
     ):
         assert part in markdown
@@ -263,8 +263,8 @@ def test_file_round_trip(client: TestClient, tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("content", "reason"),
     [
-        (b"", "lỗi ở đầu file"),
-        (b"\xff", "lỗi ở đầu file"),
+        (b"", "lỗi ở 1:0."),
+        (b"\xff", "lỗi ở 1:1."),
         (b'{"problems": [{"id": "a"}]}', "lỗi ở problems.0.title"),
         (
             b'{"notes": [{"id": "a", "body": "", "created_at": "2026-01-01T00:00:00Z", '

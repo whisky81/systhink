@@ -16,6 +16,7 @@ from systhink.domain.text import clean_text
 from systhink.domain.wiki import LINK, RESERVED, clean_note_title, key, name_of, retarget
 from systhink.services.journal import NoteDraft
 from systhink.web.api import MAX_NOTE
+from systhink.words import say
 
 # Ký tự mà Windows, Android hoặc Obsidian không nhận trong tên file.
 UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
@@ -59,7 +60,7 @@ def _file_names(notes: Sequence[Note]) -> dict[str, str]:
     names: dict[str, str] = {}
     taken: set[str] = set()
     for note in notes:
-        base = UNSAFE.sub("-", name_of(note))[:MAX_FILE_NAME].strip(" .") or "Ghi chú"
+        base = UNSAFE.sub("-", name_of(note))[:MAX_FILE_NAME].strip(" .") or say("Ghi chú")
         name, number = base, 1
         while key(name) in taken:
             number += 1
@@ -76,7 +77,7 @@ def unpack(uploads: Iterable[Upload]) -> list[NoteDraft]:
     for file in _markdown_files(uploads):
         size += len(file.content)
         if size > MAX_UNPACKED or len(drafts) >= MAX_FILES:
-            raise RuleViolationError(f"Tối đa {MAX_FILES} ghi chú và 20 MB mỗi lần nhập.")
+            raise RuleViolationError("Tối đa {n} ghi chú và 20 MB mỗi lần nhập.", n=MAX_FILES)
         if draft := _draft(file):
             drafts.append(draft)
     if not drafts:
@@ -91,7 +92,7 @@ def _markdown_files(uploads: Iterable[Upload]) -> Iterator[Upload]:
         elif upload.name.lower().endswith(".md"):
             yield upload
         else:
-            raise RuleViolationError(f"“{upload.name}” không phải file .md hay .zip.")
+            raise RuleViolationError("“{name}” không phải file .md hay .zip.", name=upload.name)
 
 
 def _unzip(upload: Upload) -> Iterator[Upload]:
@@ -106,14 +107,14 @@ def _unzip(upload: Upload) -> Iterator[Upload]:
                         # Đọc có giới hạn, không tin kích thước ghi trong file zip.
                         yield Upload(entry.filename, file.read(MAX_UNPACKED + 1))
     except (zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError, OSError) as error:
-        raise RuleViolationError(f"Không đọc được file “{upload.name}”.") from error
+        raise RuleViolationError("Không đọc được file “{name}”.", name=upload.name) from error
 
 
 def _draft(file: Upload) -> NoteDraft | None:
     try:
         text = clean_text(file.content.decode("utf-8-sig"))
     except UnicodeDecodeError as error:
-        raise RuleViolationError(f"“{file.name}” không phải chữ UTF-8.") from error
+        raise RuleViolationError("“{name}” không phải chữ UTF-8.", name=file.name) from error
     lesson = None
     if front := FRONT.match(text):
         others = []
@@ -132,7 +133,7 @@ def _draft(file: Upload) -> NoteDraft | None:
     names = {key(path): name for path in paths if (name := path.rpartition("/")[2].strip())}
     text = clean_text(retarget(text, names))
     if len(text) > MAX_NOTE:
-        raise RuleViolationError(f"“{file.name}” dài hơn {MAX_NOTE} ký tự.")
+        raise RuleViolationError("“{name}” dài hơn {n} ký tự.", name=file.name, n=MAX_NOTE)
     stem = file.name.replace("\\", "/").rpartition("/")[2][:-3]
     title = "".join("-" if c in RESERVED else c for c in stem)[:MAX_TITLE].strip()
     return NoteDraft(text, lesson, title=clean_note_title(title)) if text else None

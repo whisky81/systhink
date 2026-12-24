@@ -19,11 +19,11 @@ from systhink.domain.wiki import (
 )
 from systhink.services.journal import Journal, NoteDraft
 from systhink.services.lookup import NotFoundError
+from systhink.words import say
 
 # Hiện nhiều hơn thì trang nặng trên điện thoại. Phần còn lại tìm bằng ô tìm.
 SHOWN = 50
 FOUND = 8
-DAILY = "**Chuyện gì xảy ra:**\n\n**Ngay trước đó:**\n\n**Mình nhận ra:**"
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,7 +52,7 @@ class Notebook:
         everything = self.journal.notes()
         note = next((note for note in everything if note.id == note_id), None)
         if note is None:
-            raise NotFoundError("Không tìm thấy.")
+            raise NotFoundError("Không tìm thấy. Có thể nó đã bị xóa.")
         oldest_first = everything[::-1]
         return NotePage(
             note, mentions_of(note, everything), graph_of(oldest_first, note), everything
@@ -86,4 +86,9 @@ class Notebook:
         """Ghi chú của hôm nay. Chưa có thì tạo với ba câu hỏi gợi ý."""
         title = daily_title(self.journal.today())
         known = next((n for n in self.journal.notes() if key(n.title) == title), None)
-        return known or self.journal.write_note(NoteDraft(DAILY, title=title))
+        return known or self.journal.write_note(NoteDraft(_daily(), title=title))
+
+
+def _daily() -> str:
+    asked = (say("Chuyện gì xảy ra:"), say("Ngay trước đó:"), say("Mình nhận ra:"))
+    return "\n\n".join(f"**{question}**" for question in asked)

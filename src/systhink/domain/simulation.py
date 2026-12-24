@@ -31,14 +31,16 @@ class Scenario:
 
     def __post_init__(self) -> None:
         if not 1 <= self.months <= MAX_MONTHS:
-            raise RuleViolationError(f"Số tháng phải từ 1 tới {MAX_MONTHS}.")
+            raise RuleViolationError("Số tháng phải từ 1 tới {most}.", most=MAX_MONTHS)
         money = (self.start, self.income, self.spending, self.later_income or 0, self.transfer)
         if not all(0 <= amount <= MAX_MONEY for amount in money):
             raise RuleViolationError("Số tiền không được âm hoặc quá lớn.")
         if not 0 <= self.drift <= 100:  # noqa: PLR2004
             raise RuleViolationError("Mức chi tiêu đuổi theo phải từ 0 tới 100 phần trăm.")
         if not 0 <= self.interest <= MAX_INTEREST:
-            raise RuleViolationError(f"Lãi phải từ 0 tới {MAX_INTEREST} phần trăm mỗi năm.")
+            raise RuleViolationError(
+                "Lãi phải từ 0 tới {most} phần trăm mỗi năm.", most=MAX_INTEREST
+            )
         if min(self.later_from, self.transfer_from) < 1:
             raise RuleViolationError("Tháng bắt đầu phải từ 1 trở đi.")
 

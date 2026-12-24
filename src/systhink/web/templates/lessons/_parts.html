@@ -10,5 +10,5 @@
   <figcaption>{{ caption }}</figcaption>
 </figure>
 {% endmacro %}
-{% macro rule() %}<p class="hint"><strong>Quy tắc.</strong> {{ caller() }}</p>{% endmacro %}
-{% macro in_app() %}<p><strong>Trong app.</strong> {{ caller() }}</p>{% endmacro %}
+{% macro rule() %}<p class="hint"><strong>{{ _("Quy tắc.") }}</strong> {{ caller() }}</p>{% endmacro %}
+{% macro in_app() %}<p><strong>{{ _("Trong app.") }}</strong> {{ caller() }}</p>{% endmacro %}

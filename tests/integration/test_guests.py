@@ -230,6 +230,6 @@ def test_place_names() -> None:
     place = Place("sin1", "us-east-1")
     assert (place.app_name, place.database_name) == (
         "Singapore (sin1)",
-        "Washington, Mỹ (us-east-1)",
+        "Washington (us-east-1)",
     )
     assert Place("moi1").app_name == "moi1"

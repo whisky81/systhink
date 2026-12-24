@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Chờ duyệt · systhink{% endblock %}
+{% block title %}{{ _("Chờ duyệt") }} · systhink{% endblock %}
 {% block nav %}{% endblock %}
+{% block side %}{% endblock %}
 {% block hero %}
 <section class="hero"><anime-hero>{% include "_scene.html" %}</anime-hero></section>
 {% endblock %}
 {% block main %}
-<h1>Đã xác nhận email, chờ duyệt</h1>
-<p>Chủ app sẽ xem yêu cầu của bạn. Khi được duyệt, bạn nhận một email báo tin, rồi đăng nhập lại ở đây.</p>
-<p><a class="button" href="/login">Về trang đăng nhập</a></p>
+<h1>{{ _("Đã xác nhận email, chờ duyệt") }}</h1>
+<p>{{ _("Chủ app sẽ xem yêu cầu của bạn. Khi được duyệt, bạn nhận một email báo tin, rồi đăng nhập lại ở đây.") }}</p>
+<p><a class="button" href="/login">{{ _("Về trang đăng nhập") }}</a></p>
 {% endblock %}

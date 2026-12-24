@@ -10,6 +10,8 @@ Trang Mô phỏng vẽ mức nước theo tháng, có và không có một thay 
 
 Trang Bài học có 17 bài đầy đủ, mỗi bài có hình tự vẽ và một hình kéo thử được. Ai cũng đọc được bài học và chạy mô phỏng mà không cần đăng nhập.
 
+App nói 9 thứ tiếng: Việt, Anh, Trung (chữ giản thể), Đức, Tây Ban Nha, Pháp, Bồ Đào Nha, Nhật và Hàn. Nút hình quả địa cầu đổi tiếng bất cứ lúc nào. Người mở lần đầu thấy tiếng của nước họ đang ở, hoặc tiếng của trình duyệt khi không biết nước ([cách chọn](docs/vercel.md#app-chọn-ngôn-ngữ-nào)).
+
 ## Chạy
 
 ```sh
@@ -43,12 +45,12 @@ Cần [uv](https://docs.astral.sh/uv/) và Docker. Lớp fuzz cần Linux x86_64
 
 | Lớp | Chặn cái gì |
 | --- | --- |
-| static | Sai kiểu, sai định dạng, `domain` import thứ không được phép |
+| static | Sai kiểu, sai định dạng, `domain` import thứ không được phép, câu chưa dịch đủ 8 thứ tiếng |
 | unit | Sai luật trong `domain`, nhánh không có test |
 | integration | Sai SQL, migration lệch với code, route sai |
 | postgres | Chạy đúng trên SQLite nhưng hỏng trên Postgres |
 | fuzz | Request lạ làm app lỗi 500 hoặc trả về thứ không có trong mô tả API, chuỗi thao tác lách luật, file nhập hỏng, ghi chú chèn được script |
-| e2e | Image không chạy được, trang hỏng trên trình duyệt thật, chữ trong hình bài học tràn hoặc đè lên nhau, bản máy chủ (Caddy, HTTPS, đăng nhập) hỏng, không khôi phục được trên máy sạch |
+| e2e | Image không chạy được, trang hỏng trên trình duyệt thật, chữ trong hình bài học tràn hoặc đè lên nhau, bản dịch dài hơn màn hình điện thoại, bản máy chủ (Caddy, HTTPS, đăng nhập) hỏng, không khôi phục được trên máy sạch |
 
 Quy tắc của gate: cùng một commit thì luôn cùng kết quả. Vì vậy không có retry, và fuzz dừng theo số ca chứ không theo thời gian. Việc phụ thuộc vào ngày hoặc may rủi (seed mới, mutation test, quét lỗ hổng) nằm ở `scripts/nightly.sh`.
 
@@ -58,6 +60,18 @@ Quy tắc của gate: cùng một commit thì luôn cùng kết quả. Vì vậy
 Hệ thống và cảnh mở đầu có bản 3D bằng Three.js, nằm chồng lên bản phẳng. Python tính mọi vị trí, JavaScript chỉ vẽ lại. Bầu trời ghi chú vẽ bằng canvas (`static/sky.js`), và mỗi ngôi sao là một liên kết thật nên bàn phím và trình đọc màn hình vẫn dùng được. Máy không có WebGL hoặc bật giảm chuyển động thì dùng bản phẳng. File Three.js đã đóng gói sẵn trong repo (`scripts/vendor_three.sh`), nên Docker và CI không cần Node.
 
 Khi luồng ban đêm tìm ra lỗi: viết ca đó thành test cố định trước, rồi mới sửa code.
+
+## Chữ và bản dịch
+
+Câu gốc viết bằng tiếng Việt, ngay tại chỗ dùng: `_("…")` trong trang, `say("…")` trong Python, `t("…")` trong JavaScript. Bản dịch nằm ở `src/systhink/words/` và `src/systhink/web/static/words/`, mỗi thứ tiếng một file JSON. Thêm hoặc sửa một câu mà quên dịch thì lớp static đỏ.
+
+```sh
+uv run python scripts/words.py check           # câu nào thiếu, câu nào thừa
+uv run python scripts/words.py todo de         # những câu tiếng Đức còn thiếu, mỗi câu một số
+uv run python scripts/words.py fill de FILE    # ghi vào, mỗi dòng là "số|câu dịch"
+```
+
+Các bản dịch do AI viết và chưa có người bản ngữ rà lại.
 
 ## Cấu trúc
 

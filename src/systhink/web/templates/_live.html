@@ -1,9 +1,8 @@
-{% set people = online | length %}
 <div class="now-row">
-  <p class="now"><strong>{{ people }}</strong> người dùng</p>
-  <p class="now guest"><strong>{{ guests }}</strong> khách chưa đăng nhập</p>
+  <p class="now">{{ _("<strong>{n}</strong> người dùng", n=online | length) }}</p>
+  <p class="now guest">{{ _("<strong>{n}</strong> khách chưa đăng nhập", n=guests) }}</p>
 </div>
 <ul class="chips">
-  {% for one in online %}<li class="tag">{{ one.email }}{% if one.is_owner %} (bạn){% endif %}{% if one.devices > 1 %}, {{ one.devices }} thiết bị{% endif %}</li>{% endfor %}
+  {% for one in online %}<li class="tag">{{ one.email }}{% if one.is_owner %} {{ _("(bạn)") }}{% endif %}{% if one.devices > 1 %}, {{ _("{n} thiết bị", n=one.devices) }}{% endif %}</li>{% endfor %}
 </ul>
-<p class="meta">Đang mở app, cập nhật lúc {{ now | gio }}. Ai vừa đóng app còn được tính thêm khoảng một phút. Khách được đếm bằng chữ ký đổi mỗi ngày, không dùng cookie và không lưu địa chỉ mạng.</p>
+<p class="meta">{{ _("Đang mở app, cập nhật lúc {time}. Ai vừa đóng app còn được tính thêm khoảng một phút. Khách được đếm bằng chữ ký đổi mỗi ngày, không dùng cookie và không lưu địa chỉ mạng.", time=now | gio) }}</p>

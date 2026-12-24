@@ -9,10 +9,10 @@ from urllib.parse import urlsplit
 # https://vercel.com/docs/regions
 REGIONS = (
     ("sin1", "ap-southeast-1", "Singapore"),
-    ("iad1", "us-east-1", "Washington, Mỹ"),
-    ("cle1", "us-east-2", "Cleveland, Mỹ"),
-    ("sfo1", "us-west-1", "San Francisco, Mỹ"),
-    ("pdx1", "us-west-2", "Portland, Mỹ"),
+    ("iad1", "us-east-1", "Washington"),
+    ("cle1", "us-east-2", "Cleveland"),
+    ("sfo1", "us-west-1", "San Francisco"),
+    ("pdx1", "us-west-2", "Portland"),
     ("hnd1", "ap-northeast-1", "Tokyo"),
     ("kix1", "ap-northeast-3", "Osaka"),
     ("icn1", "ap-northeast-2", "Seoul"),

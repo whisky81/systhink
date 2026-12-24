@@ -1,16 +1,16 @@
 {% import "lessons/_parts.html" as p %}
-<p>Trong mỗi hệ thống có vài chỗ mà nhích một chút thì mọi thứ dịch theo. Chúng gọi là <strong>điểm đòn bẩy</strong>. Điều khó chịu là chúng hiếm khi nằm ở nơi vấn đề lộ ra, nên công sức thường đổ vào chỗ khác.</p>
-{% call p.figure(206, "Bập bênh có trụ nằm gần đầu bên phải. Một lực đẩy nhẹ ở đầu dài bên trái nâng được khối kết quả lớn ở đầu ngắn bên phải.", "Sức vẫn vậy. Khác ở chỗ đặt điểm tựa.", "lever") %}
+<p>{{ _("Trong mỗi hệ thống có vài chỗ mà nhích một chút thì mọi thứ dịch theo. Chúng gọi là <strong>điểm đòn bẩy</strong>. Điều khó chịu là chúng hiếm khi nằm ở nơi vấn đề lộ ra, nên công sức thường đổ vào chỗ khác.") }}</p>
+{% call p.figure(206, _("Bập bênh có trụ nằm gần đầu bên phải. Một lực đẩy nhẹ ở đầu dài bên trái nâng được khối kết quả lớn ở đầu ngắn bên phải."), _("Sức vẫn vậy. Khác ở chỗ đặt điểm tựa."), "lever") %}
 <path class="axis" d="M16 176H344"/>
 <path class="o f-go" data-p="pivot" d="M246 102L222 176H270z"/><path class="plank" data-p="plank" d="M36 146.2L324 82.8"/><rect class="o f-hint" data-p="load" x="270" y="33.8" width="54" height="50" rx="6" transform="rotate(-12.4 297 88.8)"/>
 <path data-p="push" class="way" d="M58 95.4V131.4"/>
-<text data-p="pushname" x="58" y="83.4">Đẩy nhẹ</text><text data-p="loadname" x="297" y="19">Kết quả lớn</text><text class="s" data-p="pivotname" x="246" y="192">điểm tựa</text>
+<text data-p="pushname" x="58" y="83.4">{{ _("Đẩy nhẹ") }}</text><text data-p="loadname" x="297" y="19">{{ _("Kết quả lớn") }}</text><text class="s" data-p="pivotname" x="246" y="192">{{ _("điểm tựa") }}</text>
 {% endcall %}
-<h2>Hai cách để dành tiền</h2>
-<p>Cách một: tối nào cũng tự nhắc mình tiêu ít đi. Mỗi ngày một trận, và chỉ cần thua vài trận là xong. Cách hai: bỏ ra năm phút đặt lệnh tự chuyển tiền vào ngày nhận lương. Từ tháng sau nó tự chạy, kể cả tháng bạn quên, bận hay buồn.</p>
-<p>Tổng công sức của cách hai nhỏ hơn hẳn, và kết quả lớn hơn. Một điểm đòn bẩy tốt trông như vậy: làm một lần, rồi nó làm tiếp thay bạn.</p>
-<h2>Lùi lại một bước so với chỗ đau</h2>
-<p>Vấn đề lộ ra ở đuôi, đòn bẩy nằm ở đầu. Mã lỗi cứ lên production thì sửa từng lỗi là làm việc ở đuôi, còn thêm một bộ kiểm tra tự chạy trước khi gộp mã là làm việc ở đầu. Sáng nào cũng dậy muộn thì chỗ đáng sửa là giờ đi ngủ, không phải chuông báo thức.</p>
-<p>Đòn bẩy cũng có mặt trái. Chỗ nào nhích nhẹ mà đổi nhiều thì nhích sai cũng hỏng nhiều. Hãy thử ở mức nhỏ trước.</p>
-{% call p.rule() %}Trước khi bỏ công mỗi ngày, tìm một thay đổi chỉ cần làm một lần mà sau đó tự chạy tiếp.{% endcall %}
-{% call p.in_app() %}Khi tạo thay đổi có ô “làm một lần rồi nó tự chạy tiếp”. Trên bản đồ, app xếp hạng những mục có nhiều mũi tên đi ra và nằm trong nhiều vòng lặp.{% endcall %}
+<h2>{{ _("Hai cách để dành tiền") }}</h2>
+<p>{{ _("Cách một: tối nào cũng tự nhắc mình tiêu ít đi. Mỗi ngày một trận, và chỉ cần thua vài trận là xong. Cách hai: bỏ ra năm phút đặt lệnh tự chuyển tiền vào ngày nhận lương. Từ tháng sau nó tự chạy, kể cả tháng bạn quên, bận hay buồn.") }}</p>
+<p>{{ _("Tổng công sức của cách hai nhỏ hơn hẳn, và kết quả lớn hơn. Một điểm đòn bẩy tốt trông như vậy: làm một lần, rồi nó làm tiếp thay bạn.") }}</p>
+<h2>{{ _("Lùi lại một bước so với chỗ đau") }}</h2>
+<p>{{ _("Vấn đề lộ ra ở đuôi, đòn bẩy nằm ở đầu. Mã lỗi cứ lên production thì sửa từng lỗi là làm việc ở đuôi, còn thêm một bộ kiểm tra tự chạy trước khi gộp mã là làm việc ở đầu. Sáng nào cũng dậy muộn thì chỗ đáng sửa là giờ đi ngủ, không phải chuông báo thức.") }}</p>
+<p>{{ _("Đòn bẩy cũng có mặt trái. Chỗ nào nhích nhẹ mà đổi nhiều thì nhích sai cũng hỏng nhiều. Hãy thử ở mức nhỏ trước.") }}</p>
+{% call p.rule() %}{{ _("Trước khi bỏ công mỗi ngày, tìm một thay đổi chỉ cần làm một lần mà sau đó tự chạy tiếp.") }}{% endcall %}
+{% call p.in_app() %}{{ _("Khi tạo thay đổi có ô “làm một lần rồi nó tự chạy tiếp”. Ở mỗi hệ thống, app xếp hạng những mục có nhiều mũi tên đi ra và nằm trong nhiều vòng lặp.") }}{% endcall %}

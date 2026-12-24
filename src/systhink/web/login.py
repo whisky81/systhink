@@ -18,6 +18,7 @@ from systhink.services.access import (
     Person,
     WaitingError,
 )
+from systhink.words import say, tell
 
 COOKIE = "systhink_session"
 # Giữ mã số của lần xin mã. Mã trong thư chỉ dùng được trên trình duyệt đã xin nó.
@@ -31,9 +32,10 @@ SYSTEMS = (
     ("Mac OS", "Mac"),
     ("Linux", "Linux"),
 )
+
 # Chỉ những địa chỉ trong hai danh sách này mở được khi chưa đăng nhập, ghi đủ từng địa chỉ. Mọi
 # trang thêm sau này tự động bị khóa.
-OPEN_PATHS = {"/login", "/login/code", "/login/waiting", "/healthz"}
+OPEN_PATHS = {"/login", "/login/code", "/login/waiting", "/language", "/healthz"}
 OPEN_FOLDER = "/static/"
 # Khách đọc được, còn người đã đăng nhập thì thấy thêm phần của mình.
 GUEST_PATHS = {"/", "/here", "/simulate", "/lessons", *(f"/lessons/{n}" for n in LESSONS)}
@@ -80,10 +82,10 @@ def device_of(request: Request) -> str:
     """Chỉ ghép từ những chữ có sẵn ở trên, không lưu nguyên văn thứ trình duyệt gửi."""
     agent = request.headers.get("user-agent", "")
     browser = next((name for mark, name in BROWSERS if mark in agent), None)
-    if browser is None:
-        browser = "Safari" if "Safari" in agent else "Trình duyệt khác"
-    system = next((name for mark, name in SYSTEMS if mark in agent), "máy không rõ")
-    return f"{browser} trên {system}"
+    if browser is None and "Safari" in agent:
+        browser = "Safari"
+    system = next((name for mark, name in SYSTEMS if mark in agent), None)
+    return ", ".join(filter(None, (browser, system)))
 
 
 def network_of(request: Request, ip_header: str | None) -> str:
@@ -101,7 +103,7 @@ def network_of(request: Request, ip_header: str | None) -> str:
 
 def turn_away(request: Request) -> Response:
     if request.url.path.startswith("/api/"):
-        return JSONResponse({"detail": "Chưa đăng nhập."}, 401)
+        return JSONResponse({"detail": say("Chưa đăng nhập.")}, 401)
     return RedirectResponse("/login", status_code=303)
 
 
@@ -154,9 +156,9 @@ def make_login(
         try:
             request_id = access.request_code(email, network_of(request, ip_header))
         except RuleViolationError as reason:
-            return show(request, "login.html", 409, error=str(reason), **typed)
+            return show(request, "login.html", 409, error=tell(reason), **typed)
         except MailError as reason:
-            return show(request, "login.html", 502, error=str(reason), **typed)
+            return show(request, "login.html", 502, error=tell(reason), **typed)
         back = f"?lesson={typed['lesson']}" if typed["lesson"] else ""
         response = RedirectResponse(f"/login/code{back}", status_code=303)
         remember(response, asked_cookie, request_id, CODE_LIFE.total_seconds())
@@ -181,7 +183,7 @@ def make_login(
             forget(response, asked_cookie)
             return response
         if session is None:
-            values = {"error": "Mã không đúng hoặc đã hết hạn.", "lesson": lesson}
+            values = {"error": say("Mã không đúng hoặc đã hết hạn."), "lesson": lesson}
             return show(request, "code.html", 401, **values)
         goto = f"/lessons/{lesson}#ghi-chu" if lesson else "/"
         response = RedirectResponse(goto, status_code=303)

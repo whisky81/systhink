@@ -133,7 +133,7 @@ def test_map_page(client: TestClient) -> None:
     savings = client.get(f"/api{url}").json()["system"]["nodes"][0]["id"]
     # Tên trùng: hiện lý do, giữ nguyên trang bản đồ.
     again = client.post(f"{url}/nodes", data={"name": "tiết kiệm"})
-    assert (again.status_code, "Bản đồ đã có mục" in again.text) == (409, True)
+    assert (again.status_code, "Hệ thống này đã có mục “Tiết kiệm”" in again.text) == (409, True)
     form = {"name": "Nợ", "relation": "less", "other_id": savings}
     assert "Chưa có đường nào quay về" in client.post(f"{url}/ties", data=form).text
     # Trái luật thì ô đang gõ còn nguyên, ở đúng câu hỏi đó.

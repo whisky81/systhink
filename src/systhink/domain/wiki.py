@@ -56,7 +56,9 @@ def clean_note_title(raw: str) -> str:
         return ""
     title = clean_title(raw)
     if set(title) & set(RESERVED):
-        raise RuleViolationError(f"Tên ghi chú không dùng được các ký tự {' '.join(RESERVED)}")
+        raise RuleViolationError(
+            "Tên ghi chú không dùng được các ký tự {signs}", signs=" ".join(RESERVED)
+        )
     return title
 
 
@@ -86,7 +88,7 @@ def name_of(note: Note) -> str:
     if note.title:
         return note.title
     line = re.sub(r"[#>*_`~\[\]|-]+", " ", note.body.partition("\n")[0])
-    short = " ".join(line.split()) or "Chưa đặt tên"
+    short = " ".join(line.split()) or "…"
     return short if len(short) <= SHORT else f"{short[: SHORT - 1]}…"
 
 

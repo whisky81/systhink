@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="vi">
+<html lang="{{ LANGUAGES[language()].tag }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}systhink{% endblock %}</title>
-  <link rel="preload" href="/static/fonts/vietnamese-800.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/app.css">
+  <link rel="preload" href="{{ STATIC }}/fonts/{{ "vietnamese" if language() == "vi" else "latin" }}-800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="{{ STATIC }}/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ STATIC }}/app.css">
   {# historyCacheSize 0: mặc định HTMX chép trang vào bộ nhớ trình duyệt, và nó còn đó sau khi đăng xuất. #}
   <meta name="htmx-config" content='{"historyCacheSize":0,"includeIndicatorStyles":false,"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":".*","swap":true}]}'>
-  <script src="/static/htmx-2.0.11.min.js" defer></script>
-  {% for name in ["notes", "3d/main", "sky", "toys"] %}<script src="/static/{{ name }}.js" type="module"></script>
+  <script src="{{ STATIC }}/htmx-2.0.11.min.js" defer></script>
+  {% for name in ["notes", "3d/main", "sky", "toys"] %}<script src="{{ STATIC }}/{{ name }}.js" type="module"></script>
   {% endfor %}
-  {% if request.state.person or is_guest() %}<script src="/static/presence.js" type="module"></script>{% endif %}
+  {% if request.state.person or is_guest() %}<script src="{{ STATIC }}/presence.js" type="module"></script>{% endif %}
 </head>
 {# Bấm sang trang khác khi trang trước chưa tải xong thì bỏ lần tải trước, như trình duyệt vẫn làm. Nếu không,
    câu trả lời tới muộn sẽ đè lên trang người dùng vừa mở. #}
@@ -21,7 +21,7 @@
   {% macro page_link(href, name, own) %}<a href="{{ href }}" {% if tab == own %}aria-current="page"{% endif %}>{{ name }}</a>{% endmacro %}
   <header class="top">
     <a class="brand" href="/">systhink</a>
-    {% block nav %}{% set person = request.state.person %}
+    {% block nav %}
     <nav aria-label="{{ _("Trang chính") }}">
       {% if is_guest() %}
       {{ page_link("/lessons", _("Bài học"), "lessons") }}
@@ -33,7 +33,9 @@
       {{ page_link("/lessons", _("Bài học"), "lessons") }}
       {% endif %}
     </nav>
+    {% endblock %}
     <div class="side">
+      {% block side %}{% set person = request.state.person %}
       {% if is_guest() %}
       <a class="pill" href="/login">{{ _("Đăng nhập") }}</a>
       {% else %}
@@ -46,9 +48,24 @@
       {% set mine = _("Tài khoản") if person else _("Dữ liệu") %}
       <a class="round" href="{{ "/account" if person else "/data" }}" aria-label="{{ mine }}" title="{{ mine }}" {% if tab == "data" %}aria-current="page"{% endif %}>{% call icon() %}<circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.800 3.900-7 8-7s7.400 2.200 8 7"/>{% endcall %}</a>
       {% endif %}
+      {% endblock %}
+      <button type="button" class="round" popovertarget="ngon-ngu" aria-label="{{ _("Ngôn ngữ") }}" title="{{ _("Ngôn ngữ") }}">{% call icon() %}<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.500 3 3.500 15 0 18M12 3c-3.500 3-3.500 15 0 18"/>{% endcall %}</button>
     </div>
-    {% endblock %}
   </header>
+  {# Đổi ngôn ngữ thì tải lại cả trang, vì chữ của JavaScript nạp theo thuộc tính lang. #}
+  {% set here = request.url.path if request.method == "GET" else "/" %}
+  <form id="ngon-ngu" class="tongues" popover method="post" action="/language" hx-boost="false">
+    <input type="hidden" name="back" value="{{ here }}">
+    {% for code, one in LANGUAGES.items() %}<button class="quiet" name="language" value="{{ code }}" lang="{{ one.tag }}" {% if code == language() %}aria-current="true"{% endif %}>{{ one.name }}</button>{% endfor %}
+  </form>
+  {% if request.state.offer %}{% set other = LANGUAGES[request.state.offer] %}
+  <form class="offer" method="post" action="/language" hx-boost="false">
+    <input type="hidden" name="back" value="{{ here }}">
+    <span lang="{{ other.tag }}">{{ asked_in(request.state.offer) }}</span>
+    <button name="language" value="{{ request.state.offer }}" lang="{{ other.tag }}">{{ other.name }}</button>
+    <button class="link" name="language" value="{{ language() }}">{{ LANGUAGES[language()].name }}</button>
+  </form>
+  {% endif %}
   {% block hero %}{% endblock %}
   {% block wide %}{% endblock %}
   <main>

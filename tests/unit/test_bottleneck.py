@@ -20,7 +20,7 @@ def test_parse_steps() -> None:
 def test_unreadable_steps(line: str) -> None:
     with pytest.raises(RuleViolationError) as error:
         parse_steps(line)
-    assert str(error.value) == f"Không đọc được “{line}”. Hãy viết như: Bếp nướng 15."
+    assert str(error.value) == f"Không đọc được “{line}”. Hãy viết như: Nướng 15."
 
 
 def test_step_limits() -> None:

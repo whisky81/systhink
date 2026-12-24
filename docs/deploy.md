@@ -1,6 +1,6 @@
 # Đưa lên máy chủ
 
-Cách nhận người mới và mức an toàn của đăng nhập nằm ở [vercel.md](vercel.md#4-đăng-nhập-và-thêm-người). Muốn dùng Vercel thì xem [vercel.md](vercel.md). Trang này dành cho máy ảo của riêng bạn.
+Cách nhận người mới và mức an toàn của đăng nhập nằm ở [vercel.md](vercel.md#5-người-dùng-và-trang-quản-trị). Muốn dùng Vercel thì xem [vercel.md](vercel.md). Trang này dành cho máy ảo của riêng bạn.
 
 Một máy ảo Linux nhỏ là đủ: app, Caddy và job sao lưu chạy bằng Docker Compose.
 
@@ -27,6 +27,8 @@ docker compose up -d --build --wait    # xong khi cả ba service đều healthy
 ```
 
 Mở `https://tên-miền`. Lần đầu, Caddy cần khoảng nửa phút để xin chứng chỉ.
+
+App ở đây chọn tiếng theo trình duyệt, vì máy ảo không biết khách ở nước nào. Ai cũng đổi được bằng nút quả địa cầu.
 
 Mang dữ liệu từ máy cá nhân lên: ở trang Dữ liệu của máy cá nhân, tải JSON, rồi nhập vào app trên máy chủ khi nó còn trống.
 

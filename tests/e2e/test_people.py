@@ -47,7 +47,10 @@ def visit(browser: Browser, address: str) -> Iterator[Callable[[], Page]]:
 
     def open_app() -> Page:
         context = browser.new_context(
-            base_url=address, viewport={"width": 390, "height": 780}, reduced_motion="reduce"
+            base_url=address,
+            viewport={"width": 390, "height": 780},
+            reduced_motion="reduce",
+            locale="vi-VN",
         )
         contexts.append(context)
         page = context.new_page()

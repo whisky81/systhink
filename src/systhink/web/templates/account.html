@@ -1,30 +1,35 @@
 {% extends "base.html" %}{% set tab = "data" %}
-{% block title %}Tài khoản · systhink{% endblock %}
+{% block title %}{{ _("Tài khoản") }} · systhink{% endblock %}
 {% block main %}
-<h1>Tài khoản</h1>
+<h1>{{ _("Tài khoản") }}</h1>
 <p>{{ person.email }}</p>
-{% if person.is_owner %}<p><a class="button" href="/admin">Quản trị</a></p>{% endif %}
+{% if person.is_owner %}<p><a class="button" href="/admin">{{ _("Quản trị") }}</a></p>{% endif %}
 <section>
-  <h2>Thiết bị đang đăng nhập</h2>
-  <p>Thấy thiết bị lạ thì đăng xuất mọi thiết bị, rồi đổi mật khẩu email của bạn. Ai đọc được hộp thư của bạn thì vào được đây.</p>
+  <h2>{{ _("Thiết bị đang đăng nhập") }}</h2>
+  <p>{{ _("Thấy thiết bị lạ thì đăng xuất mọi thiết bị, rồi đổi mật khẩu email của bạn. Ai đọc được hộp thư của bạn thì vào được đây.") }}</p>
   <ul class="uses">
     {% for item in sessions %}
-    <li><span>{{ item.device }}{% if item.id == person.session_id %} (máy này){% endif %}<br><span class="meta">Từ {{ item.started_at | luc }}</span></span>
-      {% if item.id != person.session_id %}<form method="post" action="/account/sessions/{{ item.id }}/end"><button class="link">Đăng xuất</button></form>{% endif %}</li>
+    <li><span>{{ item.device or _("Thiết bị không rõ") }}{% if item.id == person.session_id %} {{ _("(máy này)") }}{% endif %}<br><span class="meta">{{ _("Từ {when}", when=item.started_at | luc) }}</span></span>
+      {% if item.id != person.session_id %}<form method="post" action="/account/sessions/{{ item.id }}/end"><button class="link">{{ _("Đăng xuất") }}</button></form>{% endif %}</li>
     {% endfor %}
   </ul>
   <div class="row" hx-boost="false">
-    <form method="post" action="/logout"><button>Đăng xuất máy này</button></form>
-    <form method="post" action="/account/sessions/end"><button class="quiet">Đăng xuất mọi thiết bị</button></form>
+    <form method="post" action="/logout"><button>{{ _("Đăng xuất máy này") }}</button></form>
+    <form method="post" action="/account/sessions/end"><button class="quiet">{{ _("Đăng xuất mọi thiết bị") }}</button></form>
   </div>
+</section>
+<section>
+  <h2>{{ _("Dữ liệu") }}</h2>
+  <p>{{ _("Tải mọi thứ về máy, hoặc đem ghi chú từ Obsidian vào đây.") }}</p>
+  <p><a class="button quiet" href="/data">{{ _("Tải về hoặc nhập vào") }}</a></p>
 </section>
 {% if not person.is_owner %}
 <details {% if error %}open{% endif %}>
-  <summary>Xóa tài khoản</summary>
+  <summary>{{ _("Xóa tài khoản") }}</summary>
   <form class="card" method="post" action="/account/delete" hx-boost="false">
-    <p>Xóa mọi vấn đề, bản đồ và ghi chú của bạn, và <strong>không lấy lại được</strong>. Muốn giữ một bản thì <a href="/data">tải dữ liệu về</a> trước.</p>
-    <label>Gõ {{ person.email }} để xác nhận <input type="email" name="email" maxlength="254" autocomplete="off" required></label>
-    <button class="quiet hot">Xóa vĩnh viễn</button>
+    <p>{{ _('Xóa mọi vấn đề, hệ thống và ghi chú của bạn, và <strong>không lấy lại được</strong>. Muốn giữ một bản thì <a href="/data">tải dữ liệu về</a> trước.') }}</p>
+    <label>{{ _("Gõ {email} để xác nhận", email=person.email) }} <input type="email" name="email" maxlength="254" autocomplete="off" required></label>
+    <button class="quiet hot">{{ _("Xóa vĩnh viễn") }}</button>
   </form>
 </details>
 {% endif %}

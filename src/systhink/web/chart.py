@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from systhink.domain.simulation import Comparison
+from systhink.words import number, say
 
 WIDTH, HEIGHT = 720, 300
 LEFT, RIGHT, TOP, BOTTOM = 84, 20, 16, 34
@@ -43,15 +44,13 @@ class Chart:
         return " ".join(f"{m.x},{m.y_changed}" for m in self.months)
 
 
-def money(amount: int) -> str:
-    return f"{amount:,}".replace(",", ".").replace("-", "−")
-
-
 def short(amount: int) -> str:
-    for size, unit in ((10**9, " tỷ"), (10**6, " tr"), (10**3, " k")):
-        if abs(amount) >= size and abs(amount) >= 10_000:  # noqa: PLR2004
-            return f"{amount / size:g}".replace(".", ",").replace("-", "−") + unit
-    return money(amount)
+    units = (
+        (10**9, say("{amount} tỷ", amount=amount / 10**9)),
+        (10**6, say("{amount} tr", amount=amount / 10**6)),
+        (10**4, say("{amount} k", amount=amount / 10**3)),
+    )
+    return next((label for size, label in units if abs(amount) >= size), number(amount))
 
 
 def step_for(span: int, most: int = 5) -> int:

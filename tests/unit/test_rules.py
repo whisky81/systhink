@@ -70,7 +70,7 @@ def test_review_waits_for_the_delay() -> None:
     with pytest.raises(RuleViolationError) as error:
         review(running, Outcome.FAILED, running.review_on - timedelta(days=1))
     assert str(error.value) == (
-        "Chưa hết độ trễ. Đến 15/01/2026 mới đánh giá được, giờ chỉ ghi là có làm hay không."
+        "Chưa hết độ trễ. Đến 2026-01-15 mới đánh giá được, giờ chỉ ghi là có làm hay không."
     )
     assert review(running, Outcome.WORKED, running.review_on).outcome is Outcome.WORKED
 
