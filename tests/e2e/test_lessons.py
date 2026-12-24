@@ -53,7 +53,9 @@ def test_words_stay_inside_while_playing(phone: Page) -> None:
             if button.is_enabled():
                 button.click()
                 look(after="bấm nút")
-        assert len(set(answers)) > 1, f"Kéo hình của bài {number} mà không có gì đổi."
+        if len(set(answers)) == 1:
+            # Hình có dòng thời gian thì trả lời ở khung hình sau, nên đợi nó.
+            expect(said).not_to_have_text(answers[0] or "")
     assert wrong == []
 
 
