@@ -174,6 +174,7 @@ TABLES: Mapping[type[Any], Table] = {
     ),
     Note: _table(
         "note",
+        Column("title", String(200), nullable=False, server_default=""),
         Column("body", Text, nullable=False),
         Column("created_at", UtcDateTime, nullable=False),
         Column("updated_at", UtcDateTime, nullable=False),
@@ -252,13 +253,15 @@ def make_engine(target: Path | str) -> Engine:
         # Kết nối cũ có thể đã bị cắt trong lúc máy chủ serverless ngủ.
         pool_pre_ping=True,
         pool_recycle=240,
+        hide_parameters=True,
         # PgBouncer đổi kết nối giữa các transaction, nên câu lệnh chuẩn bị sẵn sẽ lạc mất.
         connect_args={"prepare_threshold": None},
     )
 
 
 def _sqlite_engine(path: Path) -> Engine:
-    engine = create_engine(f"sqlite:///{path}")
+    # Lỗi SQL mặc định in cả giá trị ra log, tức là in cả ghi chú của người dùng.
+    engine = create_engine(f"sqlite:///{path}", hide_parameters=True)
 
     @event.listens_for(engine, "connect")
     def configure(connection: Any, _record: Any) -> None:

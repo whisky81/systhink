@@ -78,8 +78,9 @@ Mã 8 số gửi qua Gmail, không phải nút "Đăng nhập với Google". App
 | Dò xem ai có tài khoản | Mọi email nhận cùng một câu trả lời |
 | Bắt app gửi thư rác | Mỗi giờ 5 mã cho một email từ một mạng, 15 mã cho một email, 20 mã từ một mạng. Người lạ có tổng 60 mã mỗi ngày, nên không dùng hết hạn mức Gmail của người đã có tài khoản |
 | Đọc trộm database | Mã và phiên chỉ có ở dạng chữ ký. **Nhưng ghi chú thì đọc được**, vì app không mã hóa nội dung |
+| Đọc log máy chủ | Chữ đang tìm, tên thẻ, thu nhập không nằm trên địa chỉ trang, và lỗi database không in giá trị ra log |
 
-Những gì app không chặn được: Gmail của bạn bị chiếm, mật khẩu database bị lộ, tài khoản Vercel hay GitHub bị chiếm. Hãy bật xác minh 2 bước ở cả bốn nơi.
+Những gì app không chặn được: người biết email của chủ app có thể xin mã liên tục từ nhiều mạng để bạn tạm không nhận được mã mới (thiết bị đang đăng nhập vẫn dùng bình thường), Gmail của bạn bị chiếm, mật khẩu database bị lộ, tài khoản Vercel hay GitHub bị chiếm. Hãy bật xác minh 2 bước ở cả bốn nơi.
 
 ## Sao lưu
 

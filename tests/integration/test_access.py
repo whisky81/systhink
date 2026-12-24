@@ -489,6 +489,10 @@ def test_huge_requests_are_refused_before_anyone_reads_them(site: Site) -> None:
     assert client.post("/login", content=pieces).status_code == 413
     for length in (str(MAX_BODY + 1), "nhiều".encode()):
         assert client.post("/login", headers={"content-length": length}).status_code == 413
+    # Khai nhỏ mà gửi nhiều: transfer-encoding thắng, nên con số khai không được tính.
+    pieces = (b"x" * 1_000_000 for _ in range(MAX_BODY // 1_000_000 + 2))
+    both = {"content-length": "5", "transfer-encoding": "chunked"}
+    assert client.post("/login", content=pieces, headers=both).status_code == 413
     email = f"email={OWNER_EMAIL.replace('@', '%40')}".encode()
     form = {"content-type": "application/x-www-form-urlencoded"}
     assert client.post("/login", content=iter([email]), headers=form).status_code == 303

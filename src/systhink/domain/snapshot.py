@@ -14,6 +14,7 @@ from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixUse
 from systhink.domain.system_map import MapLink, MapNode, SystemMap, clean_name
 from systhink.domain.text import InvalidTitleError, clean_text, clean_title
+from systhink.domain.wiki import clean_note_title, key
 
 ID_PATTERN = re.compile(r"[A-Za-z0-9-]{1,36}")
 
@@ -97,6 +98,10 @@ def _verify_text(snapshot: Snapshot) -> None:
         _require(_is_clean(clean_title, problem.title), f"{problem.id} có tên không hợp lệ.")
     for node in snapshot.map_nodes:
         _require(_is_clean(clean_name, node.name), f"{node.id} có tên không hợp lệ.")
+    for note in snapshot.notes:
+        _require(_is_clean(clean_note_title, note.title), f"{note.id} có tên không hợp lệ.")
+    names = Counter(key(note.title) for note in snapshot.notes if note.title)
+    _require(all(n == 1 for n in names.values()), "Có hai ghi chú trùng tên.")
     long_texts = [
         *((p.id, p.purpose) for p in snapshot.problems),
         *((e.id, text) for e in snapshot.events for text in (e.what, e.just_before)),

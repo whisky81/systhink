@@ -17,6 +17,7 @@ from systhink.services.access import OWNER, Access, NotAllowedError
 from systhink.services.journal import Journal
 from systhink.services.lookup import NotFoundError
 from systhink.services.maps import Maps
+from systhink.services.notebook import Notebook
 from systhink.web.admin import make_admin
 from systhink.web.api import make_api
 from systhink.web.limits import BodyLimit
@@ -29,6 +30,7 @@ from systhink.web.login import (
     make_login,
     turn_away,
 )
+from systhink.web.notebook import make_notebook
 from systhink.web.pages import make_pages, make_templates
 
 type Next = Callable[[Request], Awaitable[Response]]
@@ -168,4 +170,5 @@ def create_app(
     maps = Maps(journal.store, journal.ids)
     app.include_router(make_api(journal, maps))
     app.include_router(make_pages(journal, maps, templates))
+    app.include_router(make_notebook(Notebook(journal), templates))
     return app

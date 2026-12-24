@@ -205,7 +205,7 @@ def test_lessons(client: TestClient) -> None:
 
 def test_bottleneck_tool(client: TestClient) -> None:
     kitchen = "Sơ chế 40\nNấu 40\nBếp nướng 15\nBày 40\nBưng 40"
-    page = client.get("/lessons/8", params={"steps": kitchen}).text
+    page = client.post("/lessons/8", data={"steps": kitchen}).text
     assert "Nút thắt: Bếp nướng. Cả quy trình chỉ làm được 15 mỗi giờ." in page
-    assert "Không đọc được" in client.get("/lessons/8", params={"steps": "Bếp"}).text
-    assert "lớn hơn 0" in client.get("/lessons/8", params={"steps": "Bếp 0"}).text
+    assert "Không đọc được" in client.post("/lessons/8", data={"steps": "Bếp"}).text
+    assert "lớn hơn 0" in client.post("/lessons/8", data={"steps": "Bếp 0"}).text

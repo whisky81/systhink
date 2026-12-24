@@ -1,20 +1,36 @@
 {% extends "base.html" %}{% set tab = "notes" %}
 {% import "_parts.html" as parts with context %}
+{% import "_writer.html" as writing with context %}
 {% block title %}Ghi chú · systhink{% endblock %}
 {% block main %}
-<h1>Ghi chú</h1>
+{% set find = note_finder() %}
+<header class="page"><h1>Ghi chú</h1></header>
+<div class="row starts">
+  <form method="post" action="/notes/today"><button>Ghi chú hôm nay</button></form>
+  <a class="button quiet" href="/notes/graph">Đồ thị</a>
+</div>
 <form class="card" method="post" action="/notes">
-  <label>Viết bằng Markdown <textarea name="body" rows="4" maxlength="{{ MAX_NOTE }}" required></textarea></label>
+  <label>Tên <input name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" placeholder="Để trống cũng được"></label>
+  {{ writing.writer() }}
   {{ parts.lesson_select(lesson, "Không gắn bài nào") }}
   <button>Lưu ghi chú</button>
 </form>
-<form class="inline" method="get" action="/notes" role="search">
+<form class="inline" method="post" action="/notes/search" role="search">
   <label>Tìm, gõ không dấu cũng được <input type="search" name="q" maxlength="200" value="{{ q }}"></label>
   {{ parts.lesson_select(lesson, "Mọi bài") }}
   <button class="quiet">Tìm</button>
 </form>
-{% for note in notes %}{{ parts.note_card(note, titles.get(note.problem_id)) }}
+{% if listing.tags %}
+<details class="tags" {% if listing.tag or listing.tags | length <= 12 %}open{% endif %}>
+  <summary>Thẻ ({{ listing.tags | length }})</summary>
+  <p>{% for item in listing.tags %}<a class="hashtag" href="/notes?tag={{ code_of(item.name) }}" {% if item.name == listing.tag %}aria-current="true"{% endif %}>#{{ item.name }} <small>{{ item.count }}</small></a>
+  {% endfor %}</p>
+</details>
+{% endif %}
+{% if listing.tag %}<p>Đang xem thẻ <strong>#{{ listing.tag }}</strong>. <a href="/notes">Xem mọi ghi chú</a></p>{% endif %}
+{% for note in listing.notes %}{{ parts.note_card(note, find, titles.get(note.problem_id)) }}
 {% else %}
-<p>{% if q or lesson %}Không có ghi chú nào khớp.{% else %}Chưa có ghi chú nào.{% endif %}</p>
+<p>{% if q or lesson or filtered %}Không có ghi chú nào khớp.{% else %}Chưa có ghi chú nào.{% endif %}</p>
 {% endfor %}
+{% if listing.total > SHOWN %}<p class="meta">Đang hiện {{ SHOWN }} ghi chú mới nhất trong {{ listing.total }}. Dùng ô tìm để thấy ghi chú khác.</p>{% endif %}
 {% endblock %}

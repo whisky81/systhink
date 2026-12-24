@@ -13,8 +13,10 @@ from systhink.domain.quick_fix import MAX_AMOUNT, QuickFixUse
 from systhink.domain.snapshot import Snapshot
 from systhink.domain.system_map import MAX_NAME, MapLink, MapNode, Relation
 from systhink.domain.text import MAX_TITLE_LENGTH, NOT_BLANK_PATTERN
+from systhink.domain.wiki import Mention
 from systhink.services.journal import ChangePlan, Journal, NoteDraft, ProblemView
 from systhink.services.maps import Maps, MapView
+from systhink.services.notebook import Notebook
 
 MAX_TEXT = 2_000
 MAX_NOTE = 50_000
@@ -29,6 +31,8 @@ def _whole(value: object) -> object:
 Whole = BeforeValidator(_whole)
 Title = Annotated[str, Field(min_length=1, max_length=MAX_TITLE_LENGTH, pattern=NOT_BLANK_PATTERN)]
 Text = Annotated[str, Field(max_length=MAX_TEXT)]
+# Trống nghĩa là chưa đặt tên.
+NoteTitle = Annotated[str, Field(max_length=MAX_TITLE_LENGTH)]
 NoteBody = Annotated[str, Field(min_length=1, max_length=MAX_NOTE, pattern=NOT_BLANK_PATTERN)]
 Lesson = Annotated[int, Field(ge=min(LESSONS), le=max(LESSONS)), Whole]
 DelayDays = Annotated[int, Field(ge=1, le=MAX_DELAY_DAYS), Whole]
@@ -108,11 +112,14 @@ class NoteIn(Body):
     lesson: Lesson | None = None
     problem_id: str | None = None
     intervention_id: str | None = None
+    title: NoteTitle = ""
 
 
 class NoteText(Body):
     body: NoteBody
     lesson: Lesson | None = None
+    # Bỏ qua thì giữ tên cũ. Đổi tên thì mọi liên kết [[tên cũ]] đổi theo.
+    title: NoteTitle | None = None
 
 
 class NodeIn(Body):
@@ -235,7 +242,7 @@ def make_api(journal: Journal, maps: Maps) -> APIRouter:
     @api.post(
         "/notes",
         status_code=201,
-        responses=_leads_to("note_id", "get_note", "rewrite_note", "delete_note"),
+        responses=_leads_to("note_id", "get_note", "rewrite_note", "delete_note", "mentions"),
     )
     def write_note(body: NoteIn) -> Note:
         return journal.write_note(NoteDraft(**body.model_dump()))
@@ -244,9 +251,13 @@ def make_api(journal: Journal, maps: Maps) -> APIRouter:
     def get_note(note_id: str) -> Note:
         return journal.note(note_id)
 
+    @api.get("/notes/{note_id}/mentions")
+    def mentions(note_id: str) -> Sequence[Mention]:
+        return Notebook(journal).page(note_id).mentions
+
     @api.put("/notes/{note_id}")
     def rewrite_note(note_id: str, body: NoteText) -> Note:
-        return journal.rewrite_note(note_id, body.body, body.lesson)
+        return journal.rewrite_note(note_id, body.body, body.lesson, body.title)
 
     @api.delete("/notes/{note_id}", status_code=204)
     def delete_note(note_id: str) -> None:

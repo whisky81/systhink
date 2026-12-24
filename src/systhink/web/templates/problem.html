@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_parts.html" as parts with context %}
+{% import "_writer.html" as writing with context %}
 {% set p = view.problem %}
 {% block title %}{{ p.title }} · systhink{% endblock %}
 {% block main %}
@@ -140,11 +141,11 @@
   <h2>Ghi chú</h2>
   <form class="card" method="post" action="/notes">
     <input type="hidden" name="problem_id" value="{{ p.id }}">
-    <label>Viết bằng Markdown <textarea name="body" rows="4" maxlength="{{ MAX_NOTE }}" required></textarea></label>
+    {{ writing.writer() }}
     {{ parts.lesson_select(None, "Không gắn bài nào") }}
     <button>Lưu ghi chú</button>
   </form>
-  {% for note in view.notes %}{{ parts.note_card(note) }}{% endfor %}
+  {% set find = note_finder() %}{% for note in view.notes %}{{ parts.note_card(note, find) }}{% endfor %}
 </section>
 
 <section>

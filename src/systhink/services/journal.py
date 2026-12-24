@@ -1,6 +1,6 @@
 """Mọi thao tác của người dùng. Mỗi thao tác là một transaction: đọc, áp luật, rồi mới ghi."""
 
-from collections.abc import Sequence
+from collections.abc import Container, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, tzinfo
 
@@ -14,12 +14,14 @@ from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixAlarm, QuickFixUse, check_quick_fix
 from systhink.domain.snapshot import Snapshot, times_of, verify
 from systhink.domain.system_map import MapLink, MapNode
-from systhink.domain.text import clean_text, matches
+from systhink.domain.text import MAX_TITLE_LENGTH, clean_text, matches
+from systhink.domain.wiki import clean_note_title, key, retarget
 from systhink.ports import Clock, Entity, IdGenerator, Store, Transaction
 from systhink.services.lookup import need
 
 EARLIEST = date(1970, 1, 1)
 LATEST_YEAR = 9000
+MAX_SAME_NAME = 1000
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +71,7 @@ class NoteDraft:
     lesson: int | None = None
     problem_id: str | None = None
     intervention_id: str | None = None
+    title: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,20 +212,50 @@ class Journal:
             draft.lesson,
             draft.problem_id,
             draft.intervention_id,
+            clean_note_title(draft.title),
         )
         with self.store.transaction() as tx:
             _check_links(tx, note)
+            _check_title(tx, note)
             tx.add(note)
         return note
 
-    def rewrite_note(self, note_id: str, body: str, lesson: int | None) -> Note:
+    def rewrite_note(
+        self, note_id: str, body: str, lesson: int | None, title: str | None = None
+    ) -> Note:
+        """Đổi tên thì mọi liên kết tới nó đổi theo. title là None thì giữ tên cũ."""
         with self.store.transaction() as tx:
             note = need(tx, Note, note_id)
+            name = note.title if title is None else clean_note_title(title)
             updated = replace(
-                note, body=clean_text(body), lesson=lesson, updated_at=self.clock.now()
+                note,
+                title=name,
+                body=clean_text(body),
+                lesson=lesson,
+                updated_at=self.clock.now(),
             )
+            _check_title(tx, updated)
+            if note.title and name and note.title != name:
+                names = {key(note.title): name}
+                updated = replace(updated, body=retarget(updated.body, names))
+                for other in tx.all(Note):
+                    moved = retarget(other.body, names)
+                    if other.id != note_id and moved != other.body:
+                        tx.replace(replace(other, body=moved))
             tx.replace(updated)
         return updated
+
+    def import_notes(self, drafts: Sequence[NoteDraft]) -> int:
+        """Không ghi đè: trùng tên thì thêm số phía sau. Trả về số ghi chú đã thêm."""
+        now = self.clock.now()
+        with self.store.transaction() as tx:
+            taken = {key(note.title) for note in tx.all(Note) if note.title}
+            for draft in drafts:
+                title = _free_title(clean_note_title(draft.title), taken)
+                taken.add(key(title))
+                body = clean_text(draft.body)
+                tx.add(Note(self.ids.new_id(), body, now, now, draft.lesson, title=title))
+        return len(drafts)
 
     def delete_note(self, note_id: str) -> None:
         with self.store.transaction() as tx:
@@ -237,7 +270,7 @@ class Journal:
             found = [
                 note
                 for note in tx.all(Note)
-                if matches(query, note.body) and lesson in {None, note.lesson}
+                if matches(query, note.title, note.body) and lesson in {None, note.lesson}
             ]
         return found[::-1]
 
@@ -315,6 +348,25 @@ def _check_links(tx: Transaction, note: Note) -> None:
         target = need(tx, Intervention, note.intervention_id)
         if note.problem_id != target.problem_id:
             raise RuleViolationError("Ghi chú và thay đổi phải thuộc cùng một vấn đề.")
+
+
+def _check_title(tx: Transaction, note: Note) -> None:
+    same = (n.id for n in tx.all(Note) if n.title and key(n.title) == key(note.title))
+    if any(id_ != note.id for id_ in same):
+        raise RuleViolationError(f"Đã có ghi chú tên “{note.title}”.")
+
+
+def _free_title(title: str, taken: Container[str]) -> str:
+    if not title:
+        return title
+    names = (
+        title,
+        *(f"{title[: MAX_TITLE_LENGTH - 7].rstrip()} ({n})" for n in range(2, MAX_SAME_NAME)),
+    )
+    free = next((name for name in names if key(name) not in taken), None)
+    if free is None:
+        raise RuleViolationError(f"Có quá nhiều ghi chú tên “{title}”.")
+    return free
 
 
 def _change(intervention: Intervention, checks: Sequence[CheckIn], today: date) -> ChangeView:

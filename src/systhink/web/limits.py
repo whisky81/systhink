@@ -16,14 +16,13 @@ class BodyLimit:
             await self.app(scope, receive, send)
             return
         headers = dict(scope["headers"])
-        declared = headers.get(b"content-length")
-        if declared is not None:
-            # Máy chủ HTTP đã bảo đảm phần thân không dài hơn con số này.
-            too_big = not declared.isdigit() or int(declared) > MAX_BODY
-        elif b"transfer-encoding" in headers:
+        declared = headers.get(b"content-length", b"0")
+        if b"transfer-encoding" in headers:
+            # Có cả hai thì máy chủ HTTP theo transfer-encoding, nên không được tin con số kia.
             receive, too_big = await _read_all(receive)
         else:
-            too_big = False
+            # Máy chủ HTTP đã bảo đảm phần thân không dài hơn con số này.
+            too_big = not declared.isdigit() or int(declared) > MAX_BODY
         if too_big:
             await Response("Nội dung gửi lên quá lớn.", 413)(scope, receive, send)
         else:

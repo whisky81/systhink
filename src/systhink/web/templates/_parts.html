@@ -20,14 +20,15 @@
 </label>
 {% endmacro %}
 
-{% macro note_card(note, title=None) %}
+{% macro note_card(note, find, title=None) %}
 <article class="note">
+  {% if note.title %}<h3><a href="/notes/{{ note.id }}">{{ note.title }}</a></h3>{% endif %}
   <p class="meta">
     {{ note.updated_at | luc }}
     {% if note.lesson %}<a class="tag" href="/lessons/{{ note.lesson }}">Bài {{ note.lesson }}: {{ LESSONS[note.lesson] }}</a>{% endif %}
     {% if title %}<a class="tag" href="/problems/{{ note.problem_id }}">{{ title }}</a>{% endif %}
   </p>
-  <div class="prose">{{ note.body | markdown }}</div>
-  <a href="/notes/{{ note.id }}">Sửa</a>
+  <div class="prose">{{ note.body | markdown(find) }}</div>
+  <p class="row"><a href="/notes/{{ note.id }}">Mở</a> <a href="/notes/{{ note.id }}/edit">Sửa</a></p>
 </article>
 {% endmacro %}

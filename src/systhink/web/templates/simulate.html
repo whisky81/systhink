@@ -49,7 +49,7 @@
   </details>
 </section>
 {% endif %}
-<form class="card" method="get" action="/simulate">
+<form class="card" method="post" action="/simulate">
   <div class="row">
     <label>Đang có <input type="number" name="start" min="0" max="{{ MAX_MONEY }}" value="{{ f.start }}" required></label>
     <label>Thu mỗi tháng <input type="number" name="income" min="0" max="{{ MAX_MONEY }}" value="{{ f.income }}" required></label>

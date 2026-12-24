@@ -8,6 +8,16 @@
   <p class="row"><a class="button" href="/data/systhink.json">Tải JSON</a> <a class="button quiet" href="/data/systhink.md">Tải Markdown để đọc</a></p>
 </section>
 <section class="card">
+  <h2>Obsidian</h2>
+  <p>Mỗi ghi chú là một file Markdown, và liên kết <code>[[…]]</code> dùng được ở cả hai bên.</p>
+  <p hx-boost="false"><a class="button" href="/data/ghi-chu.zip">Tải mọi ghi chú (.zip)</a></p>
+  <form method="post" action="/data/notes" enctype="multipart/form-data" hx-boost="false">
+    <label>Thêm từ file .md hoặc .zip <input type="file" name="files" accept=".md,.zip" multiple required></label>
+    <button class="quiet">Thêm ghi chú</button>
+  </form>
+  <p class="meta">Không ghi đè gì: trùng tên thì ghi chú mới có thêm số phía sau. Ảnh và thư mục không được mang theo.</p>
+</section>
+<section class="card">
   <h2>Nhập</h2>
   {% if empty %}
   <form method="post" action="/data/import" enctype="multipart/form-data" hx-boost="false">
