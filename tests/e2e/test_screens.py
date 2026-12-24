@@ -6,6 +6,7 @@ chín ngôn ngữ, năm cỡ màn hình, hai mươi mốt bộ màu.
 
 import os
 from collections.abc import Callable, Iterator
+from itertools import islice
 from pathlib import Path
 
 import pytest
@@ -93,20 +94,24 @@ def is_readable(name: str, page: Page) -> list[str]:
     return wrong
 
 
-def lessons(page: Page) -> list[str]:
-    wrong = []
+def lessons(page: Page) -> Iterator[str]:
     for number in LESSONS:
         page.goto(f"/lessons/{number}")
-        wrong += fits(f"bài {number}", page)
+        yield from fits(f"bài {number}", page)
         page.set_viewport_size({"width": 320, "height": 900})
-        wrong += [f"bài {number}, {found}" for found in page.evaluate(PLAYS)]
-    return wrong
+        yield from (f"bài {number}, {found}" for found in page.evaluate(PLAYS))
+
+
+def mistakes(visit: Visit, site: Site, part: str) -> Iterator[str]:
+    look = fits if part in CODES else is_readable
+    for name, page in everything(visit, site):
+        yield from look(name, page)
+    if part in CODES:
+        yield from lessons(visit())
 
 
 @pytest.mark.parametrize("part", chosen(os.environ.get("SYSTHINK_SCREENS", "1/1")))
 def test_every_screen_looks_right(visit: Visit, site: Site, part: str) -> None:
-    look = fits if part in CODES else is_readable
-    wrong = [found for name, page in everything(visit, site) for found in look(name, page)]
-    if part in CODES:
-        wrong += lessons(visit())
-    assert not wrong, f"{len(wrong)} chỗ sai:\n" + "\n".join(wrong[:40])
+    # Thấy đủ nhiều chỗ sai thì dừng, khỏi soi tiếp vài phút nữa mới báo.
+    wrong = list(islice(mistakes(visit, site, part), 40))
+    assert not wrong, "\n".join(wrong)

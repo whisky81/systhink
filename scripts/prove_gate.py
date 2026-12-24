@@ -125,8 +125,8 @@ FAULTS = [
         "một người chiếm hết chỗ lưu",
         "integration",
         f"{SRC}/adapters/database.py",
-        "            mine.check_room()\n",
-        "",
+        "mine.check_room()",
+        "pass",
         "test_one_person_cannot_fill_the_disk",
     ),
     Fault(
@@ -353,8 +353,8 @@ FAULTS = [
         "sai thứ tự danh sách",
         "integration",
         f"{SRC}/adapters/database.py",
-        "query.order_by(table.c.seq)",
-        "query.order_by(table.c.seq.desc())",
+        "order_by(whole.c.place, whole.c.seq)",
+        "order_by(whole.c.place, whole.c.seq.desc())",
         "test_list_is_newest_first",
     ),
     Fault(
@@ -771,11 +771,18 @@ def plant_and_run(fault: Fault) -> str | None:
 
 
 def lost_anchors() -> list[str]:
-    return [
-        f"{fault.name}: không còn đúng một chỗ để cấy trong {fault.file}"
-        for fault in FAULTS
-        if (ROOT / fault.file).read_text(encoding="utf-8").count(fault.old) != 1
-    ]
+    lost = []
+    for fault in FAULTS:
+        source = (ROOT / fault.file).read_text(encoding="utf-8")
+        if source.count(fault.old) != 1:
+            lost.append(f"{fault.name}: không còn đúng một chỗ để cấy trong {fault.file}")
+        elif fault.file.endswith(".py"):
+            # Lỗi cấy vào mà file không còn đọc được thì gate đỏ, nhưng chẳng chứng minh điều gì.
+            try:
+                compile(source.replace(fault.old, fault.new), fault.file, "exec")
+            except SyntaxError:
+                lost.append(f"{fault.name}: cấy xong thì {fault.file} không còn là Python")
+    return lost
 
 
 def chosen() -> list[Fault]:
