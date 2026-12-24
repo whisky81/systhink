@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Gate: cùng một commit thì luôn cùng một kết quả. CI và máy bạn chạy đúng file này.
-#   scripts/gate.sh            chạy cả năm lớp
-#   scripts/gate.sh unit       chạy một lớp: static | unit | integration | fuzz | e2e
+#   scripts/gate.sh            chạy cả sáu lớp
+#   scripts/gate.sh unit       chạy một lớp: static | unit | integration | postgres | fuzz | e2e
 #   scripts/gate.sh fuzz:text  chạy một phần của fuzz: requests | sequences | text | markdown | import
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONHASHSEED=0 TZ=UTC LC_ALL=C.UTF-8 SYSTHINK_HYPOTHESIS=gate
+
+POSTGRES_IMAGE=postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
 
 run() { uv run --locked "$@"; }
 
@@ -26,6 +28,30 @@ unit() {
 integration() {
   # Test client của FastAPI cần socket nội bộ của event loop, nên chỉ chặn đường ra ngoài.
   run pytest tests/integration --allow-hosts=127.0.0.1 --allow-unix-socket
+}
+
+# Cùng bộ test của lớp integration và cùng request của lớp fuzz, nhưng trên Postgres như ở Vercel.
+postgres() {
+  local name="systhink-postgres-$$" port status=0
+  docker run -d --name "$name" -e POSTGRES_PASSWORD=gate -p 127.0.0.1::5432 \
+    --tmpfs /var/lib/postgresql "$POSTGRES_IMAGE" -c fsync=off -c max_connections=300 >/dev/null
+  # shellcheck disable=SC2064
+  trap "docker rm -f '$name' >/dev/null" EXIT
+  # -h: lúc khởi tạo, Postgres chạy tạm một bản chỉ nghe ở socket. Bản đó chưa tính là sẵn sàng.
+  timeout 60 bash -c "until docker exec '$name' pg_isready -q -h 127.0.0.1; do sleep 0.3; done"
+  port="$(docker port "$name" 5432/tcp | cut -d: -f2)"
+  export SYSTHINK_TEST_POSTGRES="postgresql://postgres:gate@127.0.0.1:$port/postgres"
+  together postgres_app postgres_requests || status=$?
+  return "$status"
+}
+
+postgres_app() {
+  run pytest tests/integration/test_{access,journal,maps,web,simulate}.py \
+    --allow-hosts=127.0.0.1 --allow-unix-socket
+}
+
+postgres_requests() {
+  run pytest tests/fuzz/test_api.py --allow-hosts=127.0.0.1 --allow-unix-socket
 }
 
 fuzz() {
@@ -102,10 +128,10 @@ e2e() {
   return "$status"
 }
 
-if [[ $# -eq 0 ]]; then set -- static unit integration fuzz e2e; fi
+if [[ $# -eq 0 ]]; then set -- static unit integration postgres fuzz e2e; fi
 for layer in "$@"; do
   case "$layer" in
-    static | unit | integration | fuzz | e2e) ;;
+    static | unit | integration | postgres | fuzz | e2e) ;;
     fuzz:requests | fuzz:sequences | fuzz:text | fuzz:markdown | fuzz:import) ;;
     *) echo "Không có lớp '$layer'." >&2; exit 2 ;;
   esac

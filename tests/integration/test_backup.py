@@ -1,4 +1,3 @@
-import io
 import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -14,9 +13,8 @@ from systhink.adapters.backup import (
     list_backups,
     restore,
 )
-from systhink.services.access import Access
 from systhink.services.journal import Journal, NoteDraft
-from tests.support import FakeClock, build_journal
+from tests.support import build_journal
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 
@@ -131,16 +129,3 @@ def test_a_missed_backup_is_noticed(folder: Path) -> None:
     assert tools.is_due(folder, NOW + timedelta(hours=24), tools.EVERY)
     assert not tools.is_due(folder, NOW + timedelta(hours=25), tools.TOO_OLD)
     assert tools.is_due(folder, NOW + timedelta(hours=26), tools.TOO_OLD)
-
-
-def test_password_command_makes_a_working_hash(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr("sys.stdin", io.StringIO("một mật khẩu dài\n"))
-    assert tools.main(["password"]) == 0
-    name, _, value = capsys.readouterr().out.strip().partition("=")
-    assert name == "SYSTHINK_PASSWORD_HASH"
-    assert "$" not in value
-    assert Access(value, FakeClock()).sign_in("một mật khẩu dài", "x")
-    monkeypatch.setattr("sys.stdin", io.StringIO("ngắn\n"))
-    assert tools.main(["password"]) == 1

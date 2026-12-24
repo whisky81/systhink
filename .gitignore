@@ -13,3 +13,4 @@ data/
 mutants/
 test-results/
 .env
+.vercel/

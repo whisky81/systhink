@@ -1,12 +1,18 @@
 import re
+import runpy
+import sys
 from collections.abc import Iterator
 from hashlib import sha256
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from systhink.domain.quick_fix import MAX_AMOUNT
+from systhink.domain.text import MAX_TITLE_LENGTH
 from systhink.web import main
+from systhink.web.api import MAX_NOTE
 from systhink.web.markdown import render
 from tests.support import ROOT, FakeClock, build_test_app, tracked_engine
 
@@ -348,3 +354,19 @@ def test_real_wiring_keeps_data_between_restarts(
 def test_vendored_scripts_are_unchanged(file: str, expected: str) -> None:
     script = ROOT / "src/systhink/web/static" / file
     assert sha256(script.read_bytes()).hexdigest() == expected
+
+
+def test_the_largest_values_fit(client: TestClient) -> None:
+    """SQLite nhận mọi độ dài. Postgres thì không, nên thử đúng ở giới hạn mà API cho phép."""
+    pid = client.post("/api/problems", json={"title": "ậ" * MAX_TITLE_LENGTH}).json()["id"]
+    use = {"used_on": "2026-01-01", "amount": MAX_AMOUNT}
+    assert client.post(f"/api/problems/{pid}/quick-fixes", json=use).status_code == 201
+    note = client.post("/api/notes", json={"body": "ậ" * MAX_NOTE})
+    assert note.status_code == 201
+    assert client.get("/api/problems/%00").status_code == 404
+
+
+def test_vercel_entry_point(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SYSTHINK_DB", str(tmp_path / "app.db"))
+    monkeypatch.setattr("sys.path", [*sys.path])
+    assert isinstance(runpy.run_path(str(ROOT / "app.py"))["app"], FastAPI)

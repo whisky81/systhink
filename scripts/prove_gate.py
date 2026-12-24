@@ -80,6 +80,38 @@ FAULTS = [
         "test_every_address_is_locked_unless_listed",
     ),
     Fault(
+        "đọc được danh sách của người khác",
+        "integration",
+        f"{SRC}/adapters/database.py",
+        "select(*_columns(kind)).where(table.c.user_id == self._user_id)",
+        "select(*_columns(kind))",
+        "test_nobody_can_reach_the_data_of_another",
+    ),
+    Fault(
+        "mở được một mục của người khác khi biết mã",
+        "integration",
+        f"{SRC}/adapters/database.py",
+        "return table.c.user_id == self._user_id, table.c.id == entity_id",
+        "return (table.c.id == entity_id,)",
+        "test_nobody_can_reach_the_data_of_another",
+    ),
+    Fault(
+        "người thường thêm được người",
+        "integration",
+        f"{SRC}/services/access.py",
+        "    if not actor.is_owner:",
+        "    if not actor.user_id:",
+        "test_only_the_owner_manages_people",
+    ),
+    Fault(
+        "cột số quá nhỏ trên Postgres",
+        "postgres",
+        "migrations/versions/0004_many_users.py",
+        "sa.BigInteger()",
+        "sa.Integer()",
+        "NumericValueOutOfRange",
+    ),
+    Fault(
         "khôi phục cả bản sao lưu hỏng",
         "integration",
         f"{SRC}/adapters/backup.py",
@@ -274,7 +306,7 @@ def plant_and_run(fault: Fault) -> str | None:
 
 
 def main() -> int:
-    faults = [f for f in FAULTS if f.layer != "e2e" or "--no-e2e" not in sys.argv]
+    faults = [f for f in FAULTS if f.layer not in {"e2e", "postgres"} or "--no-e2e" not in sys.argv]
     missed = 0
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
         for fault, problem in zip(faults, pool.map(plant_and_run, faults), strict=True):

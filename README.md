@@ -12,7 +12,7 @@ docker compose up --build
 
 Mở http://127.0.0.1:8000. Dữ liệu nằm trong volume `systhink-data`, không nằm trong repo. Trang Dữ liệu cho tải bản JSON để sao lưu, và nhập lại vào một app đang trống. Ngày "hôm nay" tính theo `SYSTHINK_TZ`, mặc định `Asia/Ho_Chi_Minh`.
 
-Trên máy của bạn, app không đòi đăng nhập và chỉ nghe ở 127.0.0.1. Muốn mở từ điện thoại hoặc nơi khác thì làm theo [docs/deploy.md](docs/deploy.md): có HTTPS và mật khẩu. App từ chối khởi động nếu có tên miền ngoài mà chưa đặt mật khẩu.
+Trên máy của bạn, app không đòi đăng nhập và chỉ nghe ở 127.0.0.1. Muốn mở từ điện thoại hoặc nơi khác thì làm theo [docs/vercel.md](docs/vercel.md) (không phải nuôi máy chủ) hoặc [docs/deploy.md](docs/deploy.md) (máy ảo của bạn). Ở đó, mọi người đăng nhập bằng mã gửi qua email, mỗi người có dữ liệu riêng, và chỉ chủ app thêm hoặc xóa được email. App từ chối khởi động nếu mở ra ngoài mà chưa đặt đủ phần đăng nhập.
 
 ## Sao lưu và khôi phục
 
@@ -29,8 +29,8 @@ Khôi phục được khi app đang chạy. Dữ liệu ngay trước đó đư�
 ## Gate
 
 ```sh
-scripts/gate.sh            # cả năm lớp, giống hệt CI
-scripts/gate.sh unit       # một lớp: static, unit, integration, fuzz, e2e
+scripts/gate.sh            # cả sáu lớp, giống hệt CI
+scripts/gate.sh unit       # một lớp: static, unit, integration, postgres, fuzz, e2e
 ```
 
 Cần [uv](https://docs.astral.sh/uv/) và Docker. Lớp fuzz cần Linux x86_64 hoặc WSL. Trước lần chạy e2e đầu tiên: `uv run --group e2e playwright install chromium`.
@@ -40,6 +40,7 @@ Cần [uv](https://docs.astral.sh/uv/) và Docker. Lớp fuzz cần Linux x86_64
 | static | Sai kiểu, sai định dạng, `domain` import thứ không được phép |
 | unit | Sai luật trong `domain`, nhánh không có test |
 | integration | Sai SQL, migration lệch với code, route sai |
+| postgres | Chạy đúng trên SQLite nhưng hỏng trên Postgres |
 | fuzz | Request lạ làm app lỗi 500 hoặc trả về thứ không có trong mô tả API, chuỗi thao tác lách luật, file nhập hỏng, ghi chú chèn được script |
 | e2e | Image không chạy được, trang hỏng trên trình duyệt thật, bản máy chủ (Caddy, HTTPS, đăng nhập) hỏng, không khôi phục được trên máy sạch |
 

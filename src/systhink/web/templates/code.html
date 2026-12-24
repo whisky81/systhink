@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Nhập mã · systhink{% endblock %}
+{% block nav %}{% endblock %}
+{% block main %}
+<h1>Nhập mã trong email</h1>
+<p>Nếu email của bạn được phép vào, một mã 8 số đã được gửi tới đó. Hãy xem cả mục Spam.</p>
+<form class="card" method="post" action="/login/code" hx-boost="false">
+  <label>Mã 8 số <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus></label>
+  <button>Vào</button>
+</form>
+<p class="meta">Mã sống 10 phút, thử sai tối đa 5 lần, và mỗi giờ chỉ gửi 5 mã. <a href="/login">Xin mã khác</a></p>
+{% endblock %}

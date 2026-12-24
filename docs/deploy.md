@@ -1,5 +1,7 @@
 # Đưa lên máy chủ
 
+Muốn dùng Vercel thì xem [vercel.md](vercel.md). Trang này dành cho máy ảo của riêng bạn.
+
 Một máy ảo Linux nhỏ là đủ: app, Caddy và job sao lưu chạy bằng Docker Compose.
 
 ```
@@ -13,16 +15,15 @@ Caddy giống một middleware đứng trước cả app: lo chứng chỉ, nén
 
 - Một máy ảo có Docker và Docker Compose 2.24.4 trở lên, tường lửa chỉ mở cổng 22, 80 và 443.
 - Một tên miền có bản ghi A trỏ tới IP của máy đó.
+- Một [mật khẩu ứng dụng Gmail](vercel.md#1-tạo-mật-khẩu-ứng-dụng-gmail) để gửi mã đăng nhập.
 
 ## Các bước
 
 ```sh
 git clone https://github.com/whisky81/systhink && cd systhink
 cp .env.example .env
-docker build -t systhink:local .
-docker run --rm -it systhink:local python -m systhink.tools password
-nano .env                      # điền SYSTHINK_DOMAIN và dòng vừa in ra
-docker compose up -d --wait    # xong khi cả ba service đều healthy hoặc running
+nano .env                      # điền tên miền, email chủ app, khóa bí mật và Gmail
+docker compose up -d --build --wait    # xong khi cả ba service đều healthy hoặc running
 ```
 
 Mở `https://tên-miền`. Lần đầu, Caddy cần khoảng nửa phút để xin chứng chỉ.
@@ -50,6 +51,8 @@ docker compose cp ~/systhink-backup-2026-12-23.db backup:/backups/kéo-về.db
 docker compose exec backup python -m systhink.tools restore /backups/kéo-về.db
 ```
 
+Bản sao lưu làm từ phiên bản app cũ hơn thì chạy thêm `docker compose restart app`, để app nâng cấp bảng lúc khởi động.
+
 Gate chạy đúng quy trình này ở mỗi PR, trong `tests/e2e/test_cloud.py`. Dù vậy, hãy tự tập một lần: bản sao lưu chưa từng khôi phục thử thì mới chỉ là hy vọng.
 
 ## Theo dõi
@@ -63,5 +66,4 @@ Gate chạy đúng quy trình này ở mỗi PR, trong `tests/e2e/test_cloud.py`
 | Chọn | Được | Mất |
 | --- | --- | --- |
 | SQLite trên một máy | Không phải nuôi server database, sao lưu là một file | Không chạy được hai bản app song song, cập nhật có vài giây gián đoạn |
-| Phiên đăng nhập có chữ ký, server không lưu | Khởi động lại không ai bị đăng xuất | Không hủy riêng được một phiên. Mất thiết bị thì phải đổi mật khẩu |
-| Giới hạn đoán mật khẩu theo địa chỉ, nhớ trong RAM | Không cần Redis | Khởi động lại là đếm lại từ đầu, kẻ có nhiều địa chỉ thử được nhiều hơn |
+| Phiên đăng nhập có chữ ký, server không lưu | Khởi động lại không ai bị đăng xuất | Không hủy riêng được một phiên. Mất thiết bị thì đổi `SYSTHINK_SECRET`, và mọi người phải đăng nhập lại |

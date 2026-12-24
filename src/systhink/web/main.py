@@ -8,24 +8,58 @@ from zoneinfo import ZoneInfo
 from fastapi import FastAPI
 
 from systhink.adapters.database import SqlStore, make_engine
-from systhink.adapters.system import SystemClock, UuidGenerator
-from systhink.services.access import Access
+from systhink.adapters.mail import GmailMailer
+from systhink.adapters.system import SystemClock, UuidGenerator, random_code
+from systhink.services.access import ACCOUNTS, Access
 from systhink.services.journal import Journal
 from systhink.web.app import create_app
+from systhink.web.login import current_user
 
 THIS_MACHINE = {"127.0.0.1", "localhost"}
+LOGIN_SETTINGS = (
+    "SYSTHINK_OWNER_EMAIL",
+    "SYSTHINK_SECRET",
+    "SYSTHINK_GMAIL",
+    "SYSTHINK_GMAIL_APP_PASSWORD",
+)
+# Vercel tự đặt các biến này: tên miền chính, tên miền của nhánh, tên miền của lần deploy.
+VERCEL_HOSTS = ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL", "VERCEL_URL")
+
+
+def database_of(settings: Mapping[str, str]) -> Path | str:
+    if address := settings.get("DATABASE_URL"):
+        return address
+    if settings.get("VERCEL"):
+        # Ổ đĩa của Vercel mất sau mỗi lần chạy. File SQLite ở đó sẽ âm thầm làm mất ghi chú.
+        raise RuntimeError("Trên Vercel phải nối một database Postgres (DATABASE_URL).")
+    return Path(settings.get("SYSTHINK_DB", "data/systhink.db"))
+
+
+def hosts_of(settings: Mapping[str, str]) -> list[str]:
+    hosts = settings.get("SYSTHINK_HOSTS", "127.0.0.1,localhost").split(",")
+    return [*hosts, *(settings[name] for name in VERCEL_HOSTS if settings.get(name))]
 
 
 def build(settings: Mapping[str, str] = os.environ) -> FastAPI:
-    path = Path(settings.get("SYSTHINK_DB", "data/systhink.db"))
-    hosts = settings.get("SYSTHINK_HOSTS", "127.0.0.1,localhost").split(",")
+    hosts = hosts_of(settings)
     zone = ZoneInfo(settings.get("SYSTHINK_TZ", "Asia/Ho_Chi_Minh"))
-    password_hash = settings.get("SYSTHINK_PASSWORD_HASH", "")
-    public = not THIS_MACHINE.issuperset(hosts)
-    if public and not password_hash:
+    public = bool(settings.get("VERCEL")) or not THIS_MACHINE.issuperset(hosts)
+    missing = [name for name in LOGIN_SETTINGS if not settings.get(name)]
+    if missing and (public or len(missing) < len(LOGIN_SETTINGS)):
         # Thà không chạy còn hơn để ghi chú riêng ra Internet mà không ai hay.
-        raise RuntimeError("SYSTHINK_HOSTS có tên miền ngoài nên phải đặt SYSTHINK_PASSWORD_HASH.")
-    clock = SystemClock()
-    access = Access(password_hash, clock) if password_hash else None
-    journal = Journal(SqlStore(make_engine(path)), clock, UuidGenerator(), zone)
+        raise RuntimeError(f"Chưa đặt đủ phần đăng nhập, còn thiếu: {', '.join(missing)}.")
+    engine, clock, ids = make_engine(database_of(settings)), SystemClock(), UuidGenerator()
+    access = None
+    if not missing:
+        owner_email, secret, gmail, app_password = (settings[name] for name in LOGIN_SETTINGS)
+        access = Access(
+            store=SqlStore(engine, lambda: ACCOUNTS),
+            clock=clock,
+            ids=ids,
+            mailer=GmailMailer(gmail, app_password),
+            new_code=random_code,
+            owner_email=owner_email.strip().lower(),
+            secret=secret,
+        )
+    journal = Journal(SqlStore(engine, current_user), clock, ids, zone)
     return create_app(journal, hosts, access, https=public)
