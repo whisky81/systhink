@@ -29,7 +29,8 @@
 </section>
 {% else %}
 {% set find = note_finder() %}
-<h2 id="ghi-chu">{{ _("Ghi chú của bạn") }}</h2>
+<section id="ghi-chu" data-stay="#ghi-chu">
+<h2>{{ _("Ghi chú của bạn") }}</h2>
 <form class="card" method="post" action="/notes">
   <input type="hidden" name="lesson" value="{{ number }}">
   <input type="hidden" name="stay" value="true">
@@ -37,6 +38,7 @@
   <button>{{ _("Lưu ghi chú") }}</button>
 </form>
 {% for note in notes %}{{ parts.note_card(note, find, titles.get(note.problem_id)) }}{% endfor %}
+</section>
 {% endif %}
 <nav class="row pager" aria-label="{{ _("Bài khác") }}">
   {% if number > 1 %}<a href="/lessons/{{ number - 1 }}">{{ _("Bài trước: {title}", title=_(LESSONS[number - 1])) }}</a>{% else %}<a href="/lessons">{{ _("Mọi bài học") }}</a>{% endif %}

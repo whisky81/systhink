@@ -29,7 +29,7 @@
   <h2>{{ _("Vẽ một hệ thống mới") }}</h2>
   <label for="title">{{ _("Bạn muốn hiểu chuyện gì?") }}</label>
   <div class="row">
-    <input id="title" name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" value="{{ form.title or '' }}" placeholder="{{ _("Ví dụ: tối nào cũng ngủ muộn") }}">
+    <input id="title" name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" required value="{{ form.title or '' }}" placeholder="{{ _("Ví dụ: tối nào cũng ngủ muộn") }}">
     <button>{{ _("Bắt đầu vẽ") }}</button>
   </div>
 </form>

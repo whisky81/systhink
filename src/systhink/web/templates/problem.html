@@ -28,9 +28,21 @@
   <h2>{{ _("Việc tiếp theo: vẽ thứ tạo ra nó") }}</h2>
   <p>{{ _("Cái gì làm chuyện này nặng hơn, cái gì làm nó nhẹ đi? Trả lời vài câu là app vẽ ra giúp bạn, khoảng ba phút.") }}</p>
   <p class="row"><a class="button" href="/problems/{{ p.id }}/map">{{ _("Vẽ hệ thống") }}</a> <a class="button quiet" href="/problems/{{ p.id }}?change=now#thay-doi">{{ _("Để sau, thử thay đổi luôn") }}</a></p>
+  {% elif step == "worked" %}
+  <h2>{{ _("Có tác dụng rồi!") }}</h2>
+  <p>{{ _("Cứ giữ như vậy. Chuyện không quay lại nữa thì đóng nó. Nếu nó quay lại, bấm “{again}” rồi thử thêm một thay đổi.", again=_("Lại xảy ra")) }}</p>
+  <div class="row">
+    <form method="post" action="/problems/{{ p.id }}/close"><button>{{ _("Đóng vấn đề") }}</button></form>
+    <a class="button quiet" href="/problems/{{ p.id }}?change=now#thay-doi">{{ _("Thử thêm một thay đổi") }}</a>
+  </div>
   {% elif step == "try" %}
+  {% if view.changes and view.changes[0].intervention.outcome.value == "failed" %}
+  <h2>{{ _("Lần trước không tác dụng, thử chỗ khác") }}</h2>
+  <p>{{ _("Đó cũng là một manh mối: thứ tạo ra chuyện này nằm ở nơi khác. Nhìn lại hệ thống rồi chọn một mục khác, hoặc một cấp cao hơn.") }}</p>
+  {% else %}
   <h2>{{ _("Việc tiếp theo: thử một thay đổi nhỏ") }}</h2>
   <p>{{ _("Chọn một chỗ trên hệ thống rồi đổi một điều thôi. Đổi nhiều thứ cùng lúc thì không biết cái nào có tác dụng.") }}</p>
+  {% endif %}
   <p><a class="button" href="#thay-doi">{{ _("Chọn thay đổi") }}</a></p>
   {% else %}
   {% set change = view.running %}{% set i = change.intervention %}
@@ -40,13 +52,13 @@
   <p><a class="button" href="#thay-doi">{{ _("Chấm kết quả") }}</a></p>
   {% else %}
   {{ parts.check_in(change, today) }}
-  <p class="meta">{{ _("Chưa hết độ trễ nên chưa chấm vội. Hẹn chấm từ {day}, giờ chỉ cần giữ nhịp.", day=i.review_on | ngay) }}</p>
+  <p class="meta">{{ _("Thay đổi cần thời gian mới có tác dụng, nên từ {day} mới chấm. Giờ chỉ cần giữ nhịp.", day=i.review_on | ngay) }}</p>
   {% endif %}
   {% endif %}
 </section>
 {% endif %}
 
-<section id="su-kien">
+<section id="su-kien" data-stay="#su-kien">
   <h2>{{ _("Những lần đã xảy ra ({n})", n=view.events | length) }}</h2>
   {% if view.pattern.missing_just_before and view.events | length > 1 %}
   <p class="hint">{{ _("Chuyện này đã lặp lại {n} lần. Đừng chỉ sửa nó nữa: điền điều gì xảy ra ngay trước mỗi lần rồi so chúng với nhau.", n=view.events | length) }}</p>
@@ -61,9 +73,9 @@
           <textarea name="just_before" rows="2" maxlength="{{ MAX_TEXT }}">{{ event.just_before }}</textarea></label>
         <label>{{ _("Chuyện đã xảy ra") }}
           <textarea name="what" rows="1" maxlength="{{ MAX_TEXT }}">{{ event.what }}</textarea></label>
-        <div class="row end">
-          <button class="quiet" formaction="/problems/{{ p.id }}/events/{{ event.id }}/delete">{{ _("Xóa") }}</button>
+        <div class="row save">
           <button>{{ _("Lưu") }}</button>
+          <button class="link" formaction="/problems/{{ p.id }}/events/{{ event.id }}/delete">{{ _("Xóa") }}</button>
         </div>
       </form>
       </details>
@@ -101,19 +113,20 @@
       {% if i.easier %}<dt>{{ _("Cho dễ bắt đầu") }}</dt><dd>{{ i.easier }}</dd>{% endif %}
       {% if i.slack %}<dt>{{ _("Khoảng dư") }}</dt><dd>{{ i.slack }}</dd>{% endif %}
       {% if i.one_time %}<dt>{{ _("Loại") }}</dt><dd>{{ _("Làm một lần, tự chạy tiếp") }}</dd>{% endif %}
+      <dt>{{ _("Hẹn chấm") }}</dt><dd>{{ i.review_on | ngay }}</dd>
     </dl>
     <p class="meta">{{ _("Đã làm {n} ngày từ {day}.", n=change.days_done, day=i.started_on | ngay) }}</p>
-    {% if not change.can_review %}
-    <p class="hint">{{ _("Chưa hết độ trễ. Từ {day} mới chấm kết quả, giờ chỉ cần giữ nhịp.", day=i.review_on | ngay) }}</p>
-    {% endif %}
+    {# Chưa tới hẹn thì chỉ có thể bỏ. Nút đó nằm kín, để không ai tưởng phải bấm nó mỗi ngày. #}
+    {% if not change.can_review %}<details><summary>{{ _("Dừng thay đổi này") }}</summary>{% endif %}
     <form method="post" action="/problems/{{ p.id }}/changes/{{ i.id }}/review">
-      <label>{{ _("Học được gì?") }} <textarea name="learned" rows="2" maxlength="{{ MAX_TEXT }}"></textarea></label>
-      <div class="row end">
+      <label>{{ _("Học được gì?") }} <textarea name="learned" rows="2" maxlength="{{ MAX_TEXT }}" placeholder="{{ _("Để trống cũng được") }}"></textarea></label>
+      <div class="row">
         {% for outcome, name in OUTCOMES.items() if change.can_review or outcome.value == "abandoned" %}
         <button {% if outcome.value != "worked" %}class="quiet"{% endif %} name="outcome" value="{{ outcome.value }}">{{ _(name) }}</button>
         {% endfor %}
       </div>
     </form>
+    {% if not change.can_review %}</details>{% endif %}
   </article>
   {% elif not p.closed_at %}
   {% if view.advice.rewrite_purpose %}
@@ -121,8 +134,8 @@
   {% elif view.advice.minimum.value > 1 %}
   <p class="hint">{{ _("Các cấp thấp hơn đã thất bại hai lần. Lần này bắt đầu từ cấp {n}: {name}.", n=view.advice.minimum.value, name=_(LEVELS[view.advice.minimum][0])) }}</p>
   {% endif %}
-  {% set early = step in ["look", "draw"] and not trying %}
-  {% if early %}<details><summary>{{ _("Thử một thay đổi luôn, chưa cần vẽ") }}</summary>{% endif %}
+  {% set early = step in ["look", "draw", "worked"] and not trying %}
+  {% if early %}<details><summary>{% if step == "worked" %}{{ _("Thử thêm một thay đổi") }}{% else %}{{ _("Thử một thay đổi luôn, chưa cần vẽ") }}{% endif %}</summary>{% endif %}
   <form class="card" method="post" action="/problems/{{ p.id }}/changes">
     <label>{{ _("Bạn sẽ thay đổi điều gì?") }} <input name="action" maxlength="{{ MAX_TITLE_LENGTH }}" required value="{{ form.action or '' }}" placeholder="{{ _("Ví dụ: sạc điện thoại ở phòng khách") }}"></label>
     <fieldset class="stairs">
@@ -163,7 +176,7 @@
   {% endif %}
 </section>
 
-<section id="ghi-chu">
+<section id="ghi-chu" data-stay="#ghi-chu">
   <h2>{{ _("Ghi chú") }}</h2>
   <form class="card" method="post" action="/notes">
     <input type="hidden" name="problem_id" value="{{ p.id }}">
@@ -174,7 +187,7 @@
 </section>
 
 <section class="extra">
-<details id="sua-nhanh" {% if view.alarm.ringing %}open{% endif %}>
+<details id="sua-nhanh" data-stay="#sua-nhanh" {% if view.quick_fix_uses %}open{% endif %}>
   <summary>{{ _("Đếm số lần chữa cháy ({n})", n=view.quick_fix_uses | length) }}</summary>
   {% if view.alarm.ringing %}
   <p class="hint hot">
@@ -199,7 +212,7 @@
   </ul>
   {% endif %}
 </details>
-<details {% if view.advice.rewrite_purpose %}open{% endif %}>
+<details id="muc-dich" data-stay="#muc-dich" {% if p.purpose or view.advice.rewrite_purpose %}open{% endif %}>
   <summary>{{ _("Hết chuyện này thì bạn được gì?") }}</summary>
   <form method="post" action="/problems/{{ p.id }}/purpose">
     <label>{{ _("Mục đích của bạn") }} <textarea name="purpose" rows="2" maxlength="{{ MAX_TEXT }}">{{ p.purpose }}</textarea></label>

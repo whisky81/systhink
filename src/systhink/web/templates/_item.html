@@ -49,9 +49,9 @@
   <form method="post" action="{{ at }}">
     <label>{{ _("Tên mục") }} <input name="name" maxlength="{{ MAX_NAME }}" required value="{{ chosen.name }}"></label>
     <label class="check"><input type="checkbox" name="stock" value="true" {% if chosen.stock %}checked{% endif %}> {{ _("Tích lũy theo thời gian, như tiền tiết kiệm") }}</label>
-    <div class="row end">
-      <button class="quiet" formaction="{{ at }}/delete" formnovalidate>{{ _("Xóa cùng mũi tên") }}</button>
+    <div class="row save">
       <button>{{ _("Lưu mục") }}</button>
+      <button class="link" formaction="{{ at }}/delete" formnovalidate>{{ _("Xóa cùng mũi tên") }}</button>
     </div>
   </form>
 </details>

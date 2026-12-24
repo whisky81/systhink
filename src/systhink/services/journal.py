@@ -340,6 +340,7 @@ class Journal:
             mine = [i for i in data.interventions if i.problem_id == problem.id]
             events = [e for e in data.events if e.problem_id == problem.id]
             uses = [u for u in data.quick_fix_uses if u.problem_id == problem.id]
+            days = [e.occurred_at.astimezone(self.zone).date() for e in events]
             views.append(
                 ProblemView(
                     problem=problem,
@@ -350,7 +351,14 @@ class Journal:
                     quick_fix_uses=tuple(sorted(uses, key=lambda u: u.used_on, reverse=True)),
                     alarm=check_quick_fix(uses),
                     notes=tuple(n for n in reversed(data.notes) if n.problem_id == problem.id),
-                    step=next_step(problem, events, mine, drawn=problem.id in drawn, today=today),
+                    step=next_step(
+                        problem,
+                        events,
+                        mine,
+                        drawn=problem.id in drawn,
+                        today=today,
+                        last_seen=max(days, default=None),
+                    ),
                 )
             )
         return views

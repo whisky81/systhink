@@ -1,2 +1,3 @@
 {% import "_item.html" as item with context %}
-{{ item.panel(problem, chosen, view, names, notes, dialog=True) }}
+{# Lưu xong thì ô này đóng lại, nên trang mở ra ở đúng phần của mục đó. #}
+<div data-stay="#muc">{{ item.panel(problem, chosen, view, names, notes, dialog=True) }}</div>

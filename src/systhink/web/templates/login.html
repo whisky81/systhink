@@ -12,9 +12,11 @@
       <input type="email" id="email" name="email" value="{{ email }}" autocomplete="email" maxlength="254" required placeholder="{{ _("ban@example.com") }}">
       <button>{{ _("Gửi mã cho tôi") }}</button>
     </div>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   </form>
 </section>
 {% endblock %}
+{% block alert %}{% endblock %}
 {% block main %}
 <p>{{ _("Bạn nhận một mã 8 số qua email, không cần mật khẩu. Lần đầu dùng cũng điền ở đây để đăng ký.") }}</p>
 <p>{{ _('Chỉ muốn đọc? <a href="/lessons">17 bài học</a> mở cho mọi người, không cần tài khoản.') }}</p>

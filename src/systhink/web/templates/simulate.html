@@ -1,11 +1,38 @@
-{% extends "base.html" %}{% set tab = "lessons" %}
+{% extends "base.html" %}{% set tab = "simulate" if is_guest() else "lessons" %}
 {% block title %}{{ _("Mô phỏng") }} · systhink{% endblock %}
+{% block alert %}{% endblock %}
 {% block main %}
-<h1>{{ _("Mô phỏng mức nước") }}</h1>
-<p>{{ _("Thử một thay đổi trên giấy trước khi thử trong đời thật. Ban đầu các ô chứa chuyện của Tom: lương tăng từ {before} lên {after} mà vẫn không dư đồng nào.", before=3000, after=3600) }}</p>
+<h1>{{ _("Thử trên giấy trước khi làm thật") }}</h1>
+<p>{{ _("Lương của Tom tăng từ {before} lên {after} mà cuối tháng vẫn hết sạch, vì chi tiêu đuổi theo. Nếu ngay ngày nhận lương Tom tự động cất riêng {saved} thì sao? Đổi một số là hình vẽ lại ngay, và bạn cứ thay bằng số của mình.", before=3000, after=3600, saved=600) }}</p>
+{% macro ask(name, label, least=0, most=MAX_MONEY, needed=True) %}
+<label>{{ label }} <input type="number" name="{{ name }}" min="{{ least }}" max="{{ most }}" value="{{ f[name] if f[name] is not none }}" {% if needed %}required{% endif %}></label>
+{% endmacro %}
+{# Gõ tới đâu vẽ lại tới đó. Không có JavaScript thì còn nút ở cuối form. #}
+<form class="card" method="post" action="/simulate" hx-post="/simulate" hx-trigger="input delay:250ms, submit" hx-sync="this:replace" hx-push-url="false" hx-target="#ket-qua" hx-swap="innerHTML" hx-select="#ket-qua > *, [role='alert']" hx-select-oob="#bang-so">
+  <div class="fields">
+    {{ ask("income", _("Thu mỗi tháng")) }}
+    {{ ask("spending", _("Chi mỗi tháng")) }}
+    {{ ask("later_income", _("Thu nhập mới, nếu được tăng"), needed=False) }}
+    {{ ask("transfer", _("Tự động cất riêng mỗi tháng")) }}
+  </div>
+  <details>
+    <summary>{{ _("Chỉnh thêm") }}</summary>
+    <div class="fields">
+      {{ ask("start", _("Đang có sẵn")) }}
+      {{ ask("months", _("Xem trong bao nhiêu tháng?"), 1, 120) }}
+      {{ ask("later_from", _("Thu nhập mới có từ tháng thứ"), 1, 120) }}
+      {{ ask("transfer_from", _("Cất riêng từ tháng thứ"), 1, 120) }}
+      {{ ask("drift", _("Mỗi tháng chi tiêu đuổi theo bao nhiêu phần trăm?"), 0, 100) }}
+      {{ ask("interest", _("Lãi mỗi năm của phần cất riêng (phần trăm)"), 0, 100) }}
+    </div>
+  </details>
+  <noscript><button>{{ _("Chạy thử") }}</button></noscript>
+</form>
+<section class="card">
+<div id="ket-qua" aria-live="polite">
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% if chart %}
 {% set last = chart.months[-1] %}
-<section class="card">
   <h2>
     {%- if last.changed > last.unchanged %}{{ _("Sau {n} tháng, thay đổi này để lại thêm {amount}", n=last.number, amount=(last.changed - last.unchanged) | so) }}
     {%- elif last.changed < last.unchanged %}{{ _("Sau {n} tháng, thay đổi này làm mất {amount}", n=last.number, amount=(last.unchanged - last.changed) | so) }}
@@ -22,11 +49,12 @@
     {% endfor %}
     <line class="base" x1="84" x2="700" y1="{{ chart.zero }}" y2="{{ chart.zero }}"/>
     {% for tick in chart.x_ticks %}<text class="tick" x="{{ tick.at }}" y="286" text-anchor="middle">{{ tick.label }}</text>{% endfor %}
-    <polygon class="wash" points="84,{{ chart.zero }} {{ chart.changed }} 700,{{ chart.zero }}"/>
-    <polyline class="line unchanged" points="{{ chart.unchanged }}"/>
-    <polyline class="line changed" points="{{ chart.changed }}"/>
-    <circle class="end unchanged" cx="{{ last.x }}" cy="{{ last.y_unchanged }}" r="5"/>
-    <circle class="end changed" cx="{{ last.x }}" cy="{{ last.y_changed }}" r="5"/>
+    {# Có id thì HTMX giữ hình cũ trong chốc lát rồi mới đổi sang hình mới, nên đường trôi đi thay vì nhảy. #}
+    <path id="mang" class="wash" d="M84,{{ chart.zero }} {{ chart.changed }} 700,{{ chart.zero }}Z"/>
+    <path id="duong-cu" class="line unchanged" d="M{{ chart.unchanged }}"/>
+    <path id="duong-moi" class="line changed" d="M{{ chart.changed }}"/>
+    <circle id="cuoi-cu" class="end unchanged" cx="{{ last.x }}" cy="{{ last.y_unchanged }}" r="5"/>
+    <circle id="cuoi-moi" class="end changed" cx="{{ last.x }}" cy="{{ last.y_changed }}" r="5"/>
     {% for m in chart.months %}
     {% set left = [[m.x - 95, 88] | max, 510] | min %}
     <g class="month">
@@ -44,34 +72,17 @@
   </svg>
   </div>
   {% if crossing is not none and crossing > f.transfer_from %}<p class="hint">{{ _("Bắt đầu từ tháng {start}, mà phải tới tháng {seen} mới thấy khác biệt. Đó là độ trễ: chấm trước lúc đó thì dễ bỏ một thay đổi đúng.", start=f.transfer_from, seen=crossing) }}</p>{% endif %}
+{% endif %}
+</div>
+{% if chart %}
   <details>
     <summary>{{ _("Xem bảng số") }}</summary>
-    <table class="numbers">
+    <table class="numbers" id="bang-so">
       <thead><tr><th>{{ _("Tháng") }}</th><th>{{ _("Có cất riêng") }}</th><th>{{ _("Giữ nguyên") }}</th></tr></thead>
       <tbody>{% for m in chart.months %}<tr><td>{{ m.number }}</td><td>{{ m.changed | so }}</td><td>{{ m.unchanged | so }}</td></tr>{% endfor %}</tbody>
     </table>
   </details>
-</section>
 {% endif %}
-<form class="card" method="post" action="/simulate">
-  <div class="row">
-    <label>{{ _("Đang có") }} <input type="number" name="start" min="0" max="{{ MAX_MONEY }}" value="{{ f.start }}" required></label>
-    <label>{{ _("Thu mỗi tháng") }} <input type="number" name="income" min="0" max="{{ MAX_MONEY }}" value="{{ f.income }}" required></label>
-    <label>{{ _("Chi mỗi tháng") }} <input type="number" name="spending" min="0" max="{{ MAX_MONEY }}" value="{{ f.spending }}" required></label>
-  </div>
-  <div class="row">
-    <label>{{ _("Thu nhập đổi thành, nếu có") }} <input type="number" name="later_income" min="0" max="{{ MAX_MONEY }}" value="{{ f.later_income if f.later_income is not none }}"></label>
-    <label>{{ _("Từ tháng thứ") }} <input type="number" name="later_from" min="1" max="120" value="{{ f.later_from }}" required></label>
-  </div>
-  <label>{{ _("Có thêm tiền thì chi tiêu đuổi theo nhanh cỡ nào? (phần trăm mỗi tháng)") }} <input type="number" name="drift" min="0" max="100" value="{{ f.drift }}" required></label>
-  <h2>{{ _("Thay đổi muốn thử") }}</h2>
-  <div class="row">
-    <label>{{ _("Tự động cất riêng mỗi tháng") }} <input type="number" name="transfer" min="0" max="{{ MAX_MONEY }}" value="{{ f.transfer }}" required></label>
-    <label>{{ _("Từ tháng thứ") }} <input type="number" name="transfer_from" min="1" max="120" value="{{ f.transfer_from }}" required></label>
-    <label>{{ _("Lãi mỗi năm (phần trăm)") }} <input type="number" name="interest" min="0" max="100" value="{{ f.interest }}" required></label>
-  </div>
-  <label>{{ _("Xem trong bao nhiêu tháng?") }} <input type="number" name="months" min="1" max="120" value="{{ f.months }}" required></label>
-  <button>{{ _("Chạy thử") }}</button>
-</form>
+</section>
 <p class="meta">{{ _("Đây là mô hình đơn giản để hiểu cấu trúc, không phải dự báo tài chính. Mức âm là đang nợ, và mô hình không tính lãi nợ.") }}</p>
 {% endblock %}

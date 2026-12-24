@@ -92,7 +92,7 @@
 </section>
 {% endif %}
 
-{% if chosen %}<section class="card" id="muc">{{ item.panel(problem, chosen, view, names, notes) }}</section>{% endif %}
+{% if chosen %}<section class="card" id="muc" data-stay="#muc">{{ item.panel(problem, chosen, view, names, notes) }}</section>{% endif %}
 {% if view.system.links %}
 <section id="vong-lap">
   <h2>{{ _("Vòng lặp trong hệ thống này") }}</h2>

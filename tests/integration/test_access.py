@@ -140,11 +140,18 @@ def test_cookies_are_protected(site: Site) -> None:
     client = visitor(site)
     asked = client.post("/login", data={"email": OWNER_EMAIL})
     entered = client.post("/login/code", data={"code": site.mailer.sent[-1][1]})
-    for response, name in ((asked, ASKED), (entered, COOKIE)):
-        cookie = response.headers["set-cookie"].lower()
-        assert cookie.startswith(f"__host-{name}=")
+    given = [
+        cookie.lower()
+        for response in (asked, entered)
+        for cookie in response.headers.get_list("set-cookie")
+    ]
+    # Xin mã thì được một cookie. Vào được thì có phiên, và cookie kia bị xóa.
+    names = [cookie.partition("=")[0] for cookie in given]
+    assert names == [f"__host-{name}" for name in (ASKED, COOKIE, ASKED)]
+    for cookie in given:
+        flags = set(cookie.split("; ")[1:])
+        assert {"httponly", "secure", "samesite=lax", "path=/"} <= flags
         assert "domain" not in cookie
-        assert all(flag in cookie for flag in ["httponly", "secure", "samesite=lax", "path=/"])
 
 
 def test_a_code_only_works_in_the_browser_that_asked(site: Site) -> None:

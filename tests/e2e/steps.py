@@ -28,7 +28,19 @@ def spills(page: Page) -> list[str]:
     return found
 
 
+def until(page: Page, question: str) -> None:
+    """Đợi tới khi câu trả lời là có. wait_for_function của Playwright cần eval, thứ CSP cấm."""
+    for _ in range(100):
+        if page.evaluate(question):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"Đợi mãi không thấy: {question}")
+
+
 def too_wide(page: Page) -> int:
-    """Số pixel trang bị tràn ngang."""
+    """Số pixel trang bị tràn ngang, sau khi mở hết những phần đang gập."""
+    page.evaluate(
+        "document.querySelectorAll('details').forEach((folded) => { folded.open = true; })"
+    )
     extra: int = page.evaluate("document.documentElement.scrollWidth - innerWidth")
     return max(extra, 0)

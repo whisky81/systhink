@@ -56,8 +56,12 @@ def make_notebook(  # noqa: PLR0915
         """POST chứ không GET: chữ đang tìm là chuyện riêng, đừng để nó nằm trong log máy chủ."""
         return listing(request, q, lesson, "")
 
+    # Bốn địa chỉ này chỉ nhận form. Không nói riêng thì "today" bị hiểu là mã của một ghi chú.
     @pages.get("/notes/search")
-    def leave_search() -> Response:
+    @pages.get("/notes/today")
+    @pages.get("/notes/find")
+    @pages.get("/notes/preview")
+    def only_forms() -> Response:
         return go("/notes")
 
     @pages.post("/notes")
