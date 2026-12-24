@@ -15,6 +15,7 @@ from systhink.domain.wiki import (
     has_tag,
     key,
     mentions_of,
+    name_from,
 )
 from systhink.services.journal import Journal, NoteDraft
 from systhink.services.lookup import NotFoundError
@@ -39,6 +40,8 @@ class Listing:
     notes: Sequence[Note]
     total: int
     tags: tuple[Tag, ...]
+    # Tên thẻ đang xem.
+    tag: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,16 +58,21 @@ class Notebook:
             note, mentions_of(note, everything), graph_of(oldest_first, note), everything
         )
 
-    def listing(self, query: str = "", lesson: int | None = None, tag: str = "") -> Listing:
+    def listing(self, query: str = "", lesson: int | None = None, code: str = "") -> Listing:
+        """code là mã của một thẻ, xem code_of."""
         everything = self.journal.notes()
+        tag = name_from(code, everything) if code else ""
         found = [
             note
             for note in everything
             if matches(query, note.title, note.body)
             and lesson in {None, note.lesson}
-            and (not tag or has_tag(note, tag))
+            and (tag == "" or (tag is not None and has_tag(note, tag)))
         ]
-        return Listing(found[:SHOWN], len(found), count_tags(everything))
+        return Listing(found[:SHOWN], len(found), count_tags(everything), tag or "")
+
+    def name_from(self, code: str) -> str:
+        return name_from(code, self.journal.notes()) or ""
 
     def graph(self) -> Graph:
         return graph_of(self.journal.notes()[::-1])

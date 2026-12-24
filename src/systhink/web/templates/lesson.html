@@ -9,7 +9,7 @@
 <p>{{ text.in_app }}</p>
 {% if number in [3, 4, 5, 6, 9, 14] %}<p><a class="button" href="/simulate">Chạy mô phỏng</a></p>{% endif %}
 {% if number == 8 %}
-<form class="card" method="get" action="/lessons/8">
+<form class="card" method="post" action="/lessons/8">
   <label>Mỗi dòng một bước và số việc làm được trong một giờ
     <textarea name="steps" rows="5" maxlength="4000" placeholder="Sơ chế 40&#10;Bếp nướng 15&#10;Bày món 40">{{ steps }}</textarea></label>
   <button>Tìm nút thắt</button>

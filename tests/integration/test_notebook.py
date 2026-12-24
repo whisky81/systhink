@@ -7,8 +7,10 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from systhink.domain.errors import RuleViolationError
+from systhink.domain.wiki import code_of
 from systhink.services.journal import Journal, NoteDraft
 from systhink.services.notebook import FOUND, SHOWN, Notebook
 from systhink.web import vault
@@ -61,7 +63,7 @@ def test_pages_follow_links_both_ways(client: TestClient) -> None:
     client.post("/notes", data={"title": "Lương", "body": "[[Độ trễ#Vì sao]] và [[Chưa viết]]"})
     page = client.get("/notes/id-2").text
     assert 'href="/notes/id-1#muc-vi-sao"' in page
-    assert 'href="/notes/new?title=Ch%C6%B0a%20vi%E1%BA%BFt" class="missing"' in page
+    assert f'href="/notes/new?link={code_of("Chưa viết")}" class="missing"' in page
     back = client.get("/notes/id-1").text
     assert 'id="muc-vi-sao"' in back
     assert '<a href="/notes/id-2"><strong>Lương</strong></a>' in back
@@ -70,7 +72,7 @@ def test_pages_follow_links_both_ways(client: TestClient) -> None:
     assert client.get("/api/notes/zz/mentions").status_code == 404
 
     # Mở liên kết chưa có ghi chú thì chỉ thấy form, chưa có gì được ghi.
-    form = client.get("/notes/new?title=Ch%C6%B0a%20vi%E1%BA%BFt").text
+    form = client.get(f"/notes/new?link={code_of('Chưa viết')}").text
     assert 'value="Chưa viết"' in form
     assert len(client.get("/api/notes").json()) == 2
     client.post("/notes", data={"title": "Chưa viết", "body": "giờ thì có"})
@@ -88,12 +90,30 @@ def test_a_refused_note_keeps_what_was_typed(client: TestClient) -> None:
 
 
 def test_tags(client: TestClient) -> None:
-    client.post("/notes", data={"body": "một #tiền/nợ"})
-    client.post("/notes", data={"body": "hai #nhà"})
-    page = client.get("/notes?tag=tiền").text
-    assert ("một" in page, "hai <a" in page) == (True, False)
-    assert 'href="/notes?tag=ti%E1%BB%81n%2Fn%E1%BB%A3"' in page
+    client.post("/notes", data={"body": "một #tiền/nợ và #tiền"})
+    client.post("/notes", data={"body": "hai #tiền/nợ"})
+    client.post("/notes", data={"body": "ba #nhà"})
+    page = client.get(f"/notes?tag={code_of('Tiền')}").text
+    assert ["<p>một" in page, "<p>hai" in page, "<p>ba" in page] == [True, True, False]
+    assert "Đang xem thẻ <strong>#tiền</strong>" in page
+    assert f'href="/notes?tag={code_of("tiền/nợ")}"' in page
     assert "Không có ghi chú nào khớp" in client.get("/notes?tag=zz").text
+
+
+def test_what_people_write_never_reaches_an_address(client: TestClient) -> None:
+    """Địa chỉ trang nằm lại trong log máy chủ, mà log thì chủ app đọc được."""
+    client.post("/notes", data={"title": "BIMAT", "body": "#BIMAT [[BIMAT]] [[BIMAT hai]]"})
+    client.post("/problems", data={"title": "BIMAT"})
+    for path in ("/", "/notes", "/notes/id-1", "/notes/graph", "/problems/id-2", "/lessons/8"):
+        reader = TagReader()
+        reader.feed(client.get(path).text)
+        for tag, name, value in reader.seen:
+            assert (
+                name not in {"href", "action", "hx-get", "hx-post"} or "bimat" not in value.lower()
+            )
+            # Form GET đưa mọi ô đã điền lên địa chỉ.
+            assert (tag, name, value) != ("form", "method", "get")
+    assert client.get("/notes/search").headers["location"] == "/notes"
 
 
 def test_long_lists_are_cut(journal: Journal, client: TestClient) -> None:
@@ -118,17 +138,21 @@ def test_todays_note_is_opened_not_duplicated(tmp_path: Path) -> None:
     assert client.get("/notes/today").status_code == 404
 
 
+def find(client: TestClient, query: str, *, names: bool = False) -> Response:
+    return client.post("/notes/find", data={"q": query, "names": str(names)})
+
+
 def test_find_quickly(client: TestClient) -> None:
     client.post("/notes", data={"title": "Tiền nhà", "body": "x"})
     client.post("/notes", data={"title": "Nhà mới", "body": "x"})
     client.post("/problems", data={"title": "Nhà dột"})
-    found = client.get("/notes/find?q=nha").text
+    found = find(client, "nha").text
     assert found.index("Nhà mới") < found.index("Tiền nhà") < found.index("Nhà dột")
     assert "Viết ghi chú “nha”" in found
-    assert "Viết ghi chú" not in client.get("/notes/find?q=NHÀ MỚI").text
-    names = client.get("/notes/find?q=<b>&names=true").text
+    assert "Viết ghi chú" not in find(client, "NHÀ MỚI").text
+    names = find(client, "<b>", names=True).text
     assert 'data-title="&lt;b&gt;"' in names
-    assert "Tiền nhà" in client.get("/notes/find?q=%20&names=true").text
+    assert "Tiền nhà" in find(client, " ", names=True).text
 
 
 def test_preview_and_graph(client: TestClient) -> None:
@@ -177,7 +201,7 @@ def test_links_and_names_cannot_carry_scripts(client: TestClient, attack: str) -
     title = attack.translate({ord(c): None for c in "[]|#^"})
     client.post("/notes", data={"title": title, "body": f"{attack} [[Kia]]"})
     client.post("/notes", data={"title": "Kia", "body": f"[[{title}]]"})
-    for url in ("/notes", "/notes/id-1", "/notes/id-2", "/notes/graph", "/notes/find?q=", "/"):
+    for url in ("/notes", "/notes/id-1", "/notes/id-2", "/notes/graph", "/"):
         reader = TagReader()
         reader.feed(client.get(url).text)
         assert reader.scripts <= SCRIPTS

@@ -19,7 +19,7 @@ from systhink.domain.simulation import MAX_MONEY, TOM, Scenario, compare
 from systhink.domain.snapshot import Snapshot
 from systhink.domain.system_map import MAX_NAME, SAMPLES, Relation
 from systhink.domain.text import MAX_TITLE_LENGTH, InvalidTitleError
-from systhink.domain.wiki import by_key, name_of, tags_in
+from systhink.domain.wiki import by_key, code_of, name_of, tags_in
 from systhink.services.journal import ChangePlan, Journal
 from systhink.services.lookup import NotFoundError
 from systhink.services.maps import Maps, MapView
@@ -83,6 +83,7 @@ def make_templates(journal: Journal) -> Jinja2Templates:
     templates.env.globals |= {
         "note_finder": note_finder,
         "name_of": name_of,
+        "code_of": code_of,
         "tags_in": tags_in,
         "MAX_TITLE_LENGTH": MAX_TITLE_LENGTH,
         "LEVELS": LEVELS,
@@ -349,19 +350,30 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
 
     # Mô phỏng
 
+    def simulation(request: Request, scenario: Scenario) -> Response:
+        result = compare(scenario)
+        return show(
+            request, "simulate.html", f=scenario, chart=draw(result), crossing=crossing(result)
+        )
+
     @pages.get("/simulate")
+    def tom(request: Request) -> Response:
+        return simulation(request, TOM)
+
+    # POST dù không ghi gì: thu nhập và chi tiêu không nên nằm trên địa chỉ trang.
+    @pages.post("/simulate")
     def run_simulation(  # noqa: PLR0913, PLR0917
         request: Request,
-        months: int = TOM.months,
-        start: int = TOM.start,
-        income: int = TOM.income,
-        spending: int = TOM.spending,
-        later_income: str = str(TOM.later_income),
-        later_from: int = TOM.later_from,
-        drift: int = TOM.drift,
-        interest: int = TOM.interest,
-        transfer: int = TOM.transfer,
-        transfer_from: int = TOM.transfer_from,
+        months: Annotated[int, Form()] = TOM.months,
+        start: Annotated[int, Form()] = TOM.start,
+        income: Annotated[int, Form()] = TOM.income,
+        spending: Annotated[int, Form()] = TOM.spending,
+        later_income: Annotated[str, Form()] = "",
+        later_from: Annotated[int, Form()] = TOM.later_from,
+        drift: Annotated[int, Form()] = TOM.drift,
+        interest: Annotated[int, Form()] = TOM.interest,
+        transfer: Annotated[int, Form()] = TOM.transfer,
+        transfer_from: Annotated[int, Form()] = TOM.transfer_from,
     ) -> Response:
         try:
             scenario = Scenario(
@@ -379,10 +391,7 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
             )
         except RuleViolationError as reason:
             return show(request, "simulate.html", 409, f=TOM, chart=None, error=str(reason))
-        result = compare(scenario)
-        return show(
-            request, "simulate.html", f=scenario, chart=draw(result), crossing=crossing(result)
-        )
+        return simulation(request, scenario)
 
     # Bài học
 
@@ -392,7 +401,14 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
         return show(request, "lessons.html", used=used)
 
     @pages.get("/lessons/{number}")
-    def lesson(request: Request, number: int, steps: str = "") -> Response:
+    def lesson(request: Request, number: int) -> Response:
+        return lesson_page(request, number)
+
+    @pages.post("/lessons/{number}")
+    def try_lesson(request: Request, number: int, steps: Annotated[str, Form()] = "") -> Response:
+        return lesson_page(request, number, steps)
+
+    def lesson_page(request: Request, number: int, steps: str = "") -> Response:
         if number not in LESSONS:
             raise NotFoundError("Không có bài học này.")
         values: dict[str, Any] = {"steps": steps[:MAX_STEPS_TEXT], "bottleneck": None}

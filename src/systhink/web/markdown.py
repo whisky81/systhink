@@ -2,7 +2,6 @@ import re
 from collections.abc import Callable
 from itertools import pairwise
 from typing import Any
-from urllib.parse import quote
 
 import nh3
 from markdown_it import MarkdownIt
@@ -11,7 +10,7 @@ from markdown_it.token import Token
 from markupsafe import Markup
 
 from systhink.domain.text import fold
-from systhink.domain.wiki import LINK, TAG, is_tag, key
+from systhink.domain.wiki import LINK, TAG, code_of, is_tag, key
 
 type Find = Callable[[str], str | None]
 
@@ -39,7 +38,7 @@ def _wiki_link(state: StateInline, silent: bool) -> bool:
         find: Find = state.env["find"]
         note_id = find(key(name))
         if note_id is None:
-            attributes = {"href": f"/notes/new?title={quote(name)}", "class": "missing"}
+            attributes = {"href": f"/notes/new?link={code_of(name)}", "class": "missing"}
         else:
             place = f"#{anchor(heading)}" if heading.strip("# ") else ""
             attributes = {"href": f"/notes/{note_id}{place}", "class": "wiki"}
@@ -53,7 +52,7 @@ def _tag(state: StateInline, silent: bool) -> bool:
     if match is None or state.linkLevel > 0 or not is_tag(match[1]):
         return False
     if not silent:
-        address = f"/notes?tag={quote(key(match[1]).strip('/-'), safe='')}"
+        address = f"/notes?tag={code_of(match[1].strip('/-'))}"
         _push(state, {"href": address, "class": "hashtag"}, match[0])
     state.pos = match.end()
     return True

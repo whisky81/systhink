@@ -6,6 +6,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from hashlib import sha256
 
 from systhink.domain.causal import MAX_LINKS
 from systhink.domain.errors import RuleViolationError
@@ -64,6 +65,22 @@ def clean_note_title(raw: str) -> str:
 def key(name: str) -> str:
     """Hai tên cùng khóa là cùng một ghi chú. Vẫn phân biệt dấu: "Nợ" khác "Nở"."""
     return " ".join(unicodedata.normalize("NFC", name).casefold().split())
+
+
+def code_of(name: str) -> str:
+    """Tên thẻ hay ghi chú trên địa chỉ trang. Địa chỉ nằm lại trong log máy chủ, nên không ghi
+    thẳng chữ của người dùng vào đó."""
+    return sha256(key(name).encode("utf-8", "surrogatepass")).hexdigest()[:16]
+
+
+def name_from(code: str, notes: Sequence[Note]) -> str | None:
+    """Tìm lại tên thẻ hoặc tên trong [[ ]] từ mã, trong ghi chú của chính người đó."""
+    for note in notes:
+        links = (m[1].strip() for m in LINK.finditer(without_code(note.body)))
+        for name in (*tags_in(note.body), *links):
+            if code_of(name) == code:
+                return name
+    return None
 
 
 def name_of(note: Note) -> str:

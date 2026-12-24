@@ -15,6 +15,7 @@ from systhink.domain.wiki import (
     SHORT,
     Tag,
     clean_note_title,
+    code_of,
     count_tags,
     daily_title,
     graph_of,
@@ -23,6 +24,7 @@ from systhink.domain.wiki import (
     lay_out_notes,
     links_in,
     mentions_of,
+    name_from,
     name_of,
     retarget,
     tags_in,
@@ -196,6 +198,14 @@ def test_a_big_graph_keeps_the_most_connected_notes() -> None:
     assert (len(graph.notes), graph.hidden) == (MAX_LINKED, 5)
     assert {n.id for n in notes[MAX_LINKED + 1 :]} <= {n.id for n in graph.notes}
     assert len(lay_out_notes(graph).nodes) == MAX_LINKED
+
+
+def test_codes_hide_names_but_lead_back() -> None:
+    notes = [note("a", "A", "x"), note("b", "B", "#Tiền/nợ [[Chưa  Viết]] `[[mã]]`")]
+    assert "tiền" not in code_of("tiền")
+    assert name_from(code_of("TIỀN/nợ"), notes) == "tiền/nợ"
+    assert name_from(code_of("chưa viết"), notes) == "Chưa  Viết"
+    assert name_from(code_of("mã"), notes) is None
 
 
 def test_daily_title() -> None:

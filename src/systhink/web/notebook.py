@@ -1,6 +1,6 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Form, Query, Request
+from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
@@ -31,14 +31,29 @@ def make_notebook(notebook: Notebook, templates: Jinja2Templates) -> APIRouter:
         """note_id là None khi viết ghi chú mới. Lỗi thì giữ lại đúng những gì đang viết."""
         return show(request, "note_edit.html", status, note_id=note_id, **values)
 
-    @pages.get("/notes")
-    def notes(request: Request, q: str = "", lesson: str = "", tag: str = "") -> Response:
-        q, tag = q[:MAX_QUERY], tag[:MAX_TITLE_LENGTH]
+    def listing(request: Request, q: str, lesson: str, tag: str) -> Response:
         # Ô chọn "mọi bài" gửi lên chuỗi rỗng.
         number = int(lesson) if lesson in map(str, LESSONS) else None
-        listing = notebook.listing(q, number, tag)
-        values: dict[str, Any] = {"q": q, "lesson": number, "tag": tag, "titles": problem_titles()}
-        return show(request, "notes.html", listing=listing, SHOWN=SHOWN, **values)
+        found = notebook.listing(q[:MAX_QUERY], number, tag)
+        values: dict[str, Any] = {"q": q[:MAX_QUERY], "lesson": number, "filtered": bool(tag)}
+        return show(
+            request, "notes.html", listing=found, SHOWN=SHOWN, titles=problem_titles(), **values
+        )
+
+    @pages.get("/notes")
+    def notes(request: Request, lesson: str = "", tag: str = "") -> Response:
+        return listing(request, "", lesson, tag)
+
+    @pages.post("/notes/search")
+    def search(
+        request: Request, q: Annotated[str, Form()] = "", lesson: Annotated[str, Form()] = ""
+    ) -> Response:
+        """POST chứ không GET: chữ đang tìm là chuyện riêng, đừng để nó nằm trong log máy chủ."""
+        return listing(request, q, lesson, "")
+
+    @pages.get("/notes/search")
+    def leave_search() -> Response:
+        return RedirectResponse("/notes", status_code=303)
 
     @pages.post("/notes")
     def write_note(
@@ -57,8 +72,13 @@ def make_notebook(notebook: Notebook, templates: Jinja2Templates) -> APIRouter:
         return RedirectResponse(goto, status_code=303)
 
     @pages.get("/notes/new")
-    def new_note(request: Request, title: str = "") -> Response:
+    def new_note(request: Request, link: str = "") -> Response:
         # Chỉ mở form. Mở một địa chỉ thì không bao giờ được tạo ra dữ liệu.
+        title = notebook.name_from(link)[:MAX_TITLE_LENGTH] if link else ""
+        return editor(request, None, title=title, body="", lesson=None)
+
+    @pages.post("/notes/new")
+    def new_named_note(request: Request, title: Annotated[str, Form()] = "") -> Response:
         return editor(request, None, title=title[:MAX_TITLE_LENGTH], body="", lesson=None)
 
     @pages.get("/notes/graph")
@@ -70,9 +90,9 @@ def make_notebook(notebook: Notebook, templates: Jinja2Templates) -> APIRouter:
     def today() -> Response:
         return RedirectResponse(f"/notes/{notebook.open_today().id}/edit", status_code=303)
 
-    @pages.get("/notes/find")
+    @pages.post("/notes/find")
     def find(
-        request: Request, q: Annotated[str, Query()] = "", names: Annotated[bool, Query()] = False
+        request: Request, q: Annotated[str, Form()] = "", names: Annotated[bool, Form()] = False
     ) -> Response:
         """Mảnh trang cho ô tìm nhanh, và cho danh sách gợi ý khi đang gõ [[ trong ghi chú."""
         q = q[:MAX_QUERY]

@@ -195,9 +195,14 @@ def test_event_can_be_deleted_from_its_page(client: TestClient) -> None:
 def test_notes_pages(client: TestClient) -> None:
     client.post("/notes", data={"body": "Độ trễ", "lesson": ""})
     client.post("/notes", data={"body": "Nút thắt", "lesson": "8"})
-    assert "Nút thắt" not in client.get("/notes?q=do+tre&lesson=").text.split("</form>")[-1]
+    assert (
+        "Nút thắt"
+        not in client.post("/notes/search", data={"q": "do tre", "lesson": ""}).text.split(
+            "</form>"
+        )[-1]
+    )
     assert "Độ trễ" not in client.get("/notes?lesson=8").text.split("</form>")[-1]
-    assert "Không có ghi chú nào khớp" in client.get("/notes?q=zzz").text
+    assert "Không có ghi chú nào khớp" in client.post("/notes/search", data={"q": "zzz"}).text
     assert client.get("/notes?lesson=abc").status_code == 200
     assert ">Độ trễ</textarea>" in client.get("/notes/id-1/edit").text
     assert "Đã sửa" in client.post("/notes/id-1", data={"body": "Đã sửa", "lesson": "1"}).text

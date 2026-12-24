@@ -22,7 +22,7 @@ async function suggest(area) {
   const typed = OPEN_LINK.exec(area.value.slice(0, area.selectionStart));
   const turn = ++latest;
   if (!typed) return list.replaceChildren();
-  const answer = await fetch(`/notes/find?names=true&q=${encodeURIComponent(typed[1])}`);
+  const answer = await fetch("/notes/find", { method: "POST", body: new URLSearchParams({ names: true, q: typed[1] }) });
   // Câu trả lời của lần gõ trước có thể về sau. HTML này do máy chủ dựng và đã thoát ký tự.
   if (answer.ok && turn === latest) list.innerHTML = await answer.text();
 }
@@ -73,7 +73,7 @@ document.addEventListener("keydown", (event) => {
     return openFinder();
   }
   const box = target.closest?.(".writer, #tim-nhanh");
-  const choices = [...(box?.querySelectorAll(".names button, .found a") ?? [])];
+  const choices = [...(box?.querySelectorAll(".names button, .found a, .found button") ?? [])];
   if (!choices.length) return;
   const place = choices.indexOf(target);
   if (key === "ArrowDown" || key === "ArrowUp") {

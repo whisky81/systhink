@@ -137,6 +137,22 @@ FAULTS = [
         "test_links",
     ),
     Fault(
+        "tên thẻ lọt vào địa chỉ trang",
+        "integration",
+        f"{SRC}/web/markdown.py",
+        "code_of(match[1].strip('/-'))",
+        "match[1].strip('/-')",
+        "test_what_people_write_never_reaches_an_address",
+    ),
+    Fault(
+        "tin độ dài khách tự khai",
+        "integration",
+        f"{SRC}/web/limits.py",
+        'if b"transfer-encoding" in headers:',
+        'if b"transfer-encoding" in headers and declared == b"0":',
+        "test_huge_requests_are_refused_before_anyone_reads_them",
+    ),
+    Fault(
         "tin kích thước ghi trong file zip",
         "integration",
         f"{SRC}/web/vault.py",

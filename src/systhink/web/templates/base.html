@@ -33,7 +33,7 @@
   </main>
   {% block after %}{% endblock %}
   <dialog id="tim-nhanh" aria-label="Tìm nhanh">
-    <input type="search" name="q" maxlength="200" autocomplete="off" aria-label="Tìm nhanh" placeholder="Tên ghi chú hoặc vấn đề" hx-get="/notes/find" hx-trigger="input changed delay:120ms, open" hx-target="next ul">
+    <input type="search" name="q" maxlength="200" autocomplete="off" aria-label="Tìm nhanh" placeholder="Tên ghi chú hoặc vấn đề" hx-post="/notes/find" hx-trigger="input changed delay:120ms, open" hx-target="next ul">
     <ul class="found"></ul>
   </dialog>
 </body>

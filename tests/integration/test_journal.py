@@ -102,6 +102,14 @@ def test_two_requests_at_once_cannot_break_the_limit(journal: Journal) -> None:
     assert sum(i.running for i in journal.export().interventions) == 3
 
 
+def test_a_database_error_does_not_print_what_people_wrote(journal: Journal) -> None:
+    same = Problem("p", "BIMAT", datetime(2026, 1, 1, tzinfo=UTC))
+    with pytest.raises(IntegrityError) as error, journal.store.transaction() as tx:  # noqa: PT012
+        tx.add(same)
+        tx.add(same)
+    assert "BIMAT" not in str(error.value)
+
+
 def test_failed_operation_leaves_nothing_behind(journal: Journal) -> None:
     before = journal.export()
     with pytest.raises(NotFoundError):
