@@ -21,7 +21,7 @@ App gửi mã đăng nhập bằng chính Gmail của bạn.
 ## 2. Nhập repo vào Vercel
 
 1. Mở [vercel.com/new](https://vercel.com/new), đăng nhập bằng GitHub, chọn repo `systhink`. Vercel tự nhận ra FastAPI, nên giữ nguyên mọi ô về build.
-2. Mở phần **Environment Variables** và thêm bốn biến cho môi trường **Production**:
+2. Mở phần **Environment Variables** và thêm bốn biến. Ở ô chọn môi trường, **chỉ chọn Production**, bỏ Preview và Development:
 
 | Tên | Giá trị |
 | --- | --- |
@@ -38,8 +38,11 @@ Repo này công khai, nên đừng ghi email hay mật khẩu vào file nào tro
 
 1. Trong project, mở **Storage**, tạo một database **Neon** với gói **Free**, vùng **Singapore** cho gần với nơi chạy app (`sin1` trong `vercel.json`). Tắt **Auth**, vì app tự lo phần đăng nhập.
 2. Ở trang xác nhận, nếu có mục **Credential Types** thì **bỏ chọn OIDC tokens**. Với lựa chọn đó, địa chỉ database không kèm mật khẩu, và app này không nối được. Build sẽ báo rõ nếu bạn lỡ chọn: xóa database đó rồi tạo lại.
-3. Khi nối vào project, chỉ chọn môi trường **Production**, và để trống **Connection Name** (phần tiền tố tên biến). Neon tự thêm `DATABASE_URL` và `DATABASE_URL_UNPOOLED`.
-4. Mở **Deployments**, chọn lần deploy đỏ, bấm **Redeploy**.
+3. Khi nối vào project, ở **Environments** **chỉ chọn Production**, bỏ Preview và Development. Không bật mục tạo nhánh database cho mỗi lần deploy, và để trống **Connection Name** (phần tiền tố tên biến).
+4. Mở **Settings → Environment Variables** và kiểm tra: `DATABASE_URL`, `DATABASE_URL_UNPOOLED` cùng bốn biến `SYSTHINK_…` đều có nhãn Production.
+5. Mở **Deployments**, chọn lần deploy đỏ mới nhất, bấm **Redeploy**. Biến mới chỉ có tác dụng với lần build sau.
+
+Vì sao không chọn Preview? Preview là bản chạy thử của từng nhánh. Dùng chung database với Production thì một nhánh làm dở có thể đổi bảng của người dùng thật trước khi được merge. `vercel.json` cũng chỉ cho nhánh `main` tự deploy, nên các nhánh khác không build và không báo đỏ. Cái mất là không xem thử được một nhánh trên Vercel, nên hãy chạy nó bằng Docker trên máy.
 
 Mỗi lần build, Vercel chạy migration rồi thử khởi động app. Một trong hai bước hỏng thì bản đang chạy vẫn giữ nguyên.
 
@@ -88,7 +91,8 @@ Gói Hobby của Vercel dành cho việc cá nhân, không dành cho kiếm ti�
 | Thấy | Nguyên nhân thường gặp |
 | --- | --- |
 | Build đỏ, "DATABASE_URL không có mật khẩu" | Database được tạo với OIDC tokens. Xóa đi, tạo lại và bỏ chọn mục đó |
-| Build đỏ, "còn thiếu: …" | Chưa đặt đủ bốn biến ở bước 2, hoặc đặt sai môi trường |
+| Build đỏ, "phải nối một database Postgres" | Chưa tạo Neon, chưa nối vào project, nối cho Preview thay vì Production, đã điền Connection Name, hoặc chưa bấm Redeploy sau khi nối |
+| Build đỏ, "còn thiếu: …" | Chưa đặt đủ bốn biến ở bước 2, hoặc không đặt cho Production |
 | Trang báo "Invalid host header" | Tên miền riêng chưa được khai. Thêm biến `SYSTHINK_HOSTS` bằng tên miền đó rồi redeploy |
 | "Không gửi được thư" | Mật khẩu ứng dụng sai hoặc đã bị thu hồi |
 | Không báo lỗi nhưng không có thư | Đã xin quá 5 mã trong một giờ, email bị khóa, hoặc hôm đó đã quá nhiều người lạ xin mã. App cố ý không nói rõ, để người lạ không dò được ai có tài khoản |

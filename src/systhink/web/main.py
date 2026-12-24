@@ -38,7 +38,10 @@ def database_of(settings: Mapping[str, str]) -> Path | str:
         return address
     if settings.get("VERCEL"):
         # Ổ đĩa của Vercel mất sau mỗi lần chạy. File SQLite ở đó sẽ âm thầm làm mất ghi chú.
-        raise RuntimeError("Trên Vercel phải nối một database Postgres (DATABASE_URL).")
+        raise RuntimeError(
+            "Trên Vercel phải nối một database Postgres (DATABASE_URL). Mở Storage, tạo Neon, "
+            "nối vào project với môi trường Production, rồi bấm Redeploy."
+        )
     return Path(settings.get("SYSTHINK_DB", "data/systhink.db"))
 
 
