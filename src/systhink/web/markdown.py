@@ -2,14 +2,15 @@ import re
 from collections.abc import Callable
 from itertools import pairwise
 from typing import Any
+from unicodedata import normalize
 
 import nh3
 from markdown_it import MarkdownIt
 from markdown_it.rules_inline import StateInline
 from markdown_it.token import Token
-from markupsafe import Markup
+from markupsafe import Markup, escape
 
-from systhink.domain.text import fold
+from systhink.domain.text import fold, places_of
 from systhink.domain.wiki import LINK, TAG, code_of, is_tag, key
 
 type Find = Callable[[str], str | None]
@@ -91,3 +92,15 @@ def render(source: str, find: Find = lambda _: None) -> Markup:
         link_rel="noopener noreferrer",
     )
     return Markup(html)  # noqa: S704 (đã lọc ngay phía trên)
+
+
+def marked(text: str, query: str) -> Markup:
+    """Tô những chữ đang tìm. Phần còn lại vẫn là chữ thường, không phải HTML."""
+    # Dấu viết rời, như chữ chép từ máy Mac, thì rơi ra ngoài phần được tô.
+    text = normalize("NFC", text)
+    pieces, end = [Markup()], 0
+    for start, stop in places_of(query, text):
+        if start >= end:
+            pieces += [escape(text[end:start]), Markup("<mark>{}</mark>").format(text[start:stop])]
+            end = stop
+    return Markup().join([*pieces, escape(text[end:])])

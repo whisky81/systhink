@@ -62,7 +62,21 @@ def test_lesson_16_reads_left_to_right() -> None:
     assert (at["Tiền tiết kiệm"].x, at["Tiền tiết kiệm"].y) == (0, 0)
     assert max(at["Lương"].x, at["Việc làm thêm"].x) < 0 < min(at["Ăn ngoài"].x, at["Nợ thẻ"].x)
     colored = {a.id for a in scene.arrows if a.loop is LoopKind.REINFORCING}
-    assert colored == {"l4", "l5"}
+    assert colored == {"l5", "l6"}
+
+
+def test_two_items_sit_side_by_side() -> None:
+    """Một trên một dưới thì hai mũi tên ngược chiều dồn vào nhau và che mất tên mục."""
+    for arrows, x in (
+        ([("b", MORE, "a")], -340),
+        ([("b", LESS, "a")], 340),
+        ([("a", MORE, "b")], 340),
+        ([("a", MORE, "b"), ("b", MORE, "a")], -340),
+        ([], 340),
+    ):
+        scene = scene_of(make("ab", *arrows))
+        assert [(p.id, p.x, p.y) for p in scene.nodes] == [("a", 0, 0), ("b", x, 0)], arrows
+        assert all(abs(arrow.my) > 40 for arrow in scene.arrows)
 
 
 def test_picture_of_a_small_map_is_fixed() -> None:

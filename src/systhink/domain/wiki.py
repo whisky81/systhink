@@ -10,7 +10,7 @@ from hashlib import sha256
 
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.note import Note
-from systhink.domain.text import NOT_BLANK_PATTERN, clean_title, opening
+from systhink.domain.text import NOT_BLANK_PATTERN, clean_title, opening, places_of
 
 # Những ký tự này có nghĩa riêng trong [[Tên#Đề mục|chữ hiện ra]].
 RESERVED = "[]|#^"
@@ -24,7 +24,11 @@ TICKS = re.compile(r"`+")
 LINE_MARKS = re.compile(r"^(?:#{1,6}[ \t]|[>+*-][ \t]|[ \t])+", re.MULTILINE)
 WORD_MARKS = re.compile(r"[*`~]+|(?<!\w)_+|_+(?!\w)")
 SHORT = 60
+# Trong danh sách thì tên được dài hai dòng.
+HEADLINE = 140
 BRIEF = 220
+# Chữ đứng trước chỗ khớp, để đọc đoạn trích mà vẫn hiểu.
+LEAD = 50
 CONTEXT = 160
 # Nhiều hơn thì điện thoại cũ vẽ giật.
 MAX_STARS = 150
@@ -87,20 +91,25 @@ def name_from(code: str, notes: Sequence[Note]) -> str | None:
     return None
 
 
-def name_of(note: Note) -> str:
+def name_of(note: Note, most: int = SHORT) -> str:
     """Chưa đặt tên thì gọi bằng dòng đầu."""
-    if note.title:
-        return note.title
-    short = _plain(note.body.partition("\n")[0]) or "…"
-    return short if len(short) <= SHORT else f"{short[: SHORT - 1]}…"
+    return note.title or opening(_plain(note.body.partition("\n")[0]), most) or "…"
 
 
-def brief(note: Note) -> str:
-    """Vài dòng đầu, để nhận ra ghi chú trong một danh sách dài."""
-    first, _, rest = note.body.partition("\n")
-    # Dòng đầu đã đứng làm tên thì không nhắc lại.
-    named = not note.title and len(_plain(first)) <= SHORT
-    return opening(_plain(rest if named else note.body), BRIEF)
+def brief(note: Note, query: str = "") -> str:
+    """Vài dòng đầu, để nhận ra ghi chú trong một danh sách dài. Đang tìm chữ nằm sâu bên trong thì
+    đưa ra đúng đoạn có chữ đó."""
+    text = _plain(note.body)
+    if not note.title:
+        # Dòng đầu đã đứng làm tên thì không nhắc lại, chỉ đọc tiếp từ chỗ tên dừng.
+        name = name_of(note, HEADLINE)
+        rest = text.removeprefix(name.removesuffix("…")).lstrip()
+        text = f"…{rest}" if name.endswith("…") and rest else rest
+    places = places_of(query, text)
+    if places and places[0][1] > BRIEF:
+        start = text.rfind(" ", 0, max(1, places[0][0] - LEAD)) + 1
+        text = f"…{text[start:]}" if start else text
+    return opening(text, BRIEF)
 
 
 def _plain(text: str) -> str:

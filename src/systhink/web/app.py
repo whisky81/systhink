@@ -14,7 +14,8 @@ from starlette.routing import Match
 
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.problem import Problem
-from systhink.services.access import OWNER, Access, NotAllowedError
+from systhink.domain.wiki import code_of
+from systhink.services.access import OWNER, Access, NotAllowedError, Person
 from systhink.services.journal import Journal
 from systhink.services.lookup import NotFoundError
 from systhink.services.maps import Maps
@@ -24,6 +25,8 @@ from systhink.web.admin import make_admin
 from systhink.web.api import make_api
 from systhink.web.assets import FOLDER as STATIC_FOLDER
 from systhink.web.assets import STATIC, Assets
+from systhink.web.hours import COOKIE as ZONE_COOKIE
+from systhink.web.hours import Hours
 from systhink.web.language import COOKIE as LANGUAGE_COOKIE
 from systhink.web.language import Speaking, make_language
 from systhink.web.limits import BodyLimit
@@ -38,7 +41,7 @@ from systhink.web.login import (
     turn_away,
 )
 from systhink.web.notebook import make_notebook
-from systhink.web.pages import make_pages, make_templates
+from systhink.web.pages import make_pages, make_templates, starter
 from systhink.web.place import HERE, Place
 from systhink.web.respond import go
 from systhink.web.shield import HEADERS, ONLY_HTTPS, Shield
@@ -48,6 +51,8 @@ from systhink.words import LANGUAGES, language, say, tell
 type Next = Callable[[Request], Awaitable[Response]]
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# Mã của người đang đăng nhập lúc trang được mở. steady.js gửi nó kèm mỗi lần lưu.
+WHO = "x-who"
 
 
 def from_another_site(request: Request) -> bool:
@@ -63,6 +68,16 @@ def from_another_site(request: Request) -> bool:
         return urlsplit(origin).netloc != request.headers.get("host")
     except ValueError:
         return True
+
+
+def _from_another_person(request: Request, person: Person) -> bool:
+    """Một thẻ còn mở từ tài khoản trước, trong khi trình duyệt đã đăng nhập tài khoản khác."""
+    page_of = request.headers.get(WHO)
+    return (
+        request.method not in SAFE_METHODS
+        and page_of is not None
+        and page_of != code_of(person.user_id)
+    )
 
 
 def _wants_json(request: Request) -> bool:
@@ -94,7 +109,7 @@ def _error_page(message: str, status: int) -> HTMLResponse:
         f'<title>systhink</title><link rel="icon" href="{STATIC}/icon.svg">'
         f'<link rel="stylesheet" href="{STATIC}/app.css"><script src="{STATIC}/theme.js"></script>'
         '<header class="top"><a class="brand" href="/">systhink</a></header>'
-        f'<main><section class="card"><p role="alert">{escape(message)}</p>'
+        f'<main><section class="card"><h1>{escape(message)}</h1>'
         f'<p><a class="button" href="/">{escape(say("Về trang chính"))}</a></p></section></main>',
         status_code=status,
     )
@@ -166,12 +181,14 @@ def create_app(  # noqa: PLR0913
     https: bool = False,
     ip_header: str | None = None,
     country_header: str | None = None,
+    zone_header: str | None = None,
     place: Place = HERE,
 ) -> FastAPI:
     """Không có access thì app không đòi đăng nhập, chỉ hợp khi chạy trên máy của bạn.
 
     ip_header: header mà máy chủ đứng trước ghi IP thật vào. Chỉ đặt khi khách không tự ghi được.
     country_header: header ghi mã nước của khách, để chọn ngôn ngữ. Không có thì nhìn trình duyệt.
+    zone_header: header ghi múi giờ của khách, dùng tới khi trình duyệt nói múi giờ của máy.
     """
     # Trang /docs tải script từ nơi khác, nên không có mặt ở bản mở ra Internet.
     schema = "/openapi.json" if access is None else None
@@ -199,14 +216,29 @@ def create_app(  # noqa: PLR0913
                 # Địa chỉ không có thật thì không có gì để khóa. Nói "không có trang này" rõ hơn là
                 # đòi đăng nhập.
                 missing = _found(request, request.scope["path"]) is Match.NONE
-                if missing or request.url.path in GUEST_PATHS:
+                # Người dùng cũ mở trang chính thì muốn vào lại, chứ không muốn nghe giới thiệu.
+                away = bool(session)
+                back_home = away and request.url.path == "/"
+                if missing or (request.url.path in GUEST_PATHS and not back_home):
                     return await call_next(request)
-                return turn_away(request)
+                asked = turn_away(request, away=away)
+                # Đã nói một lần là đủ. Lần sau trang chính mở ra như với mọi khách.
+                asked.delete_cookie(cookie, httponly=True, secure=https, samesite="lax")
+                return asked
+            if _from_another_person(request, person):
+                message = say(
+                    "Trình duyệt này đã đăng nhập tài khoản khác, nên chưa lưu gì cả. "
+                    "Chép chữ của bạn lại rồi tải lại trang."
+                )
+                refused = _error_page(message, 409)
+                refused.headers[WHO] = "other"
+                return refused
             request.state.person = person
             with acting_as(person.user_id), journal.store.page():
                 return await call_next(request)
 
-        app.include_router(make_login(access, templates, secure=https, ip_header=ip_header))
+        begin = starter(journal)
+        app.include_router(make_login(access, templates, begin, secure=https, ip_header=ip_header))
         app.include_router(make_admin(access, templates, place))
         app.include_router(make_account(access, templates, journal.wipe, secure=https))
 
@@ -228,6 +260,9 @@ def create_app(  # noqa: PLR0913
     )
     chosen = cookie_name(LANGUAGE_COOKIE, secure=https)
     app.add_middleware(Speaking, cookie=chosen, country_header=country_header)
+    app.add_middleware(
+        Hours, cookie=cookie_name(ZONE_COOKIE, secure=https), secure=https, zone_header=zone_header
+    )
     app.include_router(make_language(chosen, secure=https))
     app.mount("/static/{version}", Assets(directory=STATIC_FOLDER), name="static")
 

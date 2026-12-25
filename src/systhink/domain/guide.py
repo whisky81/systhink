@@ -22,6 +22,14 @@ class Step(StrEnum):
     REST = "rest"  # đã đóng
 
 
+def came_back(last: Intervention, last_seen: date | None) -> bool:
+    """Thay đổi gần nhất chưa giải được chuyện: nó không có tác dụng, hoặc sau ngày chấm chuyện lại
+    xảy ra."""
+    if last.outcome is not Outcome.WORKED:
+        return True
+    return last_seen is not None and last_seen > last.review_on
+
+
 def next_step(  # noqa: PLR0913
     problem: Problem,
     events: Sequence[Event],
@@ -37,11 +45,12 @@ def next_step(  # noqa: PLR0913
     running = next((change for change in changes if change.running), None)
     if running is not None:
         return Step.JUDGE if today >= running.review_on else Step.KEEP
-    last = changes[-1] if changes else None
-    # Chuyện quay lại sau ngày hẹn thì thay đổi đó chưa đủ, lại tìm tiếp.
-    quiet = last is not None and (last_seen is None or last_seen <= last.review_on)
-    if last is not None and last.outcome is Outcome.WORKED and quiet:
-        return Step.WORKED
+    if changes:
+        # Đã thử một lần, dù dở dang, thì không quay lại hỏi những câu đã bỏ qua nữa.
+        return Step.TRY if came_back(changes[-1], last_seen) else Step.WORKED
+    if drawn:
+        # Không nhớ gì mà vẫn vẽ được thì đi tiếp.
+        return Step.TRY
     if events and not any(event.just_before.strip() for event in events):
         return Step.LOOK
-    return Step.TRY if drawn else Step.DRAW
+    return Step.DRAW

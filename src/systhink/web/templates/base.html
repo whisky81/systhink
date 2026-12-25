@@ -10,34 +10,35 @@
   {# Không defer: màu người dùng chọn phải có trước khi trang hiện ra, nếu không trang nháy màu cũ. #}
   <script src="{{ STATIC }}/theme.js"></script>
   {# historyCacheSize 0: mặc định HTMX chép trang vào bộ nhớ trình duyệt, và nó còn đó sau khi đăng xuất. #}
-  <meta name="htmx-config" content='{"historyCacheSize":0,"timeout":30000,"attributesToSettle":["class","style","width","height","d","cy"],"includeIndicatorStyles":false,"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":".*","swap":true}]}'>
+  <meta name="htmx-config" content='{"historyCacheSize":0,"timeout":30000,"attributesToSettle":["class","width","height","d","cy"],"includeIndicatorStyles":false,"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":".*","swap":true}]}'>
   <script src="{{ STATIC }}/htmx-2.0.11.min.js" defer></script>
-  {% for name in ["steady", "notes", "writer", "paints", "3d/main", "sky", "toys"] %}<script src="{{ STATIC }}/{{ name }}.js" type="module"></script>
+  {% for name in ["steady", "drafts", "notes", "writer", "paints", "3d/main", "loop", "sky", "toys"] %}<script src="{{ STATIC }}/{{ name }}.js" type="module"></script>
   {% endfor %}
   {% if request.state.person or is_guest() %}<script src="{{ STATIC }}/presence.js" type="module"></script>{% endif %}
 </head>
 {# Bấm sang trang khác khi trang trước chưa tải xong thì bỏ lần tải trước, như trình duyệt vẫn làm. Nếu không,
    câu trả lời tới muộn sẽ đè lên trang người dùng vừa mở. #}
 <body hx-boost="true" hx-sync="body:replace">
-  {% macro icon(paths) %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">{{ caller() }}</svg>{% endmacro %}
-  {% macro page_link(href, name, own) %}<a href="{{ href }}" {% if tab == own %}aria-current="page"{% endif %}>{{ name }}</a>{% endmacro %}
-  <header class="top">
+  <a class="skip" href="#noi-dung">{{ _("Tới nội dung") }}</a>
+  {% macro icon() %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">{{ caller() }}</svg>{% endmacro %}
+  {% macro page_link(href, name, own) %}{% set paths = caller() %}<a href="{{ href }}" {% if tab == own %}aria-current="page"{% endif %}>{% call icon() %}{{ paths }}{% endcall %}<span>{{ name }}</span></a>{% endmacro %}
+  {# data-who: chữ viết dở của người này không bao giờ hiện ra cho người đăng nhập sau trên cùng máy. #}
+  {% set person = request.state.person %}
+  <header class="top" {% if not is_guest() %}data-who="{{ code_of(person.user_id) if person else "chu-may" }}"{% endif %}>
     <a class="brand" href="/">systhink</a>
     {% block nav %}
-    <nav aria-label="{{ _("Trang chính") }}">
-      {% if is_guest() %}
-      {{ page_link("/lessons", _("Bài học"), "lessons") }}
-      {{ page_link("/simulate", _("Mô phỏng"), "simulate") }}
-      {% else %}
-      {{ page_link("/", _("Vấn đề"), "home") }}
-      {{ page_link("/systems", _("Hệ thống"), "systems") }}
-      {{ page_link("/notes", _("Ghi chú"), "notes") }}
-      {{ page_link("/lessons", _("Bài học"), "lessons") }}
+    {# Trên điện thoại, bốn mục này nằm ở mép dưới, ngay tầm ngón cái. #}
+    <nav aria-label="{{ _("Trang chính") }}" {% if not is_guest() %}class="tabs"{% endif %}>
+      {% if not is_guest() %}
+      {% call page_link("/", _("Vấn đề"), "home") %}<path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500"/>{% endcall %}
+      {% call page_link("/systems", _("Hệ thống"), "systems") %}<circle cx="12" cy="5.500" r="2.500"/><circle cx="5.500" cy="18" r="2.500"/><circle cx="18.500" cy="18" r="2.500"/><path d="M10.800 7.800 6.700 15.700M13.200 7.800l4.100 7.900M8 18h8"/>{% endcall %}
+      {% call page_link("/notes", _("Ghi chú"), "notes") %}<path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8.500 8.500h7M8.500 12h4"/>{% endcall %}
       {% endif %}
+      {% call page_link("/lessons", _("Bài học"), "lessons") %}<path d="M12 6.500C9.500 4.700 6.500 4.300 3.500 4.500v13.500c3-.2 6 .2 8.500 2 2.500-1.800 5.500-2.200 8.500-2V4.500c-3-.2-6 .2-8.500 2zM12 6.500V20"/>{% endcall %}
     </nav>
     {% endblock %}
     <div class="side">
-      {% block side %}{% set person = request.state.person %}
+      {% block side %}
       {% if is_guest() %}
       <a class="pill" href="/login">{{ _("Đăng nhập") }}</a>
       {% else %}
@@ -67,7 +68,7 @@
       {% for mode, name in [("auto", _("Theo máy")), ("light", _("Sáng")), ("dark", _("Tối"))] %}<button type="button" class="quiet" data-mode="{{ mode }}">{{ name }}</button>{% endfor %}
     </div>
     <div class="looks" role="group" aria-label="{{ _("Bộ màu") }}">
-      {% for look, name in [("sky", _("Bầu trời")), ("paper", _("Giấy")), ("graphite", _("Than chì")), ("forest", _("Rừng")), ("sea", _("Biển")), ("lavender", _("Oải hương")), ("sakura", _("Hoa anh đào")), ("sunset", _("Hoàng hôn"))] %}<button type="button" class="quiet" data-look="{{ look }}"><i class="dab" aria-hidden="true"></i> {{ name }}</button>
+      {% for look, name in [("sky", _("Bầu trời")), ("paper", _("Giấy")), ("graphite", _("Than chì")), ("sea", _("Biển")), ("lavender", _("Oải hương")), ("sakura", _("Hoa anh đào"))] %}<button type="button" class="quiet" data-look="{{ look }}"><i class="dab" aria-hidden="true"></i> {{ name }}</button>
       {% endfor %}
     </div>
     <div class="own" role="group" aria-label="{{ _("Tự chọn màu") }}">
@@ -84,18 +85,22 @@
     <button class="link" name="language" value="{{ language() }}">{{ LANGUAGES[language()].name }}</button>
   </form>
   {% endif %}
-  {% block hero %}{% endblock %}
-  {% block wide %}{% endblock %}
-  <main>
-    {% block alert %}{% if error %}<p role="alert">{{ error }}</p>{% endif %}{% endblock %}
-    {% block main %}{% endblock %}
+  <main id="noi-dung" tabindex="-1">
+    {% block hero %}{% endblock %}
+    {% block wide %}{% endblock %}
+    <div class="body">
+      {% block alert %}{% if error %}<p role="alert">{{ error }}</p>{% endif %}{% endblock %}
+      {% block main %}{% endblock %}
+    </div>
+    {% block after %}{% endblock %}
   </main>
-  {% block after %}{% endblock %}
   <p id="mat-mang" class="toast" role="alert" hidden>{{ _("Không tới được máy chủ. Chữ bạn vừa gõ vẫn còn đây, hãy thử lại khi có mạng.") }}</p>
+  <p id="nguoi-khac" class="toast" role="alert" hidden>{{ _("Trình duyệt này đã đăng nhập tài khoản khác, nên chưa lưu gì cả. Chép chữ của bạn lại rồi tải lại trang.") }}</p>
   {% if not is_guest() %}
   <dialog id="tim-nhanh" aria-label="{{ _("Tìm nhanh") }}">
-    <input type="search" name="q" maxlength="200" autocomplete="off" aria-label="{{ _("Tìm nhanh") }}" placeholder="{{ _("Tên ghi chú hoặc vấn đề") }}" hx-post="/notes/find" hx-sync="this:replace" hx-trigger="input changed delay:120ms, open" hx-target="next ul">
+    <input type="search" name="q" maxlength="200" autocomplete="off" aria-label="{{ _("Tìm nhanh") }}" placeholder="{{ _("Một chữ trong ghi chú hoặc vấn đề") }}" hx-post="/notes/find" hx-sync="this:replace" hx-trigger="input changed delay:120ms, open" hx-target="next ul">
     <ul class="found"></ul>
+    <p class="unseen" role="status"></p>
   </dialog>
   <dialog id="xem-nhanh" class="peek" aria-label="{{ _("Xem nhanh") }}"></dialog>
   {# Thứ hiện ra ngay khi chạm, trong lúc máy chủ trả lời. #}

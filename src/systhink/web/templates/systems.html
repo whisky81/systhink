@@ -3,7 +3,7 @@
 {% block title %}{{ _("Hệ thống") }} · systhink{% endblock %}
 {% block main %}
 <header class="page"><h1>{{ _("Hệ thống") }}</h1></header>
-<p class="lead">{{ _("Một hệ thống là những thứ kéo nhau tăng giảm rồi tạo ra chuyện cứ lặp lại. Mỗi vấn đề có hệ thống của riêng nó.") }}</p>
+<p class="lead">{{ _("Hệ thống là những thứ kéo nhau lên xuống, làm chuyện cũ cứ lặp lại. Mỗi vấn đề có một hình riêng.") }}</p>
 {% if drawn %}
 <ul class="cards">
   {% for card in drawn %}
@@ -30,7 +30,7 @@
   <label for="title">{{ _("Bạn muốn hiểu chuyện gì?") }}</label>
   <div class="row">
     <input id="title" name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" required value="{{ form.title or '' }}" placeholder="{{ _("Ví dụ: hay ngủ muộn") }}">
-    <button>{{ _("Bắt đầu vẽ") }}</button>
+    <button class="quiet">{{ _("Bắt đầu vẽ") }}</button>
   </div>
 </form>
 {% if not drawn %}

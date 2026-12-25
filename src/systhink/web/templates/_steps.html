@@ -1,9 +1,9 @@
 {# Bốn chặng của một vấn đề. Người mới luôn thấy mình đang ở đâu, và chỉ phải làm một việc tiếp theo. #}
 {% macro path(step) %}
 {% set order = ["look", "draw", "try", "judge"] %}
-{% set at = {"look": 0, "draw": 1, "try": 2, "keep": 3, "judge": 3, "worked": 4, "rest": 4}[step.value] %}
+{% set at = {"look": 0, "draw": 1, "try": 2, "keep": 2, "judge": 3, "worked": 4, "rest": 4}[step.value] %}
 <ol class="path" aria-label="{{ _("Các chặng") }}">
-  {% for name in [_("Ghi lại"), _("Vẽ hệ thống"), _("Thử thay đổi"), _("Chấm kết quả")] %}
+  {% for name in [_("Ghi lại"), _("Tìm nguyên nhân"), _("Thử thay đổi"), _("Chấm kết quả")] %}
   <li {% if loop.index0 < at %}class="done"{% elif loop.index0 == at %}aria-current="step"{% endif %}>{{ name }}</li>
   {% endfor %}
 </ol>
@@ -12,11 +12,9 @@
 {# Liên kết tới việc nên làm tiếp, dùng trên thẻ ở trang chính. #}
 {% macro next_link(view) %}
 {% set at, step = "/problems/" ~ view.problem.id, view.step.value %}
-{% if step == "look" %}<a class="button" href="{{ at }}#tiep">{{ _("Tiếp: nhìn chuyện ngay trước đó") }}</a>
-{% elif step == "draw" %}<a class="button" href="{{ at }}/map">{{ _("Tiếp: vẽ thứ tạo ra nó") }}</a>
-{% elif step == "try" %}<a class="button" href="{{ at }}#thay-doi">{{ _("Tiếp: thử một thay đổi nhỏ") }}</a>
-{% elif step == "keep" %}<a class="button quiet" href="{{ at }}#tiep">{{ _("Đang thử một thay đổi") }}</a>
-{% elif step == "judge" %}<a class="button" href="{{ at }}#thay-doi">{{ _("Tới hẹn: chấm kết quả") }}</a>
+{% if step == "look" %}<a class="button" href="{{ at }}#tiep">{{ _("Tiếp: ngay trước đó có gì?") }}</a>
+{% elif step == "draw" %}<a class="button" href="{{ at }}/map">{{ _("Tiếp: vẽ ra nguyên nhân") }}</a>
+{% elif step == "try" %}<a class="button" href="{{ at }}#tiep">{{ _("Tiếp: thử một thay đổi nhỏ") }}</a>
 {% elif step == "worked" %}<a class="button quiet" href="{{ at }}#tiep">{{ _("Có tác dụng, xem bước cuối") }}</a>
 {% endif %}
 {% endmacro %}

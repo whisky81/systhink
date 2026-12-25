@@ -234,6 +234,7 @@ def _fill(world: World, an: TestClient) -> None:
     )
     note = make("/notes", body=f"Chuyện riêng {MARK} #{MARK}", title=f"Nhật ký {MARK}")
     pin = make(f"/map/nodes/{first}/pins", note_id=note)
+    seen = str(an.get(f"/api/notes/{note}").json()["updated_at"])
     with world.engine.connect() as connection:
         tables = metadata.tables
         [member] = connection.execute(
@@ -254,6 +255,8 @@ def _fill(world: World, an: TestClient) -> None:
         "other_id": first,
         "link_id": link,
         "note_id": note,
+        # Trang sửa ghi chú gửi kèm lần sửa cuối mà nó đã thấy.
+        "seen": seen,
         "pin_id": pin,
         "member_id": member,
         "session_id": session,

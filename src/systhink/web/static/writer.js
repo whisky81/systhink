@@ -25,9 +25,10 @@ function known(area) {
   return lists.get(writer).filter((note) => note.key !== own);
 }
 
+let count = 0;
 function choice(name, aside = "") {
   const item = document.createElement("li"), button = document.createElement("button");
-  Object.assign(button, { type: "button", className: "quiet", textContent: name });
+  Object.assign(button, { type: "button", className: "quiet", textContent: name, id: `goi-y-${++count}` });
   button.dataset.title = name;
   if (aside) {
     const small = Object.assign(document.createElement("span"), { className: "meta", textContent: aside });
@@ -37,7 +38,17 @@ function choice(name, aside = "") {
   return item;
 }
 
-const close = (area) => area.closest(".writer").querySelector(".names").replaceChildren();
+/** Con trỏ vẫn ở ô chữ, nên trình đọc màn hình chỉ biết đang chọn dòng nào nhờ aria-activedescendant. */
+function mark(area, picked) {
+  for (const one of area.closest(".writer").querySelectorAll(".names button")) one.setAttribute("aria-selected", one === picked);
+  if (picked) area.setAttribute("aria-activedescendant", picked.id);
+  else area.removeAttribute("aria-activedescendant");
+}
+
+function close(area) {
+  area.closest(".writer").querySelector(".names").replaceChildren();
+  mark(area);
+}
 
 /** Đang gõ dở [[ thì mở danh sách tên khớp, ngay tại con trỏ. Tên bắt đầu bằng đúng chữ đang gõ đứng trước. */
 function suggest(area) {
@@ -49,8 +60,15 @@ function suggest(area) {
   const items = found.slice(0, SHOWN).map((note) => choice(note.name));
   if (name && !found.some((note) => note.key === key(name))) items.push(choice(name, t("chưa có, vẫn nối được")));
   if (!items.length) items.push(Object.assign(document.createElement("li"), { className: "meta", textContent: t("Gõ tên ghi chú muốn nối tới") }));
+  for (const item of items) {
+    item.role = "presentation";
+    item.querySelector("button")?.setAttribute("role", "option");
+  }
   list.replaceChildren(...items);
-  list.querySelector("button")?.setAttribute("aria-current", "true");
+  list.id ||= `ds-${++count}`;
+  area.setAttribute("aria-autocomplete", "list");
+  area.setAttribute("aria-controls", list.id);
+  mark(area, list.querySelector("button"));
   settle(list, area, typed[0].length);
 }
 
@@ -95,6 +113,7 @@ function named(area, notes) {
 /** Hàng ghi chú có thể nối tới, luôn hiện dưới ô viết: thứ vừa được nhắc tên đứng trước, rồi tới thứ mới nhất. */
 function offer(area) {
   const row = area.closest(".writer").querySelector(".near");
+  if (!row) return;
   const linked = new Set([...area.value.matchAll(LINKS)].map((link) => key(link[1])));
   const isFree = (note) => !linked.has(note.key), all = known(area), free = all.filter(isFree);
   const said = named(area, all).map(({ note }) => note).filter(isFree);
@@ -112,8 +131,8 @@ function connect(area, name) {
   const typed = opened(area), found = named(area, known(area)).find(({ note }) => note.name === name);
   const end = touched.has(area) ? area.selectionEnd : area.value.length;
   if (typed) {
-    // Người dùng có thể đã có sẵn ]] phía sau con trỏ.
-    const after = area.value.slice(end).startsWith("]]") ? 2 : 0;
+    // Con trỏ đang ở giữa một liên kết có sẵn thì thay cả tên cũ, tới hết dấu ]].
+    const after = /^[^\[\]\n]*\]\]/.exec(area.value.slice(end))?.[0].length ?? 0;
     area.setRangeText(`${name}]]`, end - typed[1].length, end + after, "end");
   } else if (found) area.setRangeText(`[[${area.value.slice(found.start, found.end)}]]`, found.start, found.end, "end");
   else area.setRangeText(`${/\S$/.test(area.value.slice(0, end)) ? " " : ""}[[${name}]]`, end, end, "end");
@@ -167,13 +186,16 @@ document.addEventListener("keydown", (event) => {
   const { key: pressed, target } = event;
   // Bộ gõ tiếng Việt, tiếng Nhật… cũng dùng phím Enter và mũi tên để chọn chữ.
   if (!isArea(target) || event.isComposing) return;
+  if (pressed === "Enter" && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    return target.form.requestSubmit();
+  }
   const choices = [...target.closest(".writer").querySelectorAll(".names button")];
   if (!choices.length) return;
-  const place = choices.findIndex((one) => one.hasAttribute("aria-current"));
+  const place = choices.findIndex((one) => one.ariaSelected === "true");
   if (pressed === "ArrowDown" || pressed === "ArrowUp") {
     const next = choices.at((place + (pressed === "ArrowDown" ? 1 : -1)) % choices.length);
-    choices[place].removeAttribute("aria-current");
-    next.setAttribute("aria-current", "true");
+    mark(target, next);
     next.scrollIntoView({ block: "nearest" });
   } else if (pressed === "Enter" || pressed === "Tab") choices[place].click();
   else if (pressed === "Escape") close(target);

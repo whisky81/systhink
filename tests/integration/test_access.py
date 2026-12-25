@@ -1,3 +1,4 @@
+import re
 import smtplib
 from collections.abc import Mapping
 from dataclasses import replace
@@ -86,7 +87,9 @@ def test_every_address_is_locked_unless_listed(site: Site) -> None:
             seen += 1
             expected = 401 if path.startswith("/api/") else 303
             assert response.status_code == expected, (method, path)
-            assert response.headers.get("location", "/login") == "/login"
+            # Đang gửi thứ gì đó mà chưa đăng nhập thì trang đăng nhập nói là chưa lưu được.
+            place = "/login" if method in {"GET", "HEAD"} else "/login?lost=1"
+            assert response.headers.get("location", place) == place
     assert seen > 40
 
 
@@ -134,6 +137,54 @@ def test_sign_in_and_out(site: Site) -> None:
     client = signed_in(site, OWNER_EMAIL)
     site.clock.skip(30)
     assert client.get("/notes").status_code == 303
+
+
+def test_a_session_lasts_while_it_is_used_but_not_forever(site: Site) -> None:
+    client = signed_in(site, OWNER_EMAIL)
+    for _ in range(8):
+        site.clock.skip(20)
+        assert client.get("/notes").status_code == 200
+    # Dùng đều tới đâu thì sau nửa năm cũng phải chứng minh lại là mình.
+    site.clock.skip(19)
+    assert client.get("/notes").status_code == 200
+    site.clock.skip(1)
+    assert client.get("/notes").status_code == 303
+
+
+def test_someone_whose_session_ran_out_is_told_nothing_is_lost(site: Site) -> None:
+    for page in ("/notes", "/"):
+        client = signed_in(site, OWNER_EMAIL)
+        site.clock.skip(30)
+        assert client.get(page).headers["location"] == "/login?away=1"
+        # Nói một lần là đủ. Lần sau thì như với mọi khách.
+        assert SESSION_COOKIE not in client.cookies
+        assert client.get("/notes").headers["location"] == "/login"
+        assert client.get("/").status_code == 200
+    assert "Vào lại là thấy mọi thứ như cũ." in visitor(site).get("/login?away=1").text
+    assert "Vào lại" not in visitor(site).get("/login").text
+
+
+def test_an_old_tab_cannot_save_into_another_account(site: Site) -> None:
+    """Hai người dùng chung một trình duyệt, và thẻ của người trước vẫn còn mở."""
+
+    def who_is_on(page: str) -> str:
+        [who] = re.findall(r'data-who="([^"]+)"', page)
+        return str(who)
+
+    client = signed_in(site, OWNER_EMAIL)
+    before = who_is_on(client.get("/").text)
+    client.post("/logout")
+    client.post("/login", data={"email": FRIEND})
+    client.post("/login/code", data={"code": site.mailer.sent[-1][1]})
+    now = who_is_on(client.get("/").text)
+    assert before != now
+    refused = client.post("/notes", data={"body": "của người trước"}, headers={"x-who": before})
+    assert (refused.status_code, refused.headers["x-who"]) == (409, "other")
+    assert "đã đăng nhập tài khoản khác" in refused.text
+    assert client.get("/api/notes").json() == []
+    # Chỉ xem thì không hại gì. Trang vẽ ra là trang của người đang đăng nhập.
+    assert who_is_on(client.get("/notes", headers={"x-who": before}).text) == now
+    assert client.post("/notes", data={"body": "x"}, headers={"x-who": now}).status_code == 303
 
 
 def test_cookies_are_protected(site: Site) -> None:

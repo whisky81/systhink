@@ -5,11 +5,13 @@
 {% block title %}{{ heading }} · systhink{% endblock %}
 {% block main %}
 <h1>{{ heading }}</h1>
-<form class="card" method="post" action="/notes{% if note_id %}/{{ note_id }}{% endif %}">
+{# instead: chỗ cất chữ viết dở của bản gốc. Lưu xong bản này thì chỗ đó cũng được dọn. #}
+<form class="card" method="post" action="/notes{% if note_id %}/{{ note_id }}{% endif %}" {% if instead %}data-instead="{{ instead }}"{% endif %}>
+  {% if seen %}<input type="hidden" name="seen" value="{{ seen }}">{% endif %}
   <label>{{ _("Tên") }} <input name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" value="{{ title }}" placeholder="{{ _("Đặt tên để nối tới được") }}"></label>
   {{ writing.writer(body, 14) }}
   {{ parts.lesson_select(lesson, _("Không gắn bài nào")) }}
-  <button>{{ _("Lưu") }}</button>
+  <p class="row bar"><button>{{ _("Lưu") }}</button> <span class="meta" data-unsaved hidden>{{ _("Chưa lưu") }}</span></p>
 </form>
 {% if note_id %}
 <p class="meta">{{ _("Đổi tên thì mọi liên kết tới ghi chú này tự đổi theo.") }}</p>

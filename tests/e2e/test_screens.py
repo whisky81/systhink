@@ -1,7 +1,7 @@
 """Mọi trạng thái của mọi trang đều phải vừa màn hình và đọc được.
 
 Chạy thành một lớp riêng của gate (screens), chia cho nhiều tiến trình, vì phải nhìn vài nghìn lần:
-chín ngôn ngữ, năm cỡ màn hình, hai mươi mốt bộ màu.
+chín ngôn ngữ, năm cỡ màn hình, mười bảy bộ màu.
 """
 
 import os
@@ -26,7 +26,7 @@ PLAYS = (HERE / "plays.js").read_text(encoding="utf-8").replace("SPILLS", SPILLS
 PARTS = (*CODES, "colours")
 # Điện thoại cũ, điện thoại mới, máy tính bảng, laptop, màn hình lớn.
 WIDTHS = (320, 390, 640, 1024, 1440)
-LOOKS = ("sky", "paper", "graphite", "forest", "sea", "lavender", "sakura", "sunset")
+LOOKS = ("sky", "paper", "graphite", "sea", "lavender", "sakura")
 # Màu nền và màu nút khó chiều nhất mà người ta có thể tự chọn.
 HARSH = [
     ("#ff5577", "#222222"),

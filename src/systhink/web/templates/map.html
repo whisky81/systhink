@@ -1,108 +1,135 @@
 {% extends "base.html" %}{% set tab = "systems" %}
 {% import "_item.html" as item with context %}
-{% set at = "/problems/" ~ problem.id ~ "/map" %}
-{% block title %}{{ _("Hệ thống: {title}", title=problem.title) }} · systhink{% endblock %}
+{% import "_map.html" as maps with context %}
+{% import "_steps.html" as steps with context %}
+{% set at = "/problems/" ~ problem.problem.id ~ "/map" %}
+{% set nodes = view.system.nodes %}
+{% block title %}{{ _("Hệ thống: {title}", title=problem.problem.title) }} · systhink{% endblock %}
+
+{# Đi hết một vòng: từng mục, và nó tăng hay giảm. #}
+{% macro chain(found) %}<span class="chain">{% for id, up in turns(found) %}{% if not loop.first %} → {% endif %}<span>{{ names[id] }} <i class="{{ "up" if up else "down" }}" role="img" aria-label="{{ _("tăng") if up else _("giảm") }}">{{ "▲" if up else "▼" }}</i></span>{% endfor %}</span>{% endmacro %}
+
+{# Phím Enter bấm nút gửi đầu tiên của form, tức là app tự chọn "tăng" thay người dùng. Nút đầu tiên bị khóa
+   thì Enter không gửi gì, và steady.js đưa bàn phím tới hai lựa chọn. #}
+{% macro arrows_to_pick(more, less) %}
+<button disabled hidden></button>
+<button name="relation" value="more"><span aria-hidden="true">▲</span> {{ more }}</button>
+<button name="relation" value="less"><span aria-hidden="true">▼</span> {{ less }}</button>
+{% endmacro %}
+
+{# Vừa khép một vòng thì đó là điều đáng nói nhất, nên nó đứng ngay cạnh hình. #}
+{% macro loop_card() %}
+<h2 data-start>{{ _("Bạn vừa tìm ra một vòng lặp!") if new else _("Vòng lặp: {name}", name=_(LOOPS[picked.kind][0])) }}</h2>
+<p class="{{ picked.kind.value }}">{{ chain(picked) }}</p>
+<p>{{ _(LOOPS[picked.kind][1], name=names[picked.nodes[0]]) }}</p>
+<div class="row">
+  <a class="button" href="/problems/{{ problem.problem.id }}{% if not problem.running %}?change=now&loop={{ at_loop }}{% endif %}#tiep">{{ _("Về chuyện của bạn") if problem.running else _("Thử thay đổi vòng này") }}</a>
+  <a class="button quiet" href="{{ at }}{% if chosen %}?node={{ chosen.id }}{% endif %}#them">{{ _("Vẽ tiếp") }}</a>
+</div>
+{% endmacro %}
+
+{# Hai mục mới nối một chiều. Hỏi chiều còn lại, vì đó là đường ngắn nhất để thấy một vòng. #}
+{% macro way_back() %}
+{% set source, target = back %}
+<h2 data-start>{{ _("Thế ngược lại thì sao?") }}</h2>
+<form method="post" action="{{ at }}/ties">
+  <input type="hidden" name="other_id" value="{{ subject.id }}">
+  <input type="hidden" name="name" value="{{ target.name if source == subject else source.name }}">
+  {% if source == subject %}<input type="hidden" name="outward" value="true">{% endif %}
+  <p>{{ _("“{name}” tăng thì “{other}” có đổi theo không?", name=source.name, other=target.name) }}</p>
+  <div class="row pick">
+    {{ arrows_to_pick(_("Có, nó tăng"), _("Có, nó giảm")) }}
+    <a class="button quiet" href="{{ at }}?node={{ subject.id }}#them">{{ _("Không đổi") }}</a>
+  </div>
+</form>
+{% endmacro %}
+
+{# Mỗi lúc chỉ mở một câu. Mở câu kia thì câu này tự gập lại, trình duyệt lo phần đó. #}
+{% macro ask(outward, asked, example, more, less) %}
+{% set mine = (form.outward or false) == outward %}
+<details name="hoi" {% if mine %}open{% endif %}>
+  <summary>{{ asked }}</summary>
+  <form method="post" action="{{ at }}/ties">
+    <input type="hidden" name="other_id" value="{{ subject.id }}">
+    {% if outward %}<input type="hidden" name="outward" value="true">{% endif %}
+    <input name="name" list="moi-muc" maxlength="{{ MAX_NAME }}" required autocomplete="off" aria-label="{{ asked }}" value="{{ form.name if mine }}" placeholder="{{ example }}">
+    <label class="check"><input type="checkbox" name="delayed" value="true" {% if mine and form.delayed %}checked{% endif %}> {{ _("Lâu sau mới thấy") }}</label>
+    <div class="row pick">{{ arrows_to_pick(more, less) }}</div>
+  </form>
+</details>
+{% endmacro %}
+
+{% macro questions() %}
+<h2 data-start>{{ _("Vẽ tiếp quanh “{name}”", name=subject.name) }}</h2>
+{{ ask(false, _("Cái gì làm “{name}” thay đổi?", name=subject.name), _("Ví dụ: ăn ngoài"), _("Làm nó tăng"), _("Làm nó giảm")) }}
+{{ ask(true, _("“{name}” tăng thì kéo theo cái gì?", name=subject.name), _("Ví dụ: cảm giác dư dả"), _("Cái đó tăng"), _("Cái đó giảm")) }}
+<datalist id="moi-muc">
+  {% for node in nodes if node != subject %}<option value="{{ node.name }}"></option>{% endfor %}
+  {# Điều đã ghi ở những lần trước thường chính là một mục của hình. #}
+  {% for event in problem.events if 0 < event.just_before | length <= MAX_NAME and "\n" not in event.just_before %}<option value="{{ event.just_before }}"></option>{% endfor %}
+</datalist>
+{% if nodes | length > 1 %}
+<p class="apart"><a class="button quiet" href="/problems/{{ problem.problem.id }}#tiep">{{ _("Đủ rồi, đi tiếp") }}</a></p>
+<p class="meta">{{ _("Vẽ tiếp quanh mục khác:") }}</p>
+<p class="chips">{% for spot in picture.nodes %}<a class="tag" href="{{ at }}?node={{ spot.id }}#them" {% if spot.id == subject.id %}aria-current="true"{% endif %}>{{ spot.name }}</a> {% endfor %}</p>
+{% endif %}
+{% endmacro %}
+
 {% block wide %}
-{% set scene = view.scene %}
-{% if view.system.nodes %}
-<anime-map class="map" tabindex="0" role="region" aria-label="{{ _("Bản đồ hệ thống") }}">
-  <script type="application/json">{{ picture | tojson }}</script>
-  <svg viewBox="{{ scene.left }} {{ scene.top }} {{ scene.width }} {{ scene.height }}" width="{{ scene.width }}" height="{{ scene.height }}" {% if picked %}class="focus"{% endif %}>
-    <defs>
-      {% for name in ["plain", "reinforcing", "balancing"] %}
-      <marker id="tip-{{ name }}" class="tip {{ name }}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z"/></marker>
-      {% endfor %}
-    </defs>
-    {% for a in scene.arrows %}
-    {% set link = links[a.id] %}
-    {% set kind = a.loop.value if a.loop else "plain" %}
-    <g class="arrow {{ kind }} {{ link.relation.value }} {% if (link.source_id, link.target_id) in pairs and link.relation.value != "flow" %}on{% endif %}" data-link="{{ a.id }}">
-      <title>{{ names[link.source_id] }} {{ _(RELATIONS[link.relation]) }} {{ names[link.target_id] }}{% if link.delayed %}, {{ _("có trễ") }}{% endif %}</title>
-      <path d="M{{ a.x1 }} {{ a.y1 }}Q{{ a.cx }} {{ a.cy }} {{ a.x2 }} {{ a.y2 }}" marker-end="url(#tip-{{ kind }})"/>
-      {% if link.relation.value != "flow" %}
-      <circle cx="{{ a.mx }}" cy="{{ a.my }}" r="12"/>
-      <text x="{{ a.mx }}" y="{{ a.my }}">{{ "+" if link.relation.value == "more" else "−" }}</text>
-      {% endif %}
-      {% if link.delayed %}<text class="late" x="{{ a.mx }}" y="{{ a.my + 26 }}">{{ _("trễ") }}</text>{% endif %}
-    </g>
-    {% endfor %}
-    {% for spot in picture.nodes %}
-    <a href="{{ spot.url }}" data-peek="{{ spot.peek }}" class="node {% if spot.stock %}stock{% endif %} {% if picked and spot.on %}on{% endif %}" data-node="{{ spot.id }}">
-      <foreignObject x="{{ spot.x - 85 }}" y="{{ spot.y - 34 }}" width="170" height="68"><div class="box"><span>{{ spot.name }}</span></div></foreignObject>
-    </a>
-    {% endfor %}
-  </svg>
-</anime-map>
+<header class="page slim">
+  <h1>{{ problem.problem.title }}{% if problem.step.value in ["look", "draw"] %} <small>{{ _("Bước 2 trong 4: tìm nguyên nhân") }}</small>{% endif %}</h1>
+  <a class="button quiet" href="/problems/{{ problem.problem.id }}">{{ _("Quay lại") }}</a>
+</header>
+{% if nodes %}
+<div class="studio" data-still>
+  <anime-map class="map{% if nodes | length < 3 %} few{% endif %}" tabindex="0" role="region" aria-label="{{ _("Hình vẽ của hệ thống") }}">{{ maps.drawing(picture, picked) }}</anime-map>
+  {# Hình nào cũng có bản bằng chữ, cho người nghe trang thay vì nhìn. #}
+  <ul class="unseen" aria-label="{{ _("Mọi mũi tên ({n})", n=view.system.links | length) }}">{% for arrow in picture.arrows %}<li>{{ arrow.title }}</li>{% endfor %}</ul>
+  <section class="card" id="them">
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    {% if picked %}{{ loop_card() }}{% elif back %}{{ way_back() }}{% else %}{{ questions() }}{% endif %}
+  </section>
+</div>
 {% endif %}
 {% endblock %}
+{% block alert %}{% endblock %}
+
 {% block main %}
-{% if view.system.nodes %}
-<p class="meta tip">{{ _("Chạm một hòn đảo để xem và ghi chú.") }}{% if view.system.links %} {{ _("Dấu + là cùng tăng cùng giảm. Dấu − là bên này tăng thì bên kia giảm.") }}{% endif %}</p>
-{% endif %}
-<header class="page">
-  <h1>{{ problem.title }}</h1>
-  {% if picked %}<a class="button quiet" href="{{ at }}">{{ _("Hiện cả hệ thống") }}</a>{% endif %}
-  <a class="button quiet" href="/problems/{{ problem.id }}">{{ _("Về vấn đề") }}</a>
-</header>
-{% if not view.system.nodes %}
+{% if not nodes %}
 <section class="card" id="them">
-  <h2>{{ _("Bạn muốn thứ gì thay đổi?") }}</h2>
-  <p>{{ _("Chọn một thứ có thể nhiều lên hoặc ít đi, ví dụ tiền tiết kiệm, giờ ngủ hay việc còn tồn. Nó sẽ là hòn đảo đầu tiên.") }}</p>
+  <h2 data-start><label for="muc-dau">{{ _("Nhìn vào đâu là biết chuyện này đang đỡ?") }}</label></h2>
+  <p>{{ _("Viết một thứ lên xuống được, như tiền còn lại cuối tháng hay số giờ ngủ. Cả hình sẽ vẽ quanh nó.") }}</p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="{{ at }}/nodes">
     <input type="hidden" name="stock" value="true">
     <div class="row">
-      <input name="name" maxlength="{{ MAX_NAME }}" required autocomplete="off" value="{{ form.name or '' }}" aria-label="{{ _("Tên mục đầu tiên") }}" placeholder="{{ _("Ví dụ: tiền tiết kiệm") }}">
-      <button>{{ _("Đặt hòn đảo đầu tiên") }}</button>
+      <input id="muc-dau" name="name" maxlength="{{ MAX_NAME }}" required autocomplete="off" value="{{ form.name or '' }}" placeholder="{{ _("Ví dụ: tiền còn lại cuối tháng") }}">
+      <button>{{ _("Tiếp") }}</button>
     </div>
   </form>
+  {% if not problem.running %}<p class="apart"><a class="button quiet" href="/problems/{{ problem.problem.id }}?change=now#tiep">{{ _("Để sau, thử thay đổi luôn") }}</a></p>{% endif %}
 </section>
-<form class="inline" method="post" action="{{ at }}/sample">
-  <label>{{ _("Hoặc mở một hệ thống mẫu để xem") }} <select name="key">{% for key, sample in SAMPLES.items() %}<option value="{{ key }}">{{ _(sample.title) }}</option>{% endfor %}</select></label>
-  <button class="quiet">{{ _("Mở mẫu") }}</button>
-</form>
+<details>
+  <summary>{{ _("Xem một hình mẫu trước") }}</summary>
+  <form class="inline" method="post" action="{{ at }}/sample">
+    <label>{{ _("Hình mẫu") }} <select name="key">{% for key, sample in SAMPLES.items() %}<option value="{{ key }}">{{ _(sample.title) }}</option>{% endfor %}</select></label>
+    <button class="quiet">{{ _("Mở mẫu") }}</button>
+  </form>
+</details>
 {% else %}
-<section class="card" id="them">
-  <h2>{{ _("Vẽ tiếp quanh “{name}”", name=subject.name) }}</h2>
-  <form method="post" action="{{ at }}/ties">
-    <input type="hidden" name="other_id" value="{{ subject.id }}">
-    <label>{{ _("Cái gì làm “{name}” thay đổi?", name=subject.name) }}
-      <input name="name" list="moi-muc" maxlength="{{ MAX_NAME }}" required autocomplete="off" value="{{ form.name if not form.outward }}" placeholder="{{ _("Ví dụ: ăn ngoài") }}"></label>
-    <div class="row pick">
-      <button name="relation" value="more"><span class="up">▲</span> {{ _("Làm nó tăng") }}</button>
-      <button name="relation" value="less"><span class="down">▼</span> {{ _("Làm nó giảm") }}</button>
-      <label class="check"><input type="checkbox" name="delayed" value="true"> {{ _("Lâu sau mới thấy") }}</label>
-    </div>
-  </form>
-  <form class="apart" method="post" action="{{ at }}/ties">
-    <input type="hidden" name="other_id" value="{{ subject.id }}">
-    <input type="hidden" name="outward" value="true">
-    <label>{{ _("“{name}” tăng thì kéo theo cái gì?", name=subject.name) }}
-      <input name="name" list="moi-muc" maxlength="{{ MAX_NAME }}" required autocomplete="off" value="{{ form.name if form.outward }}" placeholder="{{ _("Ví dụ: cảm giác dư dả") }}"></label>
-    <div class="row pick">
-      <button name="relation" value="more"><span class="up">▲</span> {{ _("Cái đó tăng") }}</button>
-      <button name="relation" value="less"><span class="down">▼</span> {{ _("Cái đó giảm") }}</button>
-      <label class="check"><input type="checkbox" name="delayed" value="true"> {{ _("Lâu sau mới thấy") }}</label>
-    </div>
-  </form>
-  <datalist id="moi-muc">{% for node in view.system.nodes if node != subject %}<option value="{{ node.name }}"></option>{% endfor %}</datalist>
-  {% if view.system.nodes | length > 1 %}
-  <p class="apart meta">{{ _("Hỏi tiếp về mục khác. Gõ lại tên một mục đã có thì mũi tên nối vào chính nó.") }}</p>
-  <p class="chips">{% for spot in picture.nodes %}<a class="tag" href="{{ at }}?node={{ spot.id }}#them" {% if spot.id == subject.id %}aria-current="true"{% endif %}>{{ spot.name }}</a> {% endfor %}</p>
-  {% endif %}
-</section>
+<p class="meta tip">{{ _("Chạm một mục để xem, ghi chú, đổi tên hoặc xóa.") }}{% if view.system.links %} {{ _("Dấu + là cùng tăng cùng giảm, dấu − là ngược nhau.") }}{% endif %}</p>
 {% endif %}
 
-{% if chosen %}<section class="card" id="muc" data-stay="#muc">{{ item.panel(problem, chosen, view, names, notes) }}</section>{% endif %}
-{% if view.system.links %}
+{% if chosen and not picked and not back %}<section class="card" id="muc" data-stay="#muc">{{ item.panel(problem.problem, chosen, view, names, notes) }}</section>{% endif %}
+{% if view.system.links and not back and not new %}
 <section id="vong-lap">
-  <h2>{{ _("Vòng lặp trong hệ thống này") }}</h2>
+  <h2>{{ _("Vòng lặp trong hình này") }}</h2>
   {% if view.reading.loops %}
   <ol class="loops">
     {% for found in view.reading.loops[:20] %}
-    <li><a class="{{ found.kind.value }}" href="{{ at }}?loop={{ loop.index0 }}" {% if picked == found %}aria-current="true"{% endif %}>
+    <li><a class="{{ found.kind.value }}" href="{{ at }}?loop={{ loop.index0 }}#them" {% if picked == found %}aria-current="true"{% endif %}>
       <strong>{{ _(LOOPS[found.kind][0]) }}</strong>
-      <span class="chain">{% for id, up in turns(found) %}{% if not loop.first %} → {% endif %}<span>{{ names[id] }} <i class="{{ "up" if up else "down" }}" role="img" aria-label="{{ _("tăng") if up else _("giảm") }}">{{ "▲" if up else "▼" }}</i></span>{% endfor %}</span>
-      <span class="meta">{{ _(LOOPS[found.kind][1]) }}</span>
+      {{ chain(found) }}
     </a></li>
     {% endfor %}
   </ol>
@@ -110,41 +137,31 @@
   <p class="meta">{% if view.reading.complete %}{{ _("Có {n} vòng. Ở đây là 20 vòng ngắn nhất.", n=view.reading.loops | length) }}{% else %}{{ _("Có hơn {n} vòng. Ở đây là 20 vòng ngắn nhất.", n=view.reading.loops | length) }}{% endif %}</p>
   {% endif %}
   {% else %}
-  <p>{{ _("Chưa có đường nào quay về chỗ cũ. Hỏi thêm: “{name}” tăng thì kéo theo cái gì, rồi cái đó có quay lại tác động tới nó không?", name=names[view.scene.nodes[0].id]) }}</p>
+  <p>{{ _("Chưa có vòng lặp nào. “{name}” tăng thì kéo theo gì, và thứ đó có làm nó đổi tiếp không?", name=names[view.scene.nodes[0].id]) }}</p>
   {% endif %}
 </section>
-<section>
-  <h2>{{ _("Nên bắt đầu ở đâu") }}</h2>
-  <p>{{ _("Mục có nhiều mũi tên đi ra và nằm trong nhiều vòng lặp thường là chỗ đáng thử. Đây là gợi ý, không phải kết luận.") }}</p>
-  <ol class="rank">
-    {% for spot in view.reading.influence[:3] if spot.outgoing %}
-    <li><strong>{{ names[spot.node] }}</strong> <span class="meta">{{ _("{n} mũi tên đi ra", n=spot.outgoing) }}, {{ _("{n} vòng lặp", n=spot.loops) }}</span></li>
-    {% endfor %}
-  </ol>
-  <a class="button" href="/problems/{{ problem.id }}#thay-doi">{{ _("Chọn một thay đổi để thử") }}</a>
-</section>
 {% endif %}
-{% if view.system.nodes | length > 1 %}
+{% if nodes | length > 1 %}
 <section class="extra">
 <details>
   <summary>{{ _("Nối hai mục đã có") }}</summary>
   <form class="card" method="post" action="{{ at }}/links">
     <div class="row">
-      <label>{{ _("Từ") }} <select name="source_id" class="cut">{% for node in view.system.nodes %}<option value="{{ node.id }}">{{ node.name }}</option>{% endfor %}</select></label>
+      <label>{{ _("Từ") }} <select name="source_id" class="cut">{% for node in nodes %}<option value="{{ node.id }}">{{ node.name }}</option>{% endfor %}</select></label>
       <label>{{ _("Tác động") }} <select name="relation">{% for relation, name in RELATIONS.items() %}<option value="{{ relation.value }}">{{ _(name) }}</option>{% endfor %}</select></label>
-      <label>{{ _("Tới") }} <select name="target_id" class="cut">{% for node in view.system.nodes %}<option value="{{ node.id }}" {% if loop.index == 2 %}selected{% endif %}>{{ node.name }}</option>{% endfor %}</select></label>
+      <label>{{ _("Tới") }} <select name="target_id" class="cut">{% for node in nodes %}<option value="{{ node.id }}" {% if loop.index == 2 %}selected{% endif %}>{{ node.name }}</option>{% endfor %}</select></label>
     </div>
     <label class="check"><input type="checkbox" name="delayed" value="true"> {{ _("Lâu sau mới thấy") }}</label>
-    <button>{{ _("Thêm mũi tên") }}</button>
+    <button class="quiet">{{ _("Thêm mũi tên") }}</button>
   </form>
 </details>
 {% if view.system.links %}
-<details>
+<details id="mui-ten">
   <summary>{{ _("Mọi mũi tên ({n})", n=view.system.links | length) }}</summary>
   <ul class="uses">
-    {% for link in view.system.links %}
-    <li><span>{{ names[link.source_id] }} {{ _(RELATIONS[link.relation]) }} {{ names[link.target_id] }}{% if link.delayed %}, {{ _("có trễ") }}{% endif %}</span>
-      <form method="post" action="{{ at }}/links/{{ link.id }}/delete"><button class="link">{{ _("Xóa") }}</button></form></li>
+    {% for arrow in picture.arrows %}
+    <li><span>{{ arrow.title }}</span>
+      <form method="post" action="{{ at }}/links/{{ arrow.id }}/delete"><button class="link">{{ _("Xóa") }}</button></form></li>
     {% endfor %}
   </ul>
 </details>

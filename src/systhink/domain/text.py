@@ -1,5 +1,6 @@
 """Xử lý chữ. Hàm thuần: cùng đầu vào thì luôn cùng đầu ra."""
 
+import re
 import unicodedata
 
 from systhink.domain.errors import SpokenError
@@ -8,9 +9,12 @@ MAX_TITLE_LENGTH = 200
 # Đủ kín một màn hình điện thoại.
 MAX_OPENING = 800
 
-# Có ít nhất một ký tự không phải khoảng trắng hay ký tự điều khiển, khớp với clean_title.
-# Bản mô tả API dùng mẫu này để nói trước cho client biết tên nào sẽ bị từ chối.
-NOT_BLANK_PATTERN = r"[^\x00-\x20\x7f-\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
+# Có ít nhất một ký tự nhìn thấy được: không phải khoảng trắng, ký tự điều khiển hay ký tự vô hình,
+# như dấu cách không bề rộng. Bản mô tả API dùng mẫu này để nói trước tên nào sẽ bị từ chối.
+NOT_BLANK_PATTERN = (
+    r"[^\x00-\x20\x7f-\xa0\xad\u034f\u061c\u115f\u1160\u1680\u17b4\u17b5\u180e"
+    r"\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\u3164\ufeff\uffa0]"
+)
 
 
 class InvalidTitleError(SpokenError, ValueError):
@@ -26,7 +30,7 @@ def clean_title(raw: str) -> str:
     # Vài chữ hiếm dài ra khi chuẩn hóa. Giữ nguyên chúng để tên hợp lệ không bỗng thành quá dài.
     if len(composed) <= len(title):
         title = composed
-    if not title:
+    if not re.search(NOT_BLANK_PATTERN, title):
         raise InvalidTitleError("Tên không được để trống.")
     if len(title) > MAX_TITLE_LENGTH:
         raise InvalidTitleError("Tên dài tối đa {n} ký tự.", n=MAX_TITLE_LENGTH)
@@ -47,6 +51,24 @@ def opening(text: str, most: int = MAX_OPENING) -> str:
     start = text[:most]
     cut = max(start.rfind(" "), start.rfind("\n"))
     return f"{start[:cut] if cut > 0 else start}…"
+
+
+def places_of(query: str, text: str) -> list[tuple[int, int]]:
+    """Những chỗ trong text khớp với một từ của query, không phân biệt dấu và hoa thường."""
+    wanted = fold(query).split()
+    found = set()
+    for word in re.finditer(r"\S+", text):
+        flat = fold(word[0])
+        parts = [part for part in wanted if part in flat]
+        if not parts:
+            continue
+        # Bỏ dấu có thể đổi độ dài của một chữ, nên phải nhớ mỗi chữ đã bỏ dấu tới từ đâu.
+        letters = enumerate(word[0], word.start())
+        origin = [place for place, letter in letters for _ in fold(letter)]
+        for part in parts:
+            for hit in re.finditer(re.escape(part), flat):
+                found.add((origin[hit.start()], origin[hit.end() - 1] + 1))
+    return sorted(found)
 
 
 def matches(query: str, *texts: str) -> bool:

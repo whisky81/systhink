@@ -1,9 +1,9 @@
-{% extends "base.html" %}{% set tab = "simulate" if is_guest() else "lessons" %}
+{% extends "base.html" %}{% set tab = "lessons" %}
 {% block title %}{{ _("Mô phỏng") }} · systhink{% endblock %}
 {% block alert %}{% endblock %}
 {% block main %}
 <h1>{{ _("Thử trên giấy trước khi làm thật") }}</h1>
-<p>{{ _("Lương của Tom tăng từ {before} lên {after} mà cuối tháng vẫn hết sạch, vì chi tiêu đuổi theo. Nếu ngay ngày nhận lương Tom tự động cất riêng {saved} thì sao? Đổi một số là hình vẽ lại ngay, và bạn cứ thay bằng số của mình.", before=3000, after=3600, saved=600) }}</p>
+<p>{{ _("Tom được tăng lương từ {before} lên {after} mà cuối tháng vẫn hết sạch, vì chi tiêu cũng tăng theo. Cất riêng {saved} ngay ngày nhận lương thì sao? Thay số của bạn vào xem.", before=3000, after=3600, saved=600) }}</p>
 {% macro ask(name, label, least=0, most=MAX_MONEY, needed=True) %}
 <label>{{ label }} <input type="number" name="{{ name }}" min="{{ least }}" max="{{ most }}" value="{{ f[name] if f[name] is not none }}" {% if needed %}required{% endif %}></label>
 {% endmacro %}
@@ -38,6 +38,8 @@
     {%- elif last.changed < last.unchanged %}{{ _("Sau {n} tháng, thay đổi này làm mất {amount}", n=last.number, amount=(last.unchanged - last.changed) | so) }}
     {%- else %}{{ _("Sau {n} tháng, thay đổi này không tạo ra khác biệt", n=last.number) }}{% endif -%}
   </h2>
+  {% set put = f.months - f.transfer_from + 1 %}
+  {% if f.interest == 0 and (last.changed - last.unchanged) | round == f.transfer * put %}<p>{{ _("Vì {saved} mỗi tháng được cất đi trước khi kịp tiêu, trong {n} tháng.", saved=f.transfer, n=put) }}</p>{% endif %}
   <ul class="legend">
     <li><i class="key changed"></i>{{ _("Có cất riêng") }}: <strong>{{ last.changed | so }}</strong></li>
     <li><i class="key unchanged"></i>{{ _("Giữ nguyên") }}: <strong>{{ last.unchanged | so }}</strong></li>
@@ -71,6 +73,8 @@
     {% endfor %}
   </svg>
   </div>
+  {% set spare = (f.later_income if f.later_income is not none else f.income) - f.spending %}
+  {% if f.transfer > spare %}<p class="hint">{{ _("Bạn cất riêng nhiều hơn phần dư mỗi tháng ({spare}), nên phải bớt chi mới đủ. Cất ít hơn thì dễ giữ hơn.", spare=[spare, 0] | max) }}</p>{% endif %}
   {% if crossing is not none and crossing > f.transfer_from %}<p class="hint">{{ _("Bắt đầu từ tháng {start}, mà phải tới tháng {seen} mới thấy khác biệt. Đó là độ trễ: chấm trước lúc đó thì dễ bỏ một thay đổi đúng.", start=f.transfer_from, seen=crossing) }}</p>{% endif %}
 {% endif %}
 </div>

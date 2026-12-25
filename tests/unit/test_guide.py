@@ -26,6 +26,8 @@ FAILED = Intervention("k", "p", Level.HABIT, TODAY, DUE, Outcome.FAILED)
         # Vẽ thẳng từ trang Hệ thống thì chưa có lần nào xảy ra để nhìn.
         ([], [], False, TODAY, Step.DRAW),
         ([SEEN], [], True, TODAY, Step.TRY),
+        # Không nhớ gì mà đã vẽ rồi thì đi tiếp, không bị hỏi lại câu vừa bỏ qua.
+        ([BLANK], [], True, TODAY, Step.TRY),
         ([SEEN], [FAILED], True, TODAY, Step.TRY),
         ([SEEN], [PAST, FAILED], True, TODAY, Step.TRY),
         # Thay đổi gần nhất có tác dụng thì nói ra điều đó, kể cả khi chưa vẽ hay chưa ghi manh mối.

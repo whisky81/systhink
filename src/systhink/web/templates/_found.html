@@ -1,6 +1,9 @@
 {% for note in notes %}
-<li><a href="/notes/{{ note.id }}">{{ note.title }}</a></li>
+<li><a href="/notes/{{ note.id }}">{{ name_of(note) }}</a></li>
 {% endfor %}
-{% for id, title in problems %}<li><a href="/problems/{{ id }}">{{ title }} <span class="meta">{{ _("vấn đề") }}</span></a></li>{% endfor %}
-{% if new %}<li><form method="post" action="/notes/new"><button name="title" value="{{ q | trim }}">{{ _("Viết ghi chú “{name}”", name=q | trim) }}</button></form></li>
-{% elif not notes and not problems %}<li class="meta">{{ _("Chưa có ghi chú nào có tên.") }}</li>{% endif %}
+{# Tên không khớp thì phải nói rõ nó khớp ở đâu, nếu không người tìm tưởng app tìm sai. #}
+{% for found in problems %}
+<li><a href="/problems/{{ found.problem.id }}{% if found.on_map %}/map{% endif %}">{{ found.problem.title }} <span class="meta">{{ _("vấn đề") }}</span>{% if found.line %}<br><span class="meta">{{ found.line | marked(q) }}</span>{% endif %}</a></li>
+{% endfor %}
+{% if not notes and not problems %}<li class="meta" role="status">{{ _("Không tìm thấy.") if q else _("Chưa có ghi chú nào.") }}</li>{% endif %}
+{% if new %}<li><form method="post" action="/notes/new"><button name="title" value="{{ q }}">{{ _("Viết ghi chú “{name}”", name=q) }}</button></form></li>{% endif %}

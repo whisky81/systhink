@@ -47,7 +47,7 @@ def test_colours_are_there_from_the_first_moment(page: Page) -> None:
     page.add_init_script(WATCH)
     page.goto("/lessons")
     assert page.evaluate("early") == 0
-    choose(page, "Rừng")
+    choose(page, "Hoa anh đào")
     page.goto("/lessons/3")
     assert page.evaluate("early") > 0
 
@@ -58,14 +58,10 @@ def test_own_colours(page: Page) -> None:
     page.get_by_label("Màu nền").fill("#402040")
     page.get_by_label("Màu nút").fill("#00ffcc")
     assert page.evaluate(BACK) == "rgb(64, 32, 64)"
-    page.reload()
+    page.goto("/notes/new")
     assert page.evaluate(BACK) == "rgb(64, 32, 64)"
-    assert (
-        page.get_by_role("button", name="Ghi lại").evaluate(
-            "(it) => getComputedStyle(it).backgroundColor"
-        )
-        == "rgb(0, 255, 204)"
-    )
+    save = page.get_by_role("button", name="Lưu", exact=True)
+    assert save.evaluate("(it) => getComputedStyle(it).backgroundColor") == "rgb(0, 255, 204)"
 
 
 def test_a_broken_choice_is_ignored(page: Page) -> None:

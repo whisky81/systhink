@@ -42,7 +42,10 @@ from systhink.ports import (
 )
 from systhink.words import language, say, speaking
 
+# Không mở app lâu hơn thế thì phải đăng nhập lại. Dùng đều thì phiên được giữ, nhưng nửa năm vẫn
+# phải chứng minh hộp thư một lần.
 SESSION = timedelta(days=30)
+LONGEST_SESSION = timedelta(days=180)
 MAX_SESSIONS = 20
 CODE_LIFE = timedelta(minutes=10)
 MAX_ATTEMPTS = 5
@@ -275,7 +278,7 @@ class Access:
     def _open(self, tx: Transaction, person_id: str, email: str, device: str) -> str:
         now, mine = self.clock.now(), []
         for old in tx.all(LoginSession):
-            if now - old.started_at >= SESSION:
+            if not _alive(old, now):
                 tx.remove(old)
             elif old.person_id == person_id:
                 mine.append(old)
@@ -295,7 +298,7 @@ class Access:
         if (
             found is None
             or not _same(found.signature, self._sign("session", session_id, token))
-            or self.clock.now() - found.started_at >= SESSION
+            or not _alive(found, self.clock.now())
         ):
             return None
         # Đổi SYSTHINK_OWNER_EMAIL là phiên của chủ cũ hết hiệu lực.
@@ -317,7 +320,7 @@ class Access:
     def sessions(self, person: Person) -> Sequence[LoginSession]:
         """Mới nhất trước."""
         mine = [s for s in self.store.all(LoginSession) if s.person_id == person.user_id]
-        return [s for s in reversed(mine) if self.clock.now() - s.started_at < SESSION]
+        return [s for s in reversed(mine) if _alive(s, self.clock.now())]
 
     def end_session(self, person: Person, session_id: str) -> None:
         with self.store.transaction() as tx:
@@ -412,7 +415,7 @@ class Access:
         _need_owner(actor)
         now, usage = self.clock.now(), self.census.usage()
         members, mode = self.store.all(Member), _mode(self.store)
-        sessions = [s for s in self.store.all(LoginSession) if now - s.started_at < SESSION]
+        sessions = [s for s in self.store.all(LoginSession) if _alive(s, now)]
         codes = [code for code in self.store.all(LoginCode) if now - code.sent_at < DAY]
         devices = Counter(session.person_id for session in sessions)
         return Overview(
@@ -480,6 +483,11 @@ class Access:
         # Mỗi phần kèm độ dài, nên hai bộ khác nhau không thể ghép thành cùng một chuỗi.
         message = "".join(f"{len(part)}:{part}" for part in parts).encode("utf-8", "surrogatepass")
         return hmac.new(self.secret.encode(), message, hashlib.sha256).hexdigest()
+
+
+def _alive(session: LoginSession, now: datetime) -> bool:
+    idle = now - (session.seen_at or session.started_at)
+    return idle < SESSION and now - session.started_at < LONGEST_SESSION
 
 
 def _member(tx: Transaction, email: str) -> Member | None:

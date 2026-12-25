@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% set tab = "home" %}
+{% import "_map.html" as maps with context %}
+{% block title %}systhink: {{ _("tìm ra thứ khiến chuyện cũ cứ quay lại") }}{% endblock %}
+{% block hero %}
+<section class="hero open">
+  {% set bare = True %}{% include "_scene.html" %}
+  {% include "_motto.html" %}
+  <div class="pair">
+    {# Ô này không có tên, nên chữ gõ vào không bao giờ lên địa chỉ trang. steady.js giữ nó trong thẻ đang mở,
+       và chỉ gửi đi khi đã đăng nhập. #}
+    <form class="card capture" action="/login">
+      <h1>{{ _("Tháng nào cũng hết tiền, đêm nào cũng ngủ muộn?") }}</h1>
+      <p>{{ _("systhink giúp bạn ghi lại từng lần nó xảy ra, tìm ra nguyên nhân, rồi thử một thay đổi nhỏ trong hai tuần xem có đỡ không.") }}</p>
+      <label for="chuyen">{{ _("Chuyện gì cứ lặp lại với bạn?") }}</label>
+      <div class="row">
+        <input id="chuyen" data-story maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" required placeholder="{{ _("Ví dụ: hết tiền trước kỳ lương") }}">
+        <button>{{ _("Bắt đầu") }}</button>
+      </div>
+      <p class="meta">{{ _("Miễn phí. Bước sau xin email của bạn, chỉ để giữ lại điều bạn viết.") }}</p>
+    </form>
+    <loop-demo class="demo">
+      <anime-map class="map" data-plain role="img" aria-label="{{ _("Một vòng lặp: mệt, uống cà phê, khó ngủ, rồi lại mệt") }}">{{ maps.drawing(demo) }}</anime-map>
+      <div class="card">
+        <p role="status">{{ _("Mệt thì uống cà phê. Uống nhiều thì khó ngủ. Khó ngủ thì mai lại mệt.") }}</p>
+      </div>
+    </loop-demo>
+  </div>
+</section>
+{% endblock %}
+{% block main %}
+<ol class="three">
+  <li><strong>{{ _("Ghi lại") }}</strong> {{ _("Mỗi lần nó xảy ra, ngay trước đó có gì?") }}</li>
+  <li><strong>{{ _("Tìm nguyên nhân") }}</strong> {{ _("App hỏi vài câu, rồi vẽ ra cái vòng làm nó lặp lại.") }}</li>
+  <li><strong>{{ _("Thử một thay đổi nhỏ") }}</strong> {{ _("Mỗi ngày chỉ trả lời Có hay Không, hai tuần sau xem có đỡ không.") }}</li>
+</ol>
+<section class="card">
+  <h2>{{ _("Chưa muốn viết gì? Đọc trước cũng được") }}</h2>
+  <p>{{ _("17 bài học ngắn, hình nào cũng kéo thử được. Không cần tài khoản.") }}</p>
+  <p class="row"><a class="button quiet" href="/lessons/1">{{ _("Đọc bài đầu tiên") }}</a> <a class="button quiet" href="/lessons">{{ _("Xem cả 17 bài") }}</a></p>
+</section>
+{% endblock %}

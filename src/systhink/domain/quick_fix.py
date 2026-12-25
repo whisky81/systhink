@@ -3,10 +3,12 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
+from itertools import pairwise
 
 from systhink.domain.errors import RuleViolationError
 
-USES_TO_COMPARE = 3
+# Ba lần thì mới có hai khoảng cách, và hai khoảng ngắn dần thường chỉ là tình cờ.
+USES_TO_COMPARE = 4
 MAX_AMOUNT = 10**15
 
 
@@ -33,19 +35,16 @@ class QuickFixAlarm:
 
 
 def check_quick_fix(uses: Sequence[QuickFixUse]) -> QuickFixAlarm:
-    """So ba lần gần nhất. Hai lần là chưa đủ để nói tới xu hướng.
+    """So bốn lần gần nhất: lần sau có tới sớm hơn, hoặc nhiều hơn lần trước không.
 
     Các lần cùng ngày giữ nguyên thứ tự được đưa vào.
     """
     recent = sorted(uses, key=lambda use: use.used_on)[-USES_TO_COMPARE:]
     if len(recent) < USES_TO_COMPARE:
         return QuickFixAlarm(more_often=False, larger=False)
-    first, second, third = recent
-    more_often = third.used_on - second.used_on < second.used_on - first.used_on
-    larger = (
-        first.amount is not None
-        and second.amount is not None
-        and third.amount is not None
-        and first.amount < second.amount < third.amount
+    gaps = [later.used_on - use.used_on for use, later in pairwise(recent)]
+    amounts = [use.amount for use in recent if use.amount is not None]
+    return QuickFixAlarm(
+        more_often=all(later < gap for gap, later in pairwise(gaps)),
+        larger=len(amounts) == len(recent) and all(a < b for a, b in pairwise(amounts)),
     )
-    return QuickFixAlarm(more_often, larger)

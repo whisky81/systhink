@@ -1,11 +1,13 @@
 // Lớp 3D nằm chồng lên trang đã dùng được. Hỏng ở bất kỳ đâu thì bản phẳng vẫn còn nguyên.
+import { machine } from "../keep.js";
 import { t } from "../words.js";
 
 const KEY = "systhink-3d";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 // Người dùng đã chọn thì theo họ. Chưa chọn thì tôn trọng cài đặt giảm chuyển động của máy.
-const wanted = () => (localStorage.getItem(KEY) ?? (calm.matches ? "off" : "on")) === "on";
+let chosen = machine.get(KEY);
+const wanted = () => (chosen || (calm.matches ? "off" : "on")) === "on";
 
 function hasWebGL() {
   const context = document.createElement("canvas").getContext("webgl2");
@@ -19,10 +21,12 @@ class Scene3D extends HTMLElement {
     this.button.type = "button";
     this.button.className = "quiet toggle";
     this.button.addEventListener("click", () => {
-      localStorage.setItem(KEY, this.world ? "off" : "on");
+      chosen = this.world ? "off" : "on";
+      machine.set(KEY, chosen);
       document.querySelectorAll("anime-map, anime-hero").forEach((scene) => scene.sync());
     });
-    this.append(this.button);
+    // Cảnh để ngắm thì không cần thêm một nút để người mới phải nghĩ. Nút chỉ có ở hình vẽ của hệ thống.
+    if (this.matches("anime-map:not([data-plain])")) this.append(this.button);
     this.sync();
   }
 

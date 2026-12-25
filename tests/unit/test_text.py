@@ -14,6 +14,7 @@ from systhink.domain.text import (
     clean_title,
     fold,
     matches,
+    places_of,
 )
 
 
@@ -29,10 +30,17 @@ def test_clean_title_treats_both_unicode_forms_as_equal() -> None:
     assert clean_title(unicodedata.normalize("NFD", "độ trễ")) == clean_title("độ trễ")
 
 
-@pytest.mark.parametrize("raw", ["", "   ", "\n\t", "\x00", "\x7f \x85"])
+# Hai ca cuối là chữ không nhìn thấy: dấu cách không bề rộng, và ký tự trống của tiếng Hàn.
+@pytest.mark.parametrize("raw", ["", "   ", "\n\t", "\x00", "\x7f \x85", "\u200b", "\u3164 \u2060"])
 def test_clean_title_rejects_blank(raw: str) -> None:
     with pytest.raises(InvalidTitleError, match=r"^Tên không được để trống\.$"):
         clean_title(raw)
+
+
+def test_clean_title_keeps_the_joiners_inside_a_word() -> None:
+    """Emoji cả nhà ghép bằng một ký tự vô hình. Bỏ nó đi thì thành ba người đứng rời."""
+    family = "\U0001f468\u200d\U0001f469\u200d\U0001f467"
+    assert clean_title(family) == family
 
 
 def test_clean_title_length_boundary() -> None:
@@ -109,3 +117,31 @@ def test_search_ignores_accents_and_order() -> None:
     assert matches("ĐỘ", "a", "độ")
     assert matches("", "gì cũng được")
     assert not matches("do nong", "Độ trễ")
+
+
+@pytest.mark.parametrize(
+    ("query", "text", "found"),
+    [
+        ("no", "Nợ nần và nó", ["Nợ", "nó"]),
+        ("THE no", "trả nợ thẻ", ["nợ", "thẻ"]),
+        ("a", "ba ba", ["a", "a"]),
+        ("x", "Nợ", []),
+        ("", "Nợ", []),
+        # Một chữ có thể dài ra khi bỏ hoa thường, và chỗ sau nó vẫn phải đúng.
+        ("ss s", "Straße sông", ["S", "ß", "s"]),
+        # Hai từ chồng lên nhau, như khi gõ "tiền tiề".
+        ("tien tie", "tiền", ["tiề", "tiền"]),
+    ],
+)
+def test_places_of(query: str, text: str, found: list[str]) -> None:
+    assert [text[start:end] for start, end in places_of(query, text)] == found
+
+
+@given(st.text(), st.text(max_size=5))
+def test_places_agree_with_matches(text: str, query: str) -> None:
+    places = places_of(query, text)
+    assert all(0 <= start < end <= len(text) for start, end in places)
+    words = fold(query).split()
+    assert {word for word in words if places_of(word, text)} == {
+        w for w in words if w in fold(text)
+    }

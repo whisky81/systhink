@@ -2,7 +2,8 @@
 {# Phần chữ đứng ngay dưới tên, giống hệt phần đã hiện sẵn, nên thứ tới sau không đẩy chữ đang đọc đi. #}
 {% set note, find = page.note, note_finder() %}
 <header class="page">
-  <h2>{{ name_of(note) }}</h2>
+  {# Ghi chú chưa đặt tên thì chữ ngay dưới đã nói hết, nhắc lại dòng đầu chỉ thêm rối. #}
+  <h2>{{ note.title or _("Ghi chú") }}</h2>
   <button type="button" class="quiet" data-close autofocus>{{ _("Đóng") }}</button>
 </header>
 <div class="prose">{{ note.body | markdown(find) }}</div>

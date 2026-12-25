@@ -7,20 +7,25 @@
   <anime-hero>{% include "_scene.html" %}</anime-hero>
   <form class="card capture" method="post" action="/login" hx-boost="false">
     <input type="hidden" name="lesson" value="{{ lesson }}">
+    {% if lost %}<p role="alert">{{ _("Bạn đã đăng xuất nên chưa lưu được. Đăng nhập lại, chữ vừa viết vẫn còn.") }}</p>
+    {% elif away %}<p class="hint">{{ _("Phiên đăng nhập đã hết. Vào lại là thấy mọi thứ như cũ.") }}</p>{% endif %}
     <h1><label for="email">{{ _("Vào bằng email của bạn") }}</label></h1>
+    <p data-told hidden>{{ _("App đang giữ “<strong>{story}</strong>” cho bạn. Vào là bắt đầu được ngay.", story="") }}</p>
     <div class="row">
-      <input type="email" id="email" name="email" value="{{ email }}" autocomplete="email" maxlength="254" required placeholder="{{ _("ban@example.com") }}">
+      <input type="email" id="email" name="email" value="{{ email }}" autocomplete="email" maxlength="254" required autofocus {% if error %}aria-invalid="true" aria-describedby="loi"{% endif %} placeholder="{{ _("ban@example.com") }}">
       <button>{{ _("Gửi mã cho tôi") }}</button>
     </div>
-    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    {% if error %}<p role="alert" id="loi">{{ error }}</p>{% endif %}
+    <p class="meta">{{ _("Bạn nhận một mã 8 số qua email, không cần mật khẩu. Lần đầu dùng cũng điền ở đây.") }}</p>
   </form>
 </section>
 {% endblock %}
 {% block alert %}{% endblock %}
 {% block main %}
-<p>{{ _("Bạn nhận một mã 8 số qua email, không cần mật khẩu. Lần đầu dùng cũng điền ở đây để đăng ký.") }}</p>
 <p>{{ _('Chỉ muốn đọc? <a href="/lessons">17 bài học</a> mở cho mọi người, không cần tài khoản.') }}</p>
-<h2>{{ _("Để làm gì?") }}</h2>
-<p>{{ _("Có những chuyện cứ lặp lại dù bạn đã cố hơn, như hết tiền trước kỳ lương. systhink giúp bạn ghi lại từng lần, vẽ ra thứ đang tạo ra nó, rồi thử một thay đổi nhỏ và chờ đủ lâu mới chấm.") }}</p>
-<p class="meta">{{ _("Dữ liệu của mỗi người tách riêng. Người vận hành chỉ thấy email, lần dùng gần nhất và số lượng, không thấy nội dung qua app. Bạn tải về hoặc xóa hẳn lúc nào cũng được.") }}</p>
+<details>
+  <summary>{{ _("Ai đọc được điều bạn viết?") }}</summary>
+  <p>{{ _("Người dùng khác thì không. Trang quản trị chỉ có email, lần dùng cuối và số mục của bạn.") }}</p>
+  <p>{{ _("Dữ liệu không được mã hóa riêng, nên người giữ máy chủ vẫn mở được nếu cố tình. Đừng ghi mật khẩu hay số thẻ vào đây.") }}</p>
+</details>
 {% endblock %}

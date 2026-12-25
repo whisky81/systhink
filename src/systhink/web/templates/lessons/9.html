@@ -10,7 +10,7 @@
 <p>{{ _("Cách một: tối nào cũng tự nhắc mình tiêu ít đi. Mỗi ngày một trận, và chỉ cần thua vài trận là xong. Cách hai: bỏ ra năm phút đặt lệnh tự chuyển tiền vào ngày nhận lương. Từ tháng sau nó tự chạy, kể cả tháng bạn quên, bận hay buồn.") }}</p>
 <p>{{ _("Tổng công sức của cách hai nhỏ hơn hẳn, và kết quả lớn hơn. Một điểm đòn bẩy tốt trông như vậy: làm một lần, rồi nó làm tiếp thay bạn.") }}</p>
 <h2>{{ _("Lùi lại một bước so với chỗ đau") }}</h2>
-<p>{{ _("Vấn đề lộ ra ở đuôi, đòn bẩy nằm ở đầu. Mã lỗi cứ lên production thì sửa từng lỗi là làm việc ở đuôi, còn thêm một bộ kiểm tra tự chạy trước khi gộp mã là làm việc ở đầu. Sáng nào cũng dậy muộn thì chỗ đáng sửa là giờ đi ngủ, không phải chuông báo thức.") }}</p>
+<p>{{ _("Vấn đề lộ ra ở đuôi, đòn bẩy nằm ở đầu. Sáng nào cũng dậy muộn thì chỗ đáng sửa là giờ đi ngủ, không phải chuông báo thức.") }}</p>
 <p>{{ _("Đòn bẩy cũng có mặt trái. Chỗ nào nhích nhẹ mà đổi nhiều thì nhích sai cũng hỏng nhiều. Hãy thử ở mức nhỏ trước.") }}</p>
 {% call p.rule() %}{{ _("Trước khi bỏ công mỗi ngày, tìm một thay đổi chỉ cần làm một lần mà sau đó tự chạy tiếp.") }}{% endcall %}
-{% call p.in_app() %}{{ _("Khi tạo thay đổi có ô “làm một lần rồi nó tự chạy tiếp”. Ở mỗi hệ thống, app xếp hạng những mục có nhiều mũi tên đi ra và nằm trong nhiều vòng lặp.") }}{% endcall %}
+{% call p.in_app() %}{{ _("Vẽ xong, app gợi ý một mục nên thử trước: mục nằm trong vòng lặp, hoặc mục kéo theo nhiều thứ khác.") }}{% endcall %}

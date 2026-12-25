@@ -108,6 +108,11 @@ def _place(system: SystemMap) -> list[Placed]:
         chosen = {n.id for n in others}
     inside = [node for node in others if node.id in chosen]
     outside = [node for node in others if node.id not in chosen]
+    if len(others) == 1:
+        # Chỉ có hai mục thì đặt cạnh nhau, để hai mũi tên ngược chiều không đè lên tên mục.
+        only = others[0]
+        side = -1 if _side(only, focus, system.links) == 0 else 1
+        return [Placed(focus.id, 0, 0), Placed(only.id, round(side * 1.7 * GAP_X), 0)]
     first = _radius(len(inside), 1.7)
     second = _radius(len(outside), first + 1.5)
     return [Placed(focus.id, 0, 0), *_ring(inside, first), *_ring(outside, second)]

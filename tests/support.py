@@ -18,6 +18,7 @@ from systhink.ports import MailError
 from systhink.services.access import ACCOUNTS, GUESTS, MIN_SECRET, OWNER, Access
 from systhink.services.journal import Journal
 from systhink.web.app import create_app
+from systhink.web.hours import zone_or
 from systhink.web.login import current_user
 
 ROOT = Path(__file__).parent.parent
@@ -27,6 +28,8 @@ REQUESTS_EMPTY = REQUESTS.hexdigest()
 
 OWNER_EMAIL = "chu@example.com"
 START = datetime(2026, 1, 1, 5, tzinfo=UTC)
+# Trình duyệt chưa nói múi giờ thì coi như đang ở Việt Nam, giống bản chạy thật.
+HANOI = zone_or(ZoneInfo("Asia/Ho_Chi_Minh"))
 
 
 @dataclass
@@ -83,14 +86,14 @@ def alembic_config(db: Path) -> Config:
 def build_journal(db: Path, clock: FakeClock | None = None) -> Journal:
     command.upgrade(alembic_config(db), "head")
     store = SqlStore(tracked_engine(db), lambda: OWNER)
-    return Journal(store, clock or FakeClock(), SequentialIds(), ZoneInfo("Asia/Ho_Chi_Minh"))
+    return Journal(store, clock or FakeClock(), SequentialIds(), HANOI)
 
 
 def build_test_app(
-    db: Path, clock: FakeClock | None = None, *, country_header: str | None = None
+    db: Path, clock: FakeClock | None = None, *, zone_header: str | None = None
 ) -> FastAPI:
     journal = build_journal(db, clock)
-    return create_app(journal, ["testserver", "localhost"], country_header=country_header)
+    return create_app(journal, ["testserver", "localhost"], zone_header=zone_header)
 
 
 @dataclass
@@ -122,7 +125,11 @@ class Site:
 
 
 def build_site(
-    db: Path, *, ip_header: str | None = None, country_header: str | None = None
+    db: Path,
+    *,
+    ip_header: str | None = None,
+    country_header: str | None = None,
+    zone_header: str | None = None,
 ) -> Site:
     command.upgrade(alembic_config(db), "head")
     engine, clock, ids, mailer = tracked_engine(db), FakeClock(), SequentialIds(), FakeMailer()
@@ -139,7 +146,11 @@ def build_site(
         owner_email=OWNER_EMAIL,
         secret="x" * MIN_SECRET,
     )
-    journal = Journal(SqlStore(engine, current_user), clock, ids, ZoneInfo("Asia/Ho_Chi_Minh"))
-    headers = {"ip_header": ip_header, "country_header": country_header}
+    journal = Journal(SqlStore(engine, current_user), clock, ids, HANOI)
+    headers = {
+        "ip_header": ip_header,
+        "country_header": country_header,
+        "zone_header": zone_header,
+    }
     app = create_app(journal, ["testserver", "localhost"], access, https=True, **headers)
     return Site(app, access, clock, mailer)

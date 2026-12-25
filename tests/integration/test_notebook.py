@@ -6,6 +6,7 @@ import re
 import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
+from unicodedata import normalize
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,6 +21,7 @@ from systhink.web import vault
 from systhink.web.api import MAX_NOTE
 from systhink.web.app import create_app
 from systhink.web.assets import STATIC
+from systhink.web.markdown import marked
 from systhink.web.notebook import numbers
 from systhink.web.vault import Upload, pack, unpack
 from tests.support import FakeClock, build_journal
@@ -46,7 +48,8 @@ def sky(page: str) -> tuple[list[str], list[list[int]]]:
 
 def named_on(page: str) -> list[str]:
     """Tên các ghi chú trong danh sách của một trang."""
-    return re.findall(r'<h3><a href="/notes/[^"]+" data-peek="[^"]+">(.*?)</a></h3>', page)
+    names = re.findall(r'<h3><a href="/notes/[^"]+" data-peek="[^"]+">(.*?)</a></h3>', page)
+    return [re.sub(r"</?mark>", "", name) for name in names]
 
 
 def write(journal: Journal, title: str, body: str) -> str:
@@ -132,7 +135,11 @@ def test_what_people_write_never_reaches_an_address(client: TestClient) -> None:
             )
             # Form GET đưa mọi ô đã điền lên địa chỉ.
             assert (tag, name, value) != ("form", "method", "get")
-    assert client.get("/notes/search").headers["location"] == "/notes"
+    # Trang kết quả có một địa chỉ chung. Chữ đang tìm chỉ nằm trong trình duyệt của người tìm.
+    for asked in ({"q": "BIMAT"}, {"q": "BIMAT", "page": "2"}):
+        found = client.post("/notes/search", data=asked, headers={"hx-request": "true"})
+        assert found.headers["hx-push-url"] == "/notes/search"
+    assert client.get("/notes/search").status_code == 200
 
 
 def test_long_lists_are_split_into_pages(journal: Journal, client: TestClient) -> None:
@@ -154,7 +161,7 @@ def test_long_lists_are_split_into_pages(journal: Journal, client: TestClient) -
     odd = f"/notes?tag={code_of('lẻ')}"
     assert named_on(client.get(odd).text) == newest_first[1::2]
     assert "Các trang" not in client.get(odd).text
-    assert len(Notebook(journal).named("so")) == FOUND
+    assert len(Notebook(journal).find("so")) == FOUND
 
 
 @pytest.mark.parametrize(
@@ -178,9 +185,8 @@ def test_the_list_shows_only_the_first_lines(client: TestClient) -> None:
     assert '<p class="brief">Đầu đề đậm và khoản tiền. chữ chữ' in page
     assert "HẾT" not in page
     # Bấm vào thì xem được ngay, vì phần đầu của ghi chú đã đi kèm trang.
-    assert '<template data-of="/notes/id-1/peek"><h1>Đầu đề</h1>' in page.replace(
-        ' id="muc-dau-de"', ""
-    )
+    held = '<template data-of="/notes/id-1/peek" data-name="Dài"><h1 id="muc-dau-de">Đầu đề</h1>'
+    assert held in page
     assert "HẾT" in client.get("/notes/id-1/peek").text
 
 
@@ -221,7 +227,8 @@ def test_search_keeps_its_words_and_its_place(journal: Journal, client: TestClie
     asked = {"hx-request": "true", "hx-current-url": "http://testserver/notes/search"}
     here = {"q": "no", "page": 2}
     left = client.post("/notes/id-1/delete", data=here, headers=asked)
-    assert (left.headers["hx-push-url"], named_on(left.text)) == ("/notes/search", ["Nợ 1"])
+    # Đang ở đúng trang kết quả rồi thì không thêm một bước vào nút quay lại.
+    assert (left.headers["hx-push-url"], named_on(left.text)) == ("false", ["Nợ 1"])
     # Không có JavaScript thì về danh sách. Tìm bằng ô trống là xem tất cả.
     assert client.post("/notes/id-2/delete", data=here).headers["location"] == "/notes"
     assert "Khác" in named_on(client.post("/notes/search", data={"q": " "}).text)
@@ -251,6 +258,24 @@ def test_deleting_leaves_you_where_you_were(client: TestClient, page: str, after
     assert client.get("/notes/id-1").status_code == 404
 
 
+def test_a_note_deleted_elsewhere_gives_back_what_was_typed(client: TestClient) -> None:
+    client.post("/notes", data={"title": "A", "body": "x"})
+    # Bấm xóa hai lần, hay ở hai thẻ, thì điều người ta muốn vẫn là một.
+    assert [client.post("/notes/id-1/delete").status_code for _ in range(2)] == [303, 303]
+    answer = client.post("/notes/id-1", data={"title": "A", "body": "công viết"})
+    assert (answer.status_code, "đã bị xóa ở nơi khác" in answer.text) == (409, True)
+    assert ">công viết</textarea>" in answer.text
+    # Bấm Lưu ở trang đó là ra một ghi chú mới, không gửi về địa chỉ đã mất.
+    assert 'method="post" action="/notes"' in answer.text
+
+
+def test_the_sky_is_offered_once_there_is_something_to_see(client: TestClient) -> None:
+    client.post("/notes", data={"title": "A", "body": "x"})
+    assert 'href="/notes/graph"' not in client.get("/notes").text
+    client.post("/notes", data={"title": "B", "body": "[[A]]"})
+    assert 'href="/notes/graph"' in client.get("/notes").text
+
+
 def test_every_writing_box_knows_the_other_notes(client: TestClient) -> None:
     client.post("/notes", data={"title": '"><b>A', "body": "x"})
     client.post("/notes", data={"body": "không tên"})
@@ -262,16 +287,48 @@ def test_every_writing_box_knows_the_other_notes(client: TestClient) -> None:
 
 def test_todays_note_is_opened_not_duplicated(tmp_path: Path) -> None:
     clock = FakeClock()
-    notebook = Notebook(build_journal(tmp_path / "app.db", clock))
-    first = notebook.open_today()
-    assert first.title == "2026-01-01"
-    assert notebook.open_today() == first
+    journal = build_journal(tmp_path / "app.db", clock)
+    client = TestClient(create_app(journal, ["testserver"]), follow_redirects=False)
+    # Mở ra xem rồi đi thì không để lại một ghi chú rỗng nào.
+    fresh = client.post("/notes/today").text
+    assert 'value="2026-01-01"' in fresh
+    assert ">Chuyện gì xảy ra:\n\nNgay trước đó:\n\nMình nhận ra:</textarea>" in fresh
+    assert journal.notes() == []
+    client.post("/notes", data={"title": "2026-01-01", "body": "x"})
+    assert client.post("/notes/today").headers["location"] == "/notes/id-1/edit"
     clock.skip(1)
-    assert notebook.open_today().title == "2026-01-02"
-    client = TestClient(create_app(notebook.journal, ["testserver"]), follow_redirects=False)
-    assert client.post("/notes/today").headers["location"] == "/notes/id-2/edit"
+    assert 'value="2026-01-02"' in client.post("/notes/today").text
     # Mở địa chỉ thì không tạo gì, chỉ về danh sách.
     assert client.get("/notes/today").headers["location"] == "/notes"
+
+
+def test_a_note_edited_elsewhere_is_never_erased(client: TestClient) -> None:
+    client.post("/notes", data={"title": "Nợ", "body": "bản đầu"})
+    [seen] = re.findall(r'name="seen" value="([^"]+)"', client.get("/notes/id-1/edit").text)
+    phone = {"title": "Nợ", "body": "sửa trên điện thoại", "seen": seen}
+    assert client.post("/notes/id-1", data=phone).status_code == 303
+    apart = client.post("/notes/id-1", data=phone | {"body": "sửa trên laptop"})
+    assert (apart.status_code, "vừa được sửa ở nơi khác" in apart.text) == (409, True)
+    # Bấm Lưu ở trang đó thì ra một ghi chú riêng, và chữ viết dở của bản gốc được dọn theo.
+    assert 'action="/notes" data-instead="/notes/id-1"' in apart.text
+    assert 'value="Nợ (2)"' in apart.text
+    assert ">sửa trên laptop</textarea>" in apart.text
+    assert apart.headers["hx-push-url"] == "/notes/id-1/edit"
+    assert client.get("/api/notes/id-1").json()["body"] == "sửa trên điện thoại"
+    # Trái luật ở lần lưu đầu thì lần sau vẫn nhớ người viết đã thấy bản nào.
+    [seen] = re.findall(r'name="seen" value="([^"]+)"', client.get("/notes/id-1/edit").text)
+    wrong = client.post("/notes/id-1", data=phone | {"title": "[x]", "seen": seen})
+    assert f'name="seen" value="{seen}"' in wrong.text
+
+
+def test_search_shows_where_it_matches(client: TestClient) -> None:
+    body = "đầu " * 100 + "trả <b>nợ</b> thẻ <i>" + "cuối " * 100
+    client.post("/notes", data={"title": "Lương", "body": body})
+    found = client.post("/notes/search", data={"q": "NO the"}).text
+    assert "trả &lt;b&gt;<mark>nợ</mark>&lt;/b&gt; <mark>thẻ</mark> &lt;i&gt;cuối" in found
+    assert "<mark>Lương</mark>" in client.post("/notes/search", data={"q": "luong"}).text
+    # Chữ chép từ máy Mac có dấu viết rời, và dấu đó không được rơi ra ngoài phần tô.
+    assert marked(normalize("NFD", "trả nợ"), "no") == "trả <mark>nợ</mark>"
 
 
 def find(client: TestClient, query: str) -> Response:
@@ -290,6 +347,35 @@ def test_find_quickly(client: TestClient) -> None:
     everything = find(client, " ").text
     assert "Tiền nhà" in everything
     assert "Viết ghi chú" not in everything
+
+
+def test_find_says_where_a_problem_matches(client: TestClient) -> None:
+    client.post("/problems", data={"title": "Hết tiền"})
+    client.post("/problems/id-1/events", data={"just_before": "cãi nhau với sếp"})
+    client.post("/problems/id-1/map/nodes", data={"name": "Ăn ngoài"})
+    past = find(client, "cai nhau").text
+    assert "<mark>cãi</mark> <mark>nhau</mark> với sếp" in past
+    assert 'href="/problems/id-1"' in past
+    # Khớp với một mục trong hình thì mở ra đúng hình đó.
+    assert 'href="/problems/id-1/map"' in find(client, "an ngoai").text
+
+
+def test_find_reads_the_notes_too_but_names_come_first(client: TestClient) -> None:
+    for title, body in (("Chợ", "mua cá, tiền lẻ"), ("Hết tiền", "x"), ("Tiền nhà", "x")):
+        client.post("/notes", data={"title": title, "body": body})
+    found = find(client, "tien").text
+    assert found.index("Tiền nhà") < found.index("Hết tiền") < found.index("Chợ")
+
+
+def test_a_note_without_a_name_is_not_named_after_its_first_line(client: TestClient) -> None:
+    """Lấy dòng đầu làm tên thì đầu trang nói lại y dòng đầu của ghi chú."""
+    client.post("/notes", data={"body": "Hôm nay về muộn\nlại ăn ngoài"})
+    for url in ("/notes/id-1", "/notes/id-1/peek"):
+        page = client.get(url).text
+        assert "<p>Hôm nay về muộn" in page
+        assert "Ghi chú" in re.findall(r"<h[12]>(.*?)</h[12]>", page)
+        assert "Hôm nay về muộn" not in re.findall(r"<h[12]>(.*?)</h[12]>", page)
+    assert 'data-name="Ghi chú"' in client.get("/notes").text
 
 
 def test_a_quick_look_at_a_note(client: TestClient) -> None:
@@ -340,6 +426,8 @@ class TagReader(HTMLParser):
 SCRIPTS = {
     f"{STATIC}/htmx-2.0.11.min.js",
     f"{STATIC}/steady.js",
+    f"{STATIC}/drafts.js",
+    f"{STATIC}/loop.js",
     f"{STATIC}/theme.js",
     f"{STATIC}/notes.js",
     f"{STATIC}/writer.js",
@@ -369,8 +457,8 @@ def test_links_and_names_cannot_carry_scripts(client: TestClient, attack: str) -
         assert reader.scripts <= SCRIPTS
         assert not {"img", "b"} & {tag for tag, _, _ in reader.seen}
         assert not [name for _, name, _ in reader.seen if name.startswith("on")]
-        # Tên ghi chú nằm trong danh sách gợi ý thì chỉ là chữ, không phải địa chỉ để bấm vào.
-        words = {("option", "value"), ("input", "value")}
+        # Ở ba chỗ này tên ghi chú chỉ là chữ để hiện ra, không phải địa chỉ để bấm vào.
+        words = {("option", "value"), ("input", "value"), ("template", "data-name")}
         used = [value for tag, name, value in reader.seen if (tag, name) not in words]
         assert not [value for value in used if value.startswith("javascript")]
 
@@ -410,7 +498,11 @@ def test_to_obsidian_and_back(journal: Journal, tmp_path: Path) -> None:
 def test_importing_never_overwrites(journal: Journal, client: TestClient) -> None:
     write(journal, "A", "của tôi")
     files = [("files", ("a.md", b"m\xe1\xbb\x9bi")), ("files", ("A.md", b"n\xe1\xbb\xafa"))]
-    assert client.post("/data/notes", files=files).headers["location"] == "/notes"
+    assert client.post("/data/notes", files=files).headers["location"] == "/notes?added=2"
+    assert "Đã thêm 2 ghi chú." in client.get("/notes?added=2").text
+    # Địa chỉ gõ tay thì chỉ nhận một con số.
+    assert "ghi chú nào mới" in client.get("/notes?added=0").text
+    assert 'class="hint"' not in client.get("/notes?added=<b>").text
     found = [(note.title, note.body) for note in journal.notes()]
     assert found == [("A (3)", "nữa"), ("a (2)", "mới"), ("A", "của tôi")]
 

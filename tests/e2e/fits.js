@@ -7,8 +7,9 @@ async () => {
   const found = new Set(), slack = 1, styles = new Map();
   // Hộp đang mở nằm trên cùng, và che phần trang phía sau là đúng ý. Nên chỉ soi trong hộp đó.
   const root = [...document.querySelectorAll("dialog[open], [popover]:popover-open")].at(-1) ?? document.body;
-  // Tranh vẽ và cảnh 3D có bài kiểm riêng. Dòng báo mất mạng thì cố ý nổi lên trên trang.
-  const SKIP = "svg, .stars, .stage, .shared, .twin, .toast, script, style, template, noscript, option, datalist, [popover]:not(:popover-open), dialog:not([open])";
+  // Tranh vẽ và cảnh 3D có bài kiểm riêng. Dòng báo mất mạng thì cố ý nổi lên trên trang, còn .unseen là chữ chỉ
+  // dành cho trình đọc màn hình.
+  const SKIP = "svg, .stars, .stage, .shared, .twin, .toast, .unseen, script, style, template, noscript, option, datalist, [popover]:not(:popover-open), dialog:not([open])";
   const PARTS = "button, .button, input, select, textarea, .card, .tag, .pill, .round, .hint, article, table, output";
   const PRESSED = "button, a.button, input:not([type=radio], [type=checkbox]), select, textarea";
   const hasSpaces = !["ja", "zh"].includes(document.documentElement.lang.slice(0, 2));
@@ -95,8 +96,16 @@ async () => {
     }
   }
 
-  // Danh sách gợi ý khi gõ [[ nổi lên trên chữ bên dưới nó là đúng ý.
-  const flat = items.filter(({ el, isText }) => (isText || el.matches(PRESSED)) && !el.closest(".names")).sort((a, b) => a.box.top - b.box.top);
+  // Trên điện thoại, thanh mục nằm đè lên mép dưới là đúng ý. Nhưng cuộn hết trang thì không chữ nào còn khuất sau nó.
+  const bar = root.querySelector(".tabs"), pinned = bar && look(bar).position === "fixed";
+  if (pinned) {
+    const end = Math.max(...items.filter(({ el }) => !bar.contains(el)).map(({ box }) => box.bottom + scrollY));
+    if (end > document.documentElement.scrollHeight - bar.offsetHeight + slack) found.add("thanh dưới che mất cuối trang");
+  }
+
+  // Danh sách gợi ý khi gõ [[ nổi lên trên chữ bên dưới nó là đúng ý. Nút Lưu luôn dính ở mép dưới cũng vậy, và cuộn
+  // tới cuối ô viết thì nó về đúng chỗ của nó.
+  const flat = items.filter(({ el, isText }) => (isText || el.matches(PRESSED)) && !el.closest(".names, .bar") && !(pinned && bar.contains(el))).sort((a, b) => a.box.top - b.box.top);
   flat.forEach((one, place) => {
     for (let next = place + 1; next < flat.length && flat[next].box.top < one.box.bottom; next += 1) {
       const other = flat[next];

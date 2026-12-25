@@ -193,6 +193,9 @@ def test_no_page_is_left_in_vietnamese(site: Site, code: str) -> None:
 
     sign_in(site, guest, OWNER_EMAIL)
     assert guest.post("/example").status_code == 303
+    # Có hai ghi chú nối với nhau thì bầu trời mới có gì để xem.
+    for title, body in (("A", "[[B]]"), ("B", "x")):
+        guest.post("/notes", data={"title": title, "body": body})
     seen = walk(guest, code)
     assert {"/admin", "/account", "/data", "/notes", "/notes/graph", "/systems"} <= seen
     assert "/data/systhink.md" in seen

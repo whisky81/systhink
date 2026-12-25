@@ -36,10 +36,13 @@ def page_of(request: Request) -> str:
     return page if OWN_PAGE.fullmatch(page) else ""
 
 
-def act(action: Callable[[], object], goto: str, again: Callable[..., Response]) -> Response:
-    """Xong thì chuyển trang. Trái luật thì hiện lại đúng trang đó kèm lý do."""
+def act[T](
+    action: Callable[[], T], goto: str | Callable[[T], str], again: Callable[..., Response]
+) -> Response:
+    """Xong thì chuyển trang, có thể là trang của thứ vừa làm ra. Trái luật thì hiện lại đúng trang
+    đó kèm lý do."""
     try:
-        action()
+        made = action()
     except (RuleViolationError, InvalidTitleError) as reason:
         return again(error=tell(reason), status=409)
-    return go(goto)
+    return go(goto if isinstance(goto, str) else goto(made))

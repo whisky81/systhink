@@ -1,12 +1,41 @@
-{% macro check_in(change, today, back="") %}
-{% set i = change.intervention %}
-<form class="inline" method="post" action="/problems/{{ i.problem_id }}/changes/{{ i.id }}/check-in">
-  <input type="hidden" name="day" value="{{ today }}">
+{# Trả lời cho một ngày. Nút có id riêng, nên trả lời xong thì bàn phím và trình đọc màn hình vẫn đứng ở đó. #}
+{% macro answer(change, day, asked, back, yes, no) %}
+{% set i, done, id = change.intervention, change.answers.get(day), "ngay-" ~ change.intervention.id ~ "-" ~ day %}
+<form class="inline" method="post" action="/problems/{{ i.problem_id }}/changes/{{ i.id }}/check-in" role="group" aria-labelledby="{{ id }}">
+  <input type="hidden" name="day" value="{{ day }}">
   <input type="hidden" name="back" value="{{ back }}">
-  <span>{{ _("Hôm nay có làm không?") }}</span>
-  <button class="quiet" name="done" value="true" {% if change.done_today is true %}aria-pressed="true"{% endif %}>{{ _("Có") }}</button>
-  <button class="quiet" name="done" value="false" {% if change.done_today is false %}aria-pressed="true"{% endif %}>{{ _("Không") }}</button>
+  <span id="{{ id }}">{{ asked }}</span>
+  <button class="quiet" id="{{ id }}-co" name="done" value="true" {% if done is true %}aria-pressed="true"{% endif %}>{{ yes }}</button>
+  <button class="quiet" id="{{ id }}-khong" name="done" value="false" {% if done is false %}aria-pressed="true"{% endif %}>{{ no }}</button>
 </form>
+{% endmacro %}
+
+{# Câu hỏi mỗi ngày, và một dòng để biết mình đang ở đâu. Bỏ một ngày thì không ai trách. #}
+{% macro check_in(change, back="") %}
+{% set i, done = change.intervention, change.answers.get(change.today) %}
+{% if i.one_time and not change.settled %}
+{{ answer(change, change.today, _("Bạn làm việc này chưa?"), back, _("Rồi"), _("Chưa")) }}
+{% elif not i.one_time %}
+{{ answer(change, change.today, _("Hôm nay có làm không?"), back, _("Có"), _("Không")) }}
+{% if change.missed_yesterday %}{{ answer(change, change.missed_yesterday, _("Còn hôm qua?"), back, _("Có"), _("Không")) }}{% endif %}
+{{ days(change) }}
+{% endif %}
+<p class="meta">
+  {%- if change.settled %}{{ _("Bạn đã làm xong. Ngày {day} app sẽ hỏi có đỡ không.", day=i.review_on | ngay) }}
+  {%- elif i.one_time %}{{ _("Làm xong thì bấm “{yes}”. Ngày {day} app sẽ hỏi có đỡ không.", yes=_("Rồi"), day=i.review_on | ngay) }}
+  {%- elif done is true %}{{ _("Xong hôm nay. Đã làm {n} ngày, tới {day} app sẽ hỏi có đỡ không.", n=change.days_done, day=i.review_on | ngay) }}
+  {%- elif done is false %}{{ _("Không sao, mai làm tiếp. Tới {day} app sẽ hỏi có đỡ không.", day=i.review_on | ngay) }}
+  {%- else %}{{ _("Mỗi ngày trả lời một câu, tới {day} app sẽ hỏi có đỡ không.", day=i.review_on | ngay) }}{% endif -%}
+</p>
+{% endmacro %}
+
+{# Cả chặng thử thành một hàng chấm: đặc là có làm, gạch là không, rỗng là chưa trả lời. #}
+{% macro days(change) %}
+{% if change.days_planned <= 31 and not change.intervention.one_time %}
+<p class="days" role="img" aria-label="{{ _("Bạn đã làm {n} trong {days} ngày.", n=change.days_done, days=change.days_planned) }}">
+  {%- for day, done in change.days %}<i class="{{ "yes" if done else "no" if done is false }}{% if day == change.today %} at{% endif %}"></i>{% endfor -%}
+</p>
+{% endif %}
 {% endmacro %}
 
 {% macro lesson_select(chosen, empty) %}
@@ -21,15 +50,15 @@
 {% endmacro %}
 
 {# Xóa rồi không lấy lại được, nên hỏi lại một lần. Trình duyệt tự mở và đóng ô hỏi, không cần JavaScript.
-   within: hai nơi cùng có nút xóa của một ghi chú thì ô hỏi phải khác tên.
-   back: đang xem kết quả tìm kiếm nào thì xóa xong vẫn ở lại kết quả đó. #}
-{% macro erase(note, text=None, look="link", within="xoa", back={}) %}
-{% set ask = within ~ "-" ~ note.id %}
-<button type="button" class="{{ look }}" popovertarget="{{ ask }}">{{ text or _("Xóa") }}</button>
-<form id="{{ ask }}" class="ask" popover method="post" action="/notes/{{ note.id }}/delete">
+   Nút hỏi và ô hỏi tách riêng, vì nút có thể nằm trong một form khác mà form thì không lồng nhau được. #}
+{% macro asker(ask, text, look="link", about="") %}
+<button type="button" class="{{ look }}" popovertarget="{{ ask }}" {% if about %}aria-label="{{ text }}: {{ about }}"{% endif %}>{{ text }}</button>
+{% endmacro %}
+{% macro sure(ask, action, what, told=None, back={}) %}
+<form id="{{ ask }}" class="ask" popover method="post" action="{{ action }}">
   {% for name, value in back.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-  <p><strong>{{ name_of(note) }}</strong></p>
-  <p>{{ _("Xóa rồi thì <strong>không lấy lại được</strong>.") }}</p>
+  <p><strong>{{ what }}</strong></p>
+  <p>{{ told or _("Xóa rồi thì <strong>không lấy lại được</strong>.") }}</p>
   <div class="row save">
     <button class="quiet hot">{{ _("Xóa vĩnh viễn") }}</button>
     <button type="button" class="quiet" popovertarget="{{ ask }}" popovertargetaction="hide" autofocus>{{ _("Để lại") }}</button>
@@ -37,18 +66,27 @@
 </form>
 {% endmacro %}
 
+{# within: hai nơi cùng có nút xóa của một ghi chú thì ô hỏi phải khác tên.
+   back: đang xem kết quả tìm kiếm nào thì xóa xong vẫn ở lại kết quả đó. #}
+{% macro erase(note, text=None, look="link", within="xoa", back={}) %}
+{% set ask = within ~ "-" ~ note.id %}
+{{ asker(ask, text or _("Xóa"), look, name_of(note)) }}
+{{ sure(ask, "/notes/" ~ note.id ~ "/delete", name_of(note), back=back) }}
+{% endmacro %}
+
 {# Một ghi chú trong danh sách: chỉ vài dòng đầu. Bấm vào thì xem được ngay, vì nội dung đã đi kèm trang. #}
 {% macro note_card(note, find, title=None, back={}) %}
-{% set text, peek = brief(note), "/notes/" ~ note.id ~ "/peek" %}
+{% set q = back.get("q", "") %}
+{% set text, peek = brief(note, q), "/notes/" ~ note.id ~ "/peek" %}
 <article class="note">
-  <h3><a href="/notes/{{ note.id }}" data-peek="{{ peek }}">{{ name_of(note) }}</a></h3>
-  <template data-of="{{ peek }}">{{ note.body | opening | markdown(find) }}</template>
-  {% if text %}<p class="brief">{{ text }}</p>{% endif %}
+  <h3><a href="/notes/{{ note.id }}" data-peek="{{ peek }}">{{ name_of(note, HEADLINE) | marked(q) }}</a></h3>
+  <template data-of="{{ peek }}" data-name="{{ note.title or _("Ghi chú") }}">{{ note.body | opening | markdown(find) }}</template>
+  {% if text %}<p class="brief">{{ text | marked(q) }}</p>{% endif %}
   <div class="row meta">
     <span>{{ note.updated_at | luc }}</span>
     {% if note.lesson %}<a class="tag" href="/lessons/{{ note.lesson }}">{{ _("Bài {n}: {name}", n=note.lesson, name=_(LESSONS[note.lesson])) }}</a>{% endif %}
     {% if title %}<a class="tag" href="/problems/{{ note.problem_id }}">{{ title }}</a>{% endif %}
-    <span class="acts"><a href="/notes/{{ note.id }}/edit">{{ _("Sửa") }}</a> {{ erase(note, back=back) }}</span>
+    <span class="acts"><a href="/notes/{{ note.id }}/edit" aria-label="{{ _("Sửa") }}: {{ name_of(note) }}">{{ _("Sửa") }}</a> {{ erase(note, back=back) }}</span>
   </div>
 </article>
 {% endmacro %}
