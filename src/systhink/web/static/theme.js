@@ -8,15 +8,13 @@ window.theme = (() => {
     sky: null,
     paper: ["#faf7f0", "#1f1d1a", "#e58a5f"],
     graphite: ["#f4f4f5", "#151517", "#f2c14e"],
-    forest: ["#edf6ee", "#11201a", "#f5b83d"],
     sea: ["#e6f7f7", "#0a2227", "#ff9e7a"],
     lavender: ["#f4f0ff", "#1b1630", "#b9a2ff"],
     sakura: ["#fff0f5", "#27121c", "#ff94b8"],
-    sunset: ["#fff2e4", "#2a1610", "#ff9a5a"],
   };
-  // Màu mang nghĩa giữ nguyên sắc ở mọi bộ: xanh là tăng, đỏ là giảm. Mỗi màu: nền sáng, nền tối, độ tương phản cần có.
+  // Màu mang nghĩa giữ nguyên sắc ở mọi bộ, như hai loại vòng lặp. Mỗi màu: nền sáng, nền tối, độ tương phản cần có.
   const SIGNALS = {
-    up: ["#08693f", "#5fe3a8", 4.5], down: ["#c22b4f", "#ff8da6", 4.5], warn: ["#8a5700", "#ffd76a", 4.5],
+    warn: ["#8a5700", "#ffd76a", 4.5],
     reinforcing: ["#c4204c", "#ff8da6", 4.5], balancing: ["#0f62b5", "#6db8ff", 4.5], plain: ["#5a6596", "#93a0d6", 3],
     changed: ["#1674d1", "#3d8fe0", 3], unchanged: ["#d1507a", "#d9608a", 3],
   };
@@ -95,10 +93,16 @@ window.theme = (() => {
     };
   }
 
+  // Trình duyệt cấm lưu thì lựa chọn chỉ nằm ở đây, cho tới khi tải lại trang.
+  let kept = "";
+  function read() {
+    try { return localStorage.getItem(KEY); } catch { return kept; }
+  }
+
   /** Lựa chọn đang lưu. Thứ gì lạ, do bản cũ hay do ai đó sửa tay, thì coi như chưa chọn. */
   function saved() {
     let found = null;
-    try { found = JSON.parse(localStorage.getItem(KEY)); } catch { /* Trình duyệt cấm lưu, hoặc chữ lưu bị hỏng. */ }
+    try { found = JSON.parse(read()); } catch { /* Chữ lưu bị hỏng. */ }
     const { look, mode, page, go } = found ?? {};
     if (look === "own" && HEX.test(page) && HEX.test(go)) return { look, page, go };
     return { look: Object.hasOwn(LOOKS, look ?? "") ? look : "sky", mode: ["light", "dark"].includes(mode) ? mode : "auto" };
@@ -107,7 +111,7 @@ window.theme = (() => {
   /** Hai màu gốc của một lựa chọn: nền và nút. */
   function colors({ look, mode, page, go }) {
     if (look === "own") return [page, go];
-    const dark = mode === "dark" || (mode !== "light" && system.matches), [day, night, button] = LOOKS[look] ?? ["#eaf6ff", "#11173a", "#ffd23f"];
+    const dark = mode === "dark" || (mode !== "light" && system.matches), [day, night, button] = LOOKS[look] ?? ["#fbf8f2", "#11173a", "#ffb547"];
     return [dark ? night : day, button];
   }
 
@@ -130,7 +134,8 @@ window.theme = (() => {
     dispatchEvent(new Event("theme"));
   }
   function save(choice) {
-    try { localStorage.setItem(KEY, JSON.stringify(choice)); } catch { /* Không lưu được thì vẫn đổi màu cho lần này. */ }
+    kept = JSON.stringify(choice);
+    try { localStorage.setItem(KEY, kept); } catch { /* Không lưu được thì vẫn đổi màu cho lần này. */ }
     apply(choice);
   }
   /** Các cảnh 3D cần biết trời đang sáng hay tối. */

@@ -21,7 +21,8 @@ from systhink.content.lessons import HOOKS, PARTS
 from systhink.domain.language import CODES, HOME
 from systhink.domain.note import LESSONS
 from systhink.domain.system_map import SAMPLES
-from systhink.web.names import LEVELS, LOOPS, OUTCOMES, RELATIONS
+from systhink.web.demo import ROUND
+from systhink.web.names import LOOPS, OUTCOMES, RELATIONS
 
 ROOT = Path(__file__).parent.parent
 SRC = ROOT / "src/systhink"
@@ -81,7 +82,7 @@ def in_tables() -> Iterator[tuple[str, str]]:
     from systhink.domain.snapshot import NOWHERE, UNCLEAN  # noqa: PLC0415
 
     tables: list[Iterable[str]] = [
-        *(pair for pair in (*LEVELS.values(), *LOOPS.values())),
+        *LOOPS.values(),
         OUTCOMES.values(),
         RELATIONS.values(),
         LESSONS.values(),
@@ -89,6 +90,7 @@ def in_tables() -> Iterator[tuple[str, str]]:
         (title for title, _ in PARTS),
         (sample.title for sample in SAMPLES.values()),
         (name for sample in SAMPLES.values() for name in sample.nodes),
+        (name for name, _, _ in ROUND),
         (NOWHERE, UNCLEAN),
     ]
     for table in tables:

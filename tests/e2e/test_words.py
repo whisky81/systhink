@@ -28,7 +28,7 @@ def test_change_language_by_hand(page: Page) -> None:
     with speaking("en"):
         expect(page.get_by_role("link", name=say("Bài học"), exact=True)).to_be_visible()
     page.goto("/")
-    expect(page.get_by_label("What keeps happening to you?")).to_be_visible()
+    expect(page.locator("#title")).to_have_attribute("placeholder", "e.g. broke before payday")
     page.get_by_role("button", name="Language").click()
     page.get_by_role("button", name="Tiếng Việt").click()
     expect(page.locator("html")).to_have_attribute("lang", "vi")

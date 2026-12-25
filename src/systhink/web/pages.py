@@ -1,5 +1,6 @@
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import date, datetime
 from pathlib import Path
@@ -20,8 +21,8 @@ from systhink.domain.note import LESSONS
 from systhink.domain.simulation import MAX_MONEY, TOM, Scenario, compare
 from systhink.domain.snapshot import Snapshot
 from systhink.domain.system_map import MAX_NAME, SAMPLES
-from systhink.domain.text import MAX_TITLE_LENGTH, opening
-from systhink.domain.wiki import brief, by_key, code_of, name_of, tags_in
+from systhink.domain.text import MAX_TITLE_LENGTH, InvalidTitleError, opening
+from systhink.domain.wiki import HEADLINE, brief, by_key, code_of, name_of, tags_in
 from systhink.services.journal import ChangePlan, Journal
 from systhink.services.lookup import NotFoundError
 from systhink.services.maps import Maps
@@ -36,11 +37,13 @@ from systhink.web.api import (
 )
 from systhink.web.assets import STATIC
 from systhink.web.chart import crossing, draw
+from systhink.web.demo import demo
 from systhink.web.export import to_markdown
 from systhink.web.login import is_guest
-from systhink.web.markdown import Find, render
-from systhink.web.names import LEVELS, LOOPS, OUTCOMES, RELATIONS
+from systhink.web.markdown import Find, marked, render
+from systhink.web.names import LOOPS, OUTCOMES, RELATIONS
 from systhink.web.respond import act, go
+from systhink.web.systems import loop_named, where_to_start
 from systhink.web.vault import Upload, pack, unpack
 from systhink.words import (
     LANGUAGES,
@@ -80,7 +83,7 @@ def make_templates(journal: Journal) -> Jinja2Templates:
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
     def local_time(when: datetime) -> str:
-        return moment(when.astimezone(journal.zone))
+        return moment(when.astimezone(journal.zone()))
 
     def note_finder() -> Find:
         known = by_key(journal.notes())
@@ -93,7 +96,10 @@ def make_templates(journal: Journal) -> Jinja2Templates:
     templates.env.filters |= {
         "ngay": day,
         "luc": local_time,
-        "gio": lambda when: f"{when.astimezone(journal.zone):%H:%M:%S}",
+        "gio": lambda when: f"{when.astimezone(journal.zone()):%H:%M:%S}",
+        # Đúng dạng mà ô chọn ngày giờ của trình duyệt cần.
+        "o_gio": lambda when: f"{when.astimezone(journal.zone()):%Y-%m-%dT%H:%M}",
+        "marked": marked,
         "markdown": render,
         "opening": opening,
         "so": number,
@@ -108,11 +114,11 @@ def make_templates(journal: Journal) -> Jinja2Templates:
         "known_names": known_names,
         "is_guest": is_guest,
         "name_of": name_of,
+        "HEADLINE": HEADLINE,
         "brief": brief,
         "code_of": code_of,
         "tags_in": tags_in,
         "MAX_TITLE_LENGTH": MAX_TITLE_LENGTH,
-        "LEVELS": LEVELS,
         "LESSONS": LESSONS,
         "PARTS": PARTS,
         "HOOKS": HOOKS,
@@ -129,20 +135,60 @@ def make_templates(journal: Journal) -> Jinja2Templates:
     return templates
 
 
+def starter(journal: Journal) -> Callable[[str], str]:
+    """Người mới gõ chuyện của mình ở trang đầu rồi mới đăng nhập. Vào tới nơi thì chuyện đó đã được
+    ghi, và trang của nó đang hỏi câu đầu tiên."""
+
+    def begin(story: str) -> str:
+        try:
+            return f"/problems/{journal.create_problem(story, happened_now=True).id}"
+        except (RuleViolationError, InvalidTitleError):
+            # Trang chính có ô để gõ lại, và ô đó nói rõ vì sao.
+            return "/"
+
+    return begin
+
+
 def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIRouter:  # noqa: PLR0915
     pages = APIRouter(include_in_schema=False)
 
     def show(request: Request, name: str, status: int = 200, **values: Any) -> Response:
-        context = {"today": journal.today(), "error": None, "form": {}, **values}
+        context = {"today": journal.today(), "error": None, "form": {}, "late": None, **values}
         return templates.TemplateResponse(request, name, context, status_code=status)
 
     def home_page(request: Request, **extra: Any) -> Response:
         return show(request, "home.html", problems=journal.problems(), **extra)
 
-    def problem_page(request: Request, problem_id: str, **extra: Any) -> Response:
-        values: dict[str, Any] = {"map": maps.view(problem_id)}
-        values["view"] = journal.problem(problem_id)
+    def problem_page(
+        request: Request, problem_id: str, loop: str = "", noted: str = "", **extra: Any
+    ) -> Response:
+        """loop: vòng lặp muốn sửa. noted: lần vừa ghi, để hỏi ngay trước đó có gì."""
+        system, view = maps.view(problem_id), journal.problem(problem_id)
+        failed = sum(change.intervention.outcome is Outcome.FAILED for change in view.changes)
+        values: dict[str, Any] = {
+            "map": system,
+            "view": view,
+            "start_at": where_to_start(system, loop_named(system, loop), skip=failed),
+            "noted": next((event for event in view.events if event.id == noted), None),
+        }
         return show(request, "problem.html", **values, **extra)
+
+    def here(clock: datetime | None) -> datetime | None:
+        """Giờ gõ trên form là giờ nơi người dùng đang ở."""
+        return clock.replace(tzinfo=journal.zone()) if clock else None
+
+    def moved(
+        problem_id: str, event_id: str, on: date | None, at: datetime | None
+    ) -> datetime | None:
+        """Lúc xảy ra mà người dùng vừa đổi, None là vẫn thế. on: chỉ đổi ngày, giữ giờ đã ghi."""
+        events = {event.id: event for event in journal.problem(problem_id).events}
+        if (event := events.get(event_id)) is None:
+            return None
+        old = event.occurred_at.astimezone(journal.zone()).replace(tzinfo=None)
+        new = datetime.combine(on, old.time()) if on else at
+        # Ô chọn giờ chỉ ghi tới phút. Không ai đổi thì giữ nguyên cả giây.
+        same = new is None or f"{new:%F %R}" == f"{old:%F %R}"
+        return None if same else here(new)
 
     def data_page(request: Request, **extra: Any) -> Response:
         return show(request, "data.html", empty=journal.export() == Snapshot(), **extra)
@@ -151,28 +197,30 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
 
     @pages.get("/")
     def home(request: Request) -> Response:
-        return lesson_list(request) if is_guest() else home_page(request)
+        return show(request, "welcome.html", demo=demo()) if is_guest() else home_page(request)
 
     @pages.post("/problems")
     def create_problem(request: Request, title: Annotated[str, Form()] = "") -> Response:
         return act(
             lambda: journal.create_problem(title, happened_now=True),
-            "/",
+            lambda made: f"/problems/{made.id}",
             lambda **extra: home_page(request, form={"title": title}, **extra),
         )
 
     # Một vấn đề
 
     @pages.get("/problems/{problem_id}")
-    def problem(request: Request, problem_id: str, change: str = "") -> Response:
+    def problem(
+        request: Request, problem_id: str, change: str = "", loop: str = "", noted: str = ""
+    ) -> Response:
         """change: muốn thử thay đổi luôn dù chưa vẽ, nên mở sẵn form đó."""
-        return problem_page(request, problem_id, trying=bool(change))
+        return problem_page(request, problem_id, loop, noted, trying=bool(change))
 
     @pages.post("/problems/{problem_id}/again")
     def happened_again(request: Request, problem_id: str) -> Response:
         return act(
             lambda: journal.record_event(problem_id, ""),
-            f"/problems/{problem_id}#su-kien",
+            lambda made: f"/problems/{problem_id}?noted={made.id}#tiep",
             lambda **extra: problem_page(request, problem_id, **extra),
         )
 
@@ -184,23 +232,27 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
         just_before: Annotated[Text, Form()] = "",
         occurred_at: Annotated[datetime | None, Form()] = None,
     ) -> Response:
-        moment = occurred_at.replace(tzinfo=journal.zone) if occurred_at else None
+        typed = {"occurred_at": occurred_at, "just_before": just_before}
         return act(
-            lambda: journal.record_event(problem_id, what, just_before, moment),
+            lambda: journal.record_event(problem_id, what, just_before, here(occurred_at)),
             f"/problems/{problem_id}#su-kien",
-            lambda **extra: problem_page(request, problem_id, **extra),
+            lambda **extra: problem_page(request, problem_id, late=typed, **extra),
         )
 
     @pages.post("/problems/{problem_id}/events/{event_id}")
-    def explain_event(
+    def explain_event(  # noqa: PLR0913, PLR0917
         request: Request,
         problem_id: str,
         event_id: str,
         what: Annotated[Text, Form()] = "",
         just_before: Annotated[Text, Form()] = "",
+        occurred_at: Annotated[datetime | None, Form()] = None,
+        on: Annotated[date | None, Form()] = None,
     ) -> Response:
         return act(
-            lambda: journal.explain_event(event_id, what, just_before),
+            lambda: journal.explain_event(
+                event_id, what, just_before, moved(problem_id, event_id, on, occurred_at)
+            ),
             f"/problems/{problem_id}#su-kien",
             lambda **extra: problem_page(request, problem_id, **extra),
         )
@@ -209,6 +261,16 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
     def delete_event(problem_id: str, event_id: str) -> Response:
         journal.delete_event(event_id)
         return go(f"/problems/{problem_id}#su-kien")
+
+    @pages.post("/problems/{problem_id}/title")
+    def rename_problem(
+        request: Request, problem_id: str, title: Annotated[str, Form()] = ""
+    ) -> Response:
+        return act(
+            lambda: journal.rename_problem(problem_id, title),
+            f"/problems/{problem_id}",
+            lambda **extra: problem_page(request, problem_id, **extra),
+        )
 
     @pages.post("/problems/{problem_id}/purpose")
     def set_purpose(problem_id: str, purpose: Annotated[Text, Form()] = "") -> Response:
@@ -223,6 +285,11 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
             lambda **extra: problem_page(request, problem_id, **extra),
         )
 
+    @pages.post("/problems/{problem_id}/open")
+    def reopen_problem(problem_id: str) -> Response:
+        journal.reopen_problem(problem_id)
+        return go(f"/problems/{problem_id}#tiep")
+
     @pages.post("/problems/{problem_id}/delete")
     def delete_problem(problem_id: str) -> Response:
         journal.delete_problem(problem_id)
@@ -233,18 +300,25 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
         request: Request,
         problem_id: str,
         action: Annotated[Title, Form()],
-        level: Annotated[Level, Form()],
         review_after_days: Annotated[DelayDays, Form()],
+        level: Annotated[Level | None, Form()] = None,
         one_time: Annotated[bool, Form()] = False,
         when: Annotated[Text, Form()] = "",
         easier: Annotated[Text, Form()] = "",
         slack: Annotated[Text, Form()] = "",
     ) -> Response:
         plan = ChangePlan(action, level, review_after_days, one_time, when, easier, slack)
-        typed = {"action": action, "when": when, "easier": easier, "slack": slack}
+        typed = {
+            "action": action,
+            "days": review_after_days,
+            "one_time": one_time,
+            "when": when,
+            "easier": easier,
+            "slack": slack,
+        }
         return act(
             lambda: journal.start_change(problem_id, plan),
-            f"/problems/{problem_id}#thay-doi",
+            f"/problems/{problem_id}#tiep",
             lambda **extra: problem_page(request, problem_id, form=typed, trying=True, **extra),
         )
 
@@ -259,7 +333,15 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
     ) -> Response:
         return act(
             lambda: journal.check_in(change_id, day, done),
-            "/" if back == "home" else f"/problems/{problem_id}#thay-doi",
+            "/" if back == "home" else f"/problems/{problem_id}#tiep",
+            lambda **extra: problem_page(request, problem_id, **extra),
+        )
+
+    @pages.post("/problems/{problem_id}/changes/{change_id}/restart")
+    def restart_change(request: Request, problem_id: str, change_id: str) -> Response:
+        return act(
+            lambda: journal.restart_change(change_id),
+            f"/problems/{problem_id}#tiep",
             lambda **extra: problem_page(request, problem_id, **extra),
         )
 
@@ -273,7 +355,7 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
     ) -> Response:
         return act(
             lambda: journal.review_change(change_id, outcome, learned),
-            f"/problems/{problem_id}#thay-doi",
+            f"/problems/{problem_id}#tiep",
             lambda **extra: problem_page(request, problem_id, **extra),
         )
 
@@ -385,7 +467,7 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
 
     @pages.get("/data/systhink.md")
     def download_markdown() -> Response:
-        content = to_markdown(journal.export(), journal.zone).encode()
+        content = to_markdown(journal.export(), journal.zone()).encode()
         return download(content, "text/markdown", f"systhink-{journal.today()}.md")
 
     @pages.post("/data/import")
@@ -409,7 +491,7 @@ def make_pages(journal: Journal, maps: Maps, templates: Jinja2Templates) -> APIR
             lambda: journal.import_notes(
                 unpack(Upload(f.filename or "", f.file.read(MAX_IMPORT_BYTES + 1)) for f in files)
             ),
-            "/notes",
+            lambda added: f"/notes?added={added}",
             lambda **extra: data_page(request, **extra),
         )
 

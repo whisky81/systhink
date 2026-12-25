@@ -2,7 +2,22 @@
  "Xem phẳng": "Ver no plano",
  "Xem 3D": "Ver em 3D",
  "Số ghi chú gắn ở đây": "Notas fixadas aqui",
- "trễ": "demora",
+ "trễ": "com atraso",
+ "Bỏ đi": "Descartar",
+ "Chữ bạn viết dở, chưa lưu.": "Seu texto pela metade, ainda não salvo.",
+ "Uống thêm một ly": "Mais uma xícara",
+ "Tỉnh được một lúc. Nhưng tối khó ngủ hơn, và mai mệt hơn.": "Você desperta por um tempo. Mas à noite dorme pior, e amanhã o cansaço é maior.",
+ "Mai lại cần thêm một ly nữa. Không phải bạn yếu, mà là cái vòng này đang chạy.": "Amanhã será preciso mais uma xícara. Não é fraqueza: é este ciclo rodando.",
+ "Thôi uống sau 2 giờ chiều": "Sem café depois das 14h",
+ "Cắt đúng một mũi tên là cả vòng yếu đi: dễ ngủ hơn, mai đỡ mệt, và đỡ cần cà phê.": "Corte só uma seta e o ciclo inteiro enfraquece: sono melhor, menos cansaço amanhã, menos café.",
+ "Tìm vòng của bạn": "Achar o seu ciclo",
+ "Làm lại": "Recomeçar",
+ "Mệt thì uống cà phê. Uống nhiều thì khó ngủ. Khó ngủ thì mai lại mệt.": "Cansaço pede café. Muito café estraga o sono. Sono ruim traz cansaço de novo amanhã.",
+ "Thứ này đã bị xóa.": "Isto foi apagado.",
+ "Có {n} kết quả.": [
+  "{n} resultado.",
+  "{n} resultados."
+ ],
  "Lại gần": "Aproximar",
  "Ra xa": "Afastar",
  "Rút nước xuống": "Baixar a água",
@@ -24,7 +39,7 @@
  "Nước đang cạn: vào {in}, ra {out}.": "A água desce: entram {in}, saem {out}.",
  "Nước đứng yên, dù cả hai vẫn đang chảy.": "A água fica parada, embora os dois estejam correndo.",
  "Lãi mỗi năm": "Juros ao ano",
- "Lãi {rate}%: sau 30 năm được {end} triệu. Cộng đều 1 triệu mỗi năm được 40 triệu.": "A {rate}%: {end} mil depois de 30 anos. Somando 1 mil fixo por ano dá 40 mil.",
+ "Lãi {rate}%: sau 30 năm được {end} triệu. Cộng đều 1 triệu mỗi năm được 40 triệu.": "A {rate}%: {end} mil depois de 30 anos. Somando mil fixos por ano dá 40 mil.",
  "Lãi {rate}%: sau 30 năm được {end} triệu, trong khi 10 năm đầu mới tới {early}.": "A {rate}%: {end} mil depois de 30 anos, embora os 10 primeiros só cheguem a {early}.",
  "Mức đặt": "Ajuste",
  "Mở cửa sổ một lúc": "Abrir a janela um pouco",
@@ -49,7 +64,6 @@
  "Nướng": "Grelhar",
  "Bày món": "Montar",
  "Bưng ra": "Servir",
- "Làm lại": "Recomeçar",
  "Cả bếp: {n} suất một giờ": "Cozinha: {n} pratos por hora",
  "Bạn có 5 lần nâng cấp. Làm sao để bếp ra nhiều suất nhất?": "Você tem 5 melhorias. Como tirar mais pratos da cozinha?",
  "Cả bếp ra {meals} suất. Còn {n} lần nâng cấp.": [
@@ -63,7 +77,7 @@
  "Đẩy 10 ký chỉ nâng được {lift} ký, chưa nhấc nổi khối 25 ký.": "Um empurrão de 10 kg só levanta {lift} kg, e não basta para o bloco de 25 kg.",
  "Mục tiêu": "Meta",
  "cỡ {size}": "tamanho {size}",
- "Làm mỗi tuần": "Fazer por semana",
+ "Làm mỗi tuần": "Toda semana",
  "{n} ngày": [
   "{n} dia",
   "{n} dias"
@@ -80,7 +94,7 @@
   "{n} passos"
  ],
  "Làm xong": "Feito",
- "Bỏ qua": "Deixou",
+ "Bỏ qua": "Não feito",
  "{n} bước: khoảng {done} trong 10 buổi tối làm được. Giả định mỗi bước có 2 trong 10 lần bỏ dở.": [
   "{n} passo: feito em cerca de {done} de 10 noites. Supondo que em cada passo você larga 2 vezes em 10.",
   "{n} passos: feito em cerca de {done} de 10 noites. Supondo que em cada passo você larga 2 vezes em 10."
@@ -90,7 +104,7 @@
  "chưa": "nunca",
  "Hết hụt từ tháng {month}: nợ ngừng phình, nhưng {owed} triệu vẫn còn đó.": "A partir do mês {month} não falta mais: a dívida para de inchar, mas {owed} mil continuam lá.",
  "Lãi 0% mà tháng 6 vẫn thiếu 6 triệu. Thủ phạm chính là khoản hụt lặp lại, lãi chỉ làm nó nhanh hơn.": "Mesmo com juros de 0% faltam 6 mil no mês 6. O culpado é a falta que se repete. Os juros só aceleram.",
- "Lãi {rate}%: tháng 6 thiếu {owed} triệu, dù mỗi tháng chỉ hụt 1 triệu.": "A {rate}%: no mês 6 faltam {owed} mil, embora falte só 1 mil por mês.",
+ "Lãi {rate}%: tháng 6 thiếu {owed} triệu, dù mỗi tháng chỉ hụt 1 triệu.": "A {rate}%: no mês 6 faltam {owed} mil, embora só faltem mil por mês.",
  "Lịch đã kín": "Agenda já ocupada",
  "Kín {full}%": "{full}% ocupada",
  "Kín {full}% rồi, chuyện bất ngờ cần 25%: tràn ra {over}%.": "Já está em {full}%, e o imprevisto precisa de 25%: {over}% transborda.",
@@ -115,10 +129,10 @@
  "Ăn ngoài": "Comer fora",
  "Nợ thẻ": "Dívida",
  "Tiền tiết kiệm": "Poupança",
- "Chọn một mục để xem nó tác động tới đâu.": "Escolha um item para ver sobre o que ele age.",
+ "Chọn một mục để xem nó tác động tới đâu.": "Escolha um item para ver o que ele influencia.",
  "{name} tác động tới {n} mục: {list}.": [
-  "{name} age sobre {n} item: {list}.",
-  "{name} age sobre {n} itens: {list}."
+  "{name} influencia {n} item: {list}.",
+  "{name} influencia {n} itens: {list}."
  ],
  "Nhiều mũi tên đi ra nhất, nên đáng thử trước.": "É o que tem mais setas de saída, então vale a pena tentar aqui primeiro.",
  "Lượng": "Quantidade",
@@ -126,10 +140,10 @@
  "Thói quen": "Hábito",
  "22 giờ tắm rồi đọc vài trang sách, tối nào cũng vậy.": "Banho às 22h, depois algumas páginas de um livro, toda noite.",
  "Quy tắc": "Regra",
- "Điện thoại không vào phòng ngủ. Khỏi phải tranh luận mỗi tối.": "Sem celular no quarto. Acabou a discussão de toda noite com você.",
+ "Điện thoại không vào phòng ngủ. Khỏi phải tranh luận mỗi tối.": "Sem celular no quarto. Acabou a discussão de toda noite.",
  "Mục đích": "Propósito",
  "Ngủ là việc đầu tiên của ngày mai, không phải phần còn thừa của hôm nay.": "O sono é a primeira coisa de que amanhã precisa, não o que sobra de hoje.",
- "Vấn đề: đêm nào cũng ngủ muộn. Chọn một bậc để xem cách sửa ở bậc đó.": "O problema: dormir tarde toda noite. Escolha um degrau e veja como você consertaria ali.",
+ "Vấn đề: đêm nào cũng ngủ muộn. Chọn một bậc để xem cách sửa ở bậc đó.": "O problema: dormir tarde toda noite. Escolha um nível e veja como você consertaria ali.",
  "chưa có, vẫn nối được": "ainda não escrita, mas já dá para ligar",
  "Gõ tên ghi chú muốn nối tới": "Digite o nome da nota que quer ligar"
 }

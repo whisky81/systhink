@@ -61,6 +61,23 @@ def test_every_lesson_is_a_whole_lesson(site: Site, number: int) -> None:
     assert "<textarea" not in page or number == 8
 
 
+def test_the_front_page_says_what_the_app_is_for(site: Site) -> None:
+    """Người lạ chỉ nhìn vài giây: một câu hỏi, một ô để gõ, một vòng lặp để thử, ba bước."""
+    page = visitor(site).get("/").text
+    assert re.findall(r"<h1>(.*?)</h1>", page) == [
+        "Tháng nào cũng hết tiền, đêm nào cũng ngủ muộn?"
+    ]
+    [form] = re.findall(r'<form class="card capture".*?</form>', page, re.S)
+    assert (form.count("<input"), form.count("<button")) == (1, 1)
+    # Ô không có tên thì trình duyệt không gửi nó đi đâu, kể cả khi JavaScript hỏng.
+    assert " name=" not in form
+    assert "<loop-demo" in page
+    [steps] = re.findall(r'<ol class="three">(.*?)</ol>', page, re.S)
+    told = re.findall(r"<strong>(.*?)</strong>", steps)
+    assert told == ["Ghi lại", "Tìm nguyên nhân", "Thử một thay đổi nhỏ"]
+    assert 'href="/lessons/1"' in page
+
+
 def test_a_visitor_sees_nothing_of_anyone(site: Site) -> None:
     owner = visitor(site)
     enter(site, owner, OWNER_EMAIL)
@@ -140,6 +157,66 @@ def test_nobody_can_choose_where_a_sign_in_leads(site: Site, bad: str) -> None:
     client = visitor(site)
     assert "evil" not in client.get("/login", params={"lesson": bad}).text
     assert enter(site, client, FRIEND, bad) == "/"
+
+
+# Chuyện đã gõ trước khi có tài khoản
+
+
+def bring(site: Site, client: TestClient, **kept: str) -> str:
+    """Đăng nhập với những gì trình duyệt đang giữ hộ. Trả về trang được đưa tới."""
+    client.post("/login", data={"email": FRIEND})
+    entered = client.post("/login/code", data={"code": site.mailer.sent[-1][1], **kept})
+    return entered.headers["location"]
+
+
+def test_the_story_is_already_there_after_signing_in(site: Site) -> None:
+    client = visitor(site)
+    page = client.get(bring(site, client, story=" Hết  tiền ")).text
+    assert "<h1>Hết tiền</h1>" in page
+    assert "Lần gần nhất, ngay trước đó có gì?" in page
+    [saved] = client.get("/api/problems").json()
+    assert (saved["problem"]["title"], len(saved["events"])) == ("Hết tiền", 1)
+
+
+def test_a_wrong_code_saves_no_story(site: Site) -> None:
+    client = visitor(site)
+    client.post("/login", data={"email": FRIEND})
+    wrong = client.post("/login/code", data={"code": "00000000", "story": "Hết tiền"})
+    assert (wrong.status_code, "Hết tiền" in wrong.text) == (401, False)
+    # Trình duyệt vẫn giữ chuyện đó, nên lần gõ đúng gửi nó lên lại.
+    assert bring(site, client, story="Hết tiền").startswith("/problems/")
+    assert len(client.get("/api/problems").json()) == 1
+
+
+@pytest.mark.parametrize("story", ["", "  ", "\u200b", "a" * 201])
+def test_a_story_that_cannot_be_kept_does_not_stop_anyone(site: Site, story: str) -> None:
+    client = visitor(site)
+    assert bring(site, client, story=story) == "/"
+    assert client.get("/api/problems").json() == []
+
+
+@pytest.mark.parametrize(
+    ("back", "place"),
+    [
+        ("/notes?page=2", "/notes?page=2"),
+        ("/problems/id-1/map?node=id-3", "/problems/id-1/map?node=id-3"),
+        ("/", "/"),
+        *[(bad, "/") for bad in ("https://evil.example", "//evil.example", "/\\evil.example")],
+        *[(bad, "/") for bad in ("javascript:alert(1)", "/a b", "/notes\r\nx: y", "/%2f/evil")],
+    ],
+)
+def test_signing_in_again_returns_to_the_same_page(site: Site, back: str, place: str) -> None:
+    assert bring(site, visitor(site), back=back) == place
+
+
+def test_a_lost_session_is_told_only_when_something_was_being_saved(site: Site) -> None:
+    client = visitor(site)
+    for answer, told in (
+        (client.get("/notes"), False),
+        (client.post("/notes", data={"body": "x"}), True),
+    ):
+        page = client.get(answer.headers["location"]).text
+        assert ("Bạn đã đăng xuất nên chưa lưu được." in page) is told
 
 
 # Đếm

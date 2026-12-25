@@ -29,27 +29,27 @@ export function build(host, moving) {
   const data = JSON.parse(host.querySelector("script[type='application/json']").textContent);
   const box = document.createElement("div");
   box.className = "stage";
-  const tags = [], links = [];
+  const tags = [], links = [], signs = [];
   const islands = data.nodes.map((node, index) => {
     const group = island(index, node.stock);
     group.scale.setScalar(SIZE);
     group.position.copy(place(node.x, node.y, 0));
     if (!node.on) fade(group);
-    const link = label(box, "a", `name3d${node.on ? "" : " dim"}`, node.name);
-    link.href = node.url;
+    const link = label(box, node.url ? "a" : "span", `name3d${node.on ? "" : " dim"}`, node.name);
     link.dataset.node = node.id;
-    link.dataset.peek = node.peek;
+    if (node.url) Object.assign(link, { href: node.url }).dataset.peek = node.peek;
     if (node.notes) label(link, "small", "stuck", `★ ${node.notes}`).title = t("Số ghi chú gắn ở đây");
     links.push(link);
     tags.push({ element: link, at: () => group.position.clone().add(new Vector3(0, node.stock ? 1.75 : 1.85, 0)) });
     return group;
   });
 
-  const beads = [];
-  const arrows = data.arrows.map((arrow) => {
+  const beads = [], bends = [];
+  const arrows = data.arrows.map((arrow, index) => {
     const flow = arrow.relation === "flow";
     const start = place(arrow.x1, arrow.y1, 0.12), end = place(arrow.x2, arrow.y2, 0.12);
     const curve = new QuadraticBezierCurve3(start, place(arrow.cx, arrow.cy, 1.5), end);
+    bends.push(curve.getPoint(0.5).add(new Vector3(0, -0.45, 0)));
     const color = COLORS[flow ? "flow" : arrow.loop];
     const group = inked(new TubeGeometry(curve, 28, flow ? 0.085 : 0.05, 8), color, 0.03);
     if (!flow) {
@@ -61,6 +61,7 @@ export function build(host, moving) {
     // Dòng chảy không phải tác động, nên không có dấu.
     if (!flow) {
       const sign = label(box, "span", `sign3d ${arrow.loop}${arrow.on ? "" : " dim"}`, arrow.relation === "more" ? "+" : "−");
+      signs[index] = sign;
       if (arrow.delayed) sign.dataset.late = t("trễ");
       const middle = curve.getPoint(0.5).add(new Vector3(0, 0.1, 0));
       tags.push({ element: sign, at: () => middle });
@@ -76,8 +77,8 @@ export function build(host, moving) {
   let turn = 0, drag = null;
   const center = place(data.left + data.width / 2, data.top + data.height / 2, 0);
   const probe = new Object3D(), point = new Vector3();
-  // Các điểm ngoài cùng của mỗi đảo: hai bên, đáy và nhãn trên cùng.
-  const reach = islands.flatMap(({ position: p }) => [[-1.6, 0, 0], [1.6, 0, 0], [0, -2.1, 0], [0, 2.1, 0]].map(([x, y, z]) => p.clone().add(new Vector3(x, y, z))));
+  // Các điểm phải nằm trong khung: hai bên, đáy, nhãn của mỗi đảo, và chỗ cong nhất của mỗi mũi tên.
+  const reach = bends.concat(islands.flatMap(({ position: p }) => [[-1.6, 0, 0], [1.6, 0, 0], [0, -2.1, 0], [0, 2.1, 0]].map(([x, y, z]) => p.clone().add(new Vector3(x, y, z)))));
   const aim = (distance, angle) => {
     const { camera } = world;
     camera.position.set(Math.sin(angle) * 0.82, 0.57, Math.cos(angle) * 0.82).multiplyScalar(distance).add(center);
@@ -110,7 +111,8 @@ export function build(host, moving) {
       world.camera.clearViewOffset();
       // Nhãn có bề rộng cố định theo pixel, nên khung hẹp phải chừa lề nhiều hơn.
       const roomX = 1 - 90 / wide, roomY = 0.94;
-      for (distance = 9; distance < 450; distance *= 1.04) {
+      // Mới có một đảo thì đứng xa ra một chút, nếu không nó choán hết khung.
+      for (distance = islands.length > 1 ? 9 : 24; distance < 450; distance *= 1.04) {
         aim(distance, 0);
         const seen = reach.map((p) => point.copy(p).project(world.camera).toArray());
         const [left, right] = [Math.min(...seen.map((p) => p[0])), Math.max(...seen.map((p) => p[0]))];
@@ -125,8 +127,15 @@ export function build(host, moving) {
     frame(time) {
       aim(distance, turn + (drag ? 0 : Math.sin(time * 0.25) * 0.05));
       islands.forEach((group, i) => {
+        // Vòng lặp chơi thử đổi cỡ của đảo. Nó lớn dần chứ không nhảy ngay.
+        const size = SIZE * (host.sizes?.[i] ?? 1), now = group.scale.x;
+        group.scale.setScalar(moving ? now + (size - now) * 0.08 : size);
         group.position.y = Math.sin(time * 0.9 + i * 1.7) * 0.07;
         if (group.pool) group.pool.water.position.y = 0.15 + Math.sin(time * 1.6 + i) * 0.025;
+      });
+      arrows.forEach((group, i) => {
+        group.visible = host.cut !== i;
+        signs[i]?.toggleAttribute("hidden", host.cut === i);
       });
       for (const { bead, curve, count, speed } of beads) {
         for (let i = 0; i < count; i++) {
@@ -169,7 +178,7 @@ export function build(host, moving) {
     const tapped = drag && !drag.moved ? pick(event.offsetX, event.offsetY) : -1;
     drag = null;
     // Chạm vào đảo làm đúng việc mà nhãn của nó làm.
-    if (tapped >= 0) links[tapped].click();
+    if (tapped >= 0 && links[tapped].href) links[tapped].click();
   });
   world.canvas.addEventListener("pointercancel", () => { drag = null; });
 
@@ -180,6 +189,7 @@ export function build(host, moving) {
     arrows: arrows.length,
     spot: (id) => onScreen(islands[data.nodes.findIndex((node) => node.id === id)].position),
     get triangles() { return world.triangles; },
+    draw: world.draw,
     stop() {
       world.stop();
       box.remove();

@@ -13,8 +13,9 @@
       {% if item.id != person.session_id %}<form method="post" action="/account/sessions/{{ item.id }}/end"><button class="link">{{ _("Đăng xuất") }}</button></form>{% endif %}</li>
     {% endfor %}
   </ul>
+  <p class="hint" data-owed="/" hidden>{{ _("Thẻ này còn chữ viết dở chưa lưu. Đăng xuất thì chữ đó mất.") }}</p>
   <div class="row" hx-boost="false">
-    <form method="post" action="/logout"><button>{{ _("Đăng xuất máy này") }}</button></form>
+    <form method="post" action="/logout"><button class="quiet">{{ _("Đăng xuất máy này") }}</button></form>
     <form method="post" action="/account/sessions/end"><button class="quiet">{{ _("Đăng xuất mọi thiết bị") }}</button></form>
   </div>
 </section>

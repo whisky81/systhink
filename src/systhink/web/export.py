@@ -5,7 +5,7 @@ from datetime import tzinfo
 from systhink.domain.intervention import Intervention
 from systhink.domain.note import LESSONS
 from systhink.domain.snapshot import Snapshot
-from systhink.web.names import LEVELS, OUTCOMES
+from systhink.web.names import OUTCOMES
 from systhink.words import day, say
 
 
@@ -46,7 +46,7 @@ def _change(change: Intervention, done: int) -> list[str]:
     span = f"{day(change.started_on)} → {day(change.review_on)}"
     lines = [
         f"- {say('Thay đổi')}: {change.action}",
-        f"  - {say(LEVELS[change.level][0])}, {span}, {say('{n} ngày', n=done)}, {result}",
+        f"  - {span}, {say('{n} ngày', n=done)}, {result}",
     ]
     if change.learned:
         lines.append(f"  - {say('Học được')}: {change.learned}")

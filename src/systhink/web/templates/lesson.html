@@ -9,7 +9,7 @@
   {% for name in ["way", "loop"] %}<marker id="tip-{{ name }}" class="tip-{{ name }}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z"/></marker>{% endfor %}
 </defs></svg>
 <article class="lesson">{% include "lessons/%d.html" % number %}</article>
-{% if number in [3, 4, 5, 6, 9, 14] %}<p><a class="button" href="/simulate">{{ _("Chạy mô phỏng") }}</a></p>{% endif %}
+{% if number in [3, 4, 14] %}<p><a class="button" href="/simulate">{{ _("Thử với số của bạn") }}</a></p>{% endif %}
 {% if number == 8 %}
 <form class="card" method="post" action="/lessons/8">
   <label>{{ _("Mỗi dòng một bước và số việc làm được trong một giờ") }}
@@ -24,7 +24,7 @@
 {% if is_guest() %}
 <section class="card" id="ghi-chu">
   <h2>{{ _("Bạn thấy bài này ở đâu trong đời mình?") }}</h2>
-  <p>{{ _("Đọc thì không cần tài khoản. Muốn ghi lại câu trả lời thì đăng nhập, và bạn sẽ quay lại đúng bài này.") }}</p>
+  <p>{{ _("Muốn ghi lại câu trả lời thì đăng nhập, và bạn sẽ quay lại đúng bài này.") }}</p>
   <a class="button quiet" href="/login?lesson={{ number }}">{{ _("Đăng nhập để ghi chú") }}</a>
 </section>
 {% else %}

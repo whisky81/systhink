@@ -95,6 +95,8 @@ Vercel ghi mã nước của người mở trang vào header [`x-vercel-ip-count
 
 Cái mất khi nhìn vị trí trước: người đang đi du lịch hoặc dùng VPN sẽ gặp tiếng của nơi đó ở lần đầu. Dòng mời đổi và nút quả địa cầu là để bù lại chỗ này.
 
+Ngày và giờ cũng theo nơi người dùng ở. Lần mở đầu tiên app đoán theo header `x-vercel-ip-timezone`, từ lần bấm đầu tiên thì theo đúng múi giờ mà trình duyệt báo.
+
 Thư chứa mã đăng nhập viết bằng thứ tiếng người đó đang xem. Thư báo cho chủ app luôn bằng tiếng Việt.
 
 ## 5. Người dùng và trang Quản trị

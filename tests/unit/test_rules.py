@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from fractions import Fraction
 
 import pytest
@@ -15,14 +15,14 @@ from systhink.domain.intervention import (
     Outcome,
     advise_level,
     check_in,
+    restart,
     review,
     start,
 )
-from systhink.domain.pattern import Event, PatternCheck, check_pattern
+from systhink.domain.pattern import Spell, before_and_since
 from systhink.domain.quick_fix import MAX_AMOUNT, QuickFixAlarm, QuickFixUse, check_quick_fix
 
 DAY = date(2026, 1, 1)
-NOON = datetime(2026, 1, 1, 12, tzinfo=UTC)
 
 
 def change(
@@ -31,35 +31,31 @@ def change(
     return Intervention("i", problem, level, DAY, DAY + timedelta(days=14), outcome)
 
 
-# R1
+# So trước với sau
 
 
-def test_one_event_is_not_a_pattern() -> None:
-    check = check_pattern([Event("e1", "p1", NOON)])
-    assert check == PatternCheck(is_pattern=False, missing_just_before=())
-    assert check.can_close
-
-
-def test_second_event_asks_what_came_before_both() -> None:
-    events = [
-        Event("mới", "p1", NOON),
-        Event("cũ", "p1", NOON - timedelta(days=30), just_before="  "),
-    ]
-    check = check_pattern(events)
-    assert check.is_pattern
-    assert check.missing_just_before == ("cũ", "mới")
-    assert not check.can_close
-
-
-def test_pattern_can_close_when_every_event_is_explained() -> None:
-    check = check_pattern(
-        [
-            Event("a", "p1", NOON, just_before="lương về"),
-            Event("b", "p1", NOON, just_before="lương về"),
-        ]
-    )
-    assert check.is_pattern
-    assert check.can_close
+@pytest.mark.parametrize(
+    ("seen", "known_from", "today", "before", "since"),
+    [
+        # Bắt đầu thử vào ngày 20, và ngày đó thuộc quãng trước. Hai quãng dài bằng nhau.
+        ([6, 7, 20, 21, 34, 35], 0, 34, Spell(14, 2), Spell(14, 2)),
+        # Ghi được một tuần trước khi thử thì so được. Ít hơn thì chưa.
+        ([13, 14, 22], 13, 34, Spell(7, 1), Spell(14, 1)),
+        ([14, 15, 22], 14, 34, None, Spell(14, 1)),
+        # Mới thử ba ngày thì chỉ cần ba ngày trước đó.
+        ([18, 19, 23], 17, 23, Spell(3, 2), Spell(3, 1)),
+        ([19, 23], 18, 23, None, Spell(3, 1)),
+        # Vừa bắt đầu hôm nay, hoặc chưa ghi gì trước đó, thì chưa có gì để so.
+        ([20], 0, 20, None, Spell(0, 0)),
+        ([20], 20, 34, None, Spell(14, 0)),
+    ],
+)
+def test_before_and_since_a_change(
+    seen: list[int], known_from: int, today: int, before: Spell | None, since: Spell
+) -> None:
+    days = [DAY + timedelta(days=n) for n in seen]
+    known, started, now = (DAY + timedelta(days=n) for n in (known_from, 20, today))
+    assert before_and_since(days, known, started, now) == (before, since)
 
 
 # R3
@@ -73,6 +69,21 @@ def test_review_waits_for_the_delay() -> None:
         "Chưa hết độ trễ. Đến 2026-01-15 mới đánh giá được, giờ chỉ ghi là có làm hay không."
     )
     assert review(running, Outcome.WORKED, running.review_on).outcome is Outcome.WORKED
+
+
+def test_judging_late_moves_the_date_to_that_day() -> None:
+    """Chuyện xảy ra trước lúc chấm thì người chấm đã biết rồi, nên không phải là nó quay lại."""
+    late = change().review_on + timedelta(days=3)
+    assert review(change(), Outcome.WORKED, late).review_on == late
+    assert review(change(), Outcome.ABANDONED, late).review_on == change().review_on
+
+
+def test_a_change_never_done_starts_again_with_the_same_length() -> None:
+    later = DAY + timedelta(days=20)
+    again = restart(change(), later)
+    assert again == Intervention("i", "p1", Level.AMOUNT, later, later + timedelta(days=14))
+    with pytest.raises(RuleViolationError, match=r"^Thay đổi này đã kết thúc\.$"):
+        restart(change(outcome=Outcome.FAILED), later)
 
 
 def test_review_happens_once() -> None:
@@ -129,7 +140,7 @@ def test_two_failures_move_up(history: list[tuple[int, Outcome]], expected: Leve
 def test_cannot_restart_at_a_level_that_failed_twice() -> None:
     failed = [change(outcome=FAILED), change(outcome=FAILED)]
     with pytest.raises(
-        RuleViolationError, match=r"^Cấp độ này đã thất bại hai lần\. Hãy chọn cấp mạnh hơn\.$"
+        RuleViolationError, match=r"^Bậc này đã hỏng hai lần\. Hãy chọn bậc mạnh hơn\.$"
     ):
         start(change(), failed)
     assert start(change(Level.HABIT), failed) == change(Level.HABIT)
@@ -166,16 +177,17 @@ def test_new_change_has_no_outcome() -> None:
     [
         ([], False, False),
         ([(0, 100), (30, 200)], False, False),
-        ([(0, 100), (30, 100), (60, 100)], False, False),
-        ([(0, 100), (30, 100), (50, 100)], True, False),
-        ([(0, 100), (30, 150), (60, 200)], False, True),
-        ([(0, 100), (30, 150), (60, 150)], False, False),
-        ([(0, 100), (30, 100), (60, 150)], False, False),
-        ([(0, None), (30, 150), (60, 200)], False, False),
-        ([(0, 100), (30, None), (60, 200)], False, False),
-        ([(0, 100), (30, 150), (60, None)], False, False),
-        # Chỉ ba lần gần nhất được tính, và thứ tự nhập không quan trọng.
-        ([(60, 100), (0, 500), (90, 150), (30, 50)], False, True),
+        # Ba lần ngắn dần và nhiều dần vẫn có thể là tình cờ.
+        ([(0, 100), (30, 150), (50, 200)], False, False),
+        ([(0, 100), (30, 100), (60, 100), (90, 100)], False, False),
+        ([(0, 100), (30, 100), (50, 100), (60, 100)], True, False),
+        ([(0, 100), (30, 100), (50, 100), (70, 100)], False, False),
+        ([(0, 100), (30, 150), (60, 200), (90, 250)], False, True),
+        ([(0, 100), (30, 150), (60, 150), (90, 200)], False, False),
+        ([(0, None), (30, 150), (60, 200), (90, 250)], False, False),
+        ([(0, 100), (30, 150), (60, 200), (90, None)], False, False),
+        # Chỉ bốn lần gần nhất được tính, và thứ tự nhập không quan trọng.
+        ([(60, 100), (0, 500), (90, 150), (120, 200), (30, 50)], False, True),
     ],
 )
 def test_quick_fix(uses: list[tuple[int, int | None]], more_often: bool, larger: bool) -> None:

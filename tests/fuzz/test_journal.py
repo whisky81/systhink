@@ -78,13 +78,28 @@ class Diary(FromEmpty):
         assert len(after.events) == len(view.events) + 1
 
     @precondition(lambda _: journal.problems())
-    @rule(data=st.data(), level=st.sampled_from(Level), days=st.integers(1, 9), action=TEXT)
-    def begin(self, data: st.DataObject, level: Level, days: int, action: str) -> None:
+    @rule(
+        data=st.data(),
+        level=st.none() | st.sampled_from(Level),
+        days=st.integers(1, 9),
+        action=TEXT,
+    )
+    def begin(self, data: st.DataObject, level: Level | None, days: int, action: str) -> None:
         view = data.draw(st.sampled_from(journal.problems()))
         try:
             journal.start_change(view.problem.id, ChangePlan(action, level, days))
         except RuleViolationError:
             assert journal.problem(view.problem.id).changes == view.changes
+
+    @precondition(lambda _: any(view.running for view in journal.problems()))
+    @rule(data=st.data())
+    def begin_again(self, data: st.DataObject) -> None:
+        going = [view.running for view in journal.problems() if view.running]
+        old = data.draw(st.sampled_from(going))
+        again = journal.restart_change(old.intervention.id)
+        fresh = journal.problem(again.problem_id).running
+        assert fresh is not None
+        assert (fresh.days_planned, fresh.can_review) == (old.days_planned, False)
 
     @precondition(lambda _: journal.export().interventions)
     @rule(data=st.data(), done=st.booleans())
@@ -117,6 +132,7 @@ class Diary(FromEmpty):
         try:
             journal.close_problem(view.problem.id)
         except RuleViolationError:
+            assert view.running or view.problem.closed_at, "từ chối đóng mà không có lý do"
             assert journal.problem(view.problem.id).problem == view.problem
 
     @rule(data=st.data(), body=TEXT, lesson=st.none() | st.sampled_from(sorted(LESSONS)))
@@ -133,6 +149,12 @@ class Diary(FromEmpty):
     @rule(days=st.integers(1, 9))
     def wait(self, days: int) -> None:
         self.clock.skip(days)
+        for view in journal.problems():
+            # Có thay đổi đang thử thì mới có gì để so. Quãng trước không bao giờ dài hơn quãng sau.
+            assert (view.running is None) == (view.since is None)
+            if view.since and view.before:
+                assert 0 < view.before.days <= view.since.days
+                assert view.before.times + view.since.times <= len(view.events)
 
 
 TestDiary = Diary.TestCase

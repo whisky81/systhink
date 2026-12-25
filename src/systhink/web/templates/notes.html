@@ -5,16 +5,18 @@
 {% block main %}
 {% set find = note_finder() %}
 <header class="page"><h1>{{ _("Ghi chú") }}</h1></header>
-<p class="lead">{{ _("Ghi lại điều bạn nhận ra. Nhắc tên một ghi chú khác là hai ghi chú nối với nhau.") }}</p>
-<div class="row starts">
-  <form method="post" action="/notes/today"><button class="quiet">{{ _("Ghi chú hôm nay") }}</button></form>
-  <a class="button night-link" href="/notes/graph">{{ _("Bầu trời ghi chú") }}</a>
-</div>
+{% if added is not none %}<p class="hint" role="status">{{ _("Đã thêm {n} ghi chú.", n=added) if added else _("Không có ghi chú nào mới. Có thể bạn đã nhập những file này rồi.") }}</p>{% endif %}
+{# Chữ trước, tên sau: ô nhìn thấy đầu tiên cũng là ô đầu tiên của bàn phím. #}
 <form class="card quick" method="post" action="/notes">
-  <label>{{ _("Tên") }} <input name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" placeholder="{{ _("Để trống cũng được") }}"></label>
-  {{ writing.writer() }}
+  {{ writing.writer(label=_("Ghi điều bạn vừa nhận ra, một câu cũng được")) }}
+  <label>{{ _("Tên") }} <input name="title" maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" placeholder="{{ _("Đặt tên để nối tới được") }}"></label>
   <button>{{ _("Lưu ghi chú") }}</button>
 </form>
+<div class="row starts">
+  <form method="post" action="/notes/today"><button class="quiet">{{ _("Ghi chú hôm nay") }}</button></form>
+  {# Chưa có ghi chú nào nối với nhau thì bầu trời chưa có gì để xem. #}
+  {% if listing.linked %}<a class="button quiet" href="/notes/graph">{{ _("Bầu trời ghi chú") }}</a>{% endif %}
+</div>
 {% set q = picked.get("query", "") %}
 <section id="danh-sach" data-stay="#danh-sach">
 {% if picked or listing.notes %}

@@ -4,10 +4,11 @@
 {% block title %}{{ name_of(note) }} · systhink{% endblock %}
 {% block main %}
 <header class="page">
-  <h1>{{ name_of(note) }}</h1>
+  <h1>{{ note.title or _("Ghi chú") }}</h1>
   <a class="button" href="/notes/{{ note.id }}/edit">{{ _("Sửa") }}</a>
   {{ parts.erase(note, look="quiet") }}
 </header>
+<p class="hint" data-owed="/notes/{{ note.id }}/edit" hidden>{{ _("Bạn sửa dở ghi chú này mà chưa lưu.") }} <a href="/notes/{{ note.id }}/edit">{{ _("Viết tiếp") }}</a></p>
 <p class="meta">
   {{ _("Sửa lúc {when}", when=note.updated_at | luc) }}
   {% if note.lesson %}<a class="tag" href="/lessons/{{ note.lesson }}">{{ _("Bài {n}: {name}", n=note.lesson, name=_(LESSONS[note.lesson])) }}</a>{% endif %}

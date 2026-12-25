@@ -1,4 +1,5 @@
 // Hình trong bài học kéo thử được. Tắt JavaScript thì hình tĩnh vẫn nói đủ ý, chỉ là không kéo được.
+import { machine } from "./keep.js";
 import { number, t } from "./words.js";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -13,7 +14,7 @@ const curve = (f, from, to, count = 60) => Array.from({ length: count + 1 }, (_,
 
 const TOYS = {
   iceberg({ set, slider, say }) {
-    const water = slider(t("Rút nước xuống"), 78, 250, 1, 78, () => "");
+    const water = slider(t("Rút nước xuống"), 78, 250, 1, 147, () => "");
     return () => {
       set("cover", { y: water(), height: 250 - water() });
       say(water() < 145 ? t("Bạn đang chỉ thấy sự kiện: hết tiền lần này.")
@@ -366,7 +367,11 @@ customElements.define("lesson-toy", class extends HTMLElement {
         const label = document.createElement("label"), input = document.createElement("input"), shown = document.createElement("strong");
         Object.assign(input, { type: "range", min, max, step, value });
         input.setAttribute("aria-label", name);
-        const update = () => { shown.textContent = show(Number(input.value)); };
+        const update = () => {
+          shown.textContent = show(Number(input.value));
+          // Thanh trượt không ghi số thì người nghe trang vẫn cần biết nó đang ở đâu.
+          input.ariaValueText = shown.textContent || `${number((100 * (input.value - min)) / (max - min))}%`;
+        };
         input.addEventListener("input", () => { touched(); update(); redraw(); });
         update();
         label.append(name, shown, input);
@@ -411,12 +416,12 @@ customElements.define("lesson-toy", class extends HTMLElement {
 
 // Bài đã đọc chỉ ghi trong trình duyệt này, máy chủ không biết.
 const READ = "systhink-read";
-const finished = () => new Set((localStorage.getItem(READ) ?? "").split(",").filter(Boolean));
+const finished = () => new Set(machine.get(READ).split(",").filter(Boolean));
 
 customElements.define("lesson-end", class extends HTMLElement {
   connectedCallback() {
     this.watch = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) localStorage.setItem(READ, [...finished().add(this.dataset.lesson)].join(","));
+      if (entry.isIntersecting) machine.set(READ, [...finished().add(this.dataset.lesson)].join(","));
     });
     this.watch.observe(this);
   }

@@ -21,4 +21,4 @@
 <h2>{{ _("Mũi tên ở đây khác liên kết giữa hai ghi chú") }}</h2>
 <p>{{ _("Mũi tên trong hệ thống là một lời khẳng định: cái này đổi thì cái kia đổi theo, tăng hoặc giảm. Khẳng định thì có thể sai, và kiểm tra được. Liên kết trong ghi chú chỉ nói hai ý có liên quan. Nếu không trả lời được “tăng hay giảm” thì nên viết nó thành ghi chú, chưa nên vẽ thành mũi tên.") }}</p>
 {% call p.rule() %}{{ _("Vẽ xong mà không thấy vòng lặp nào thì thường là còn thiếu mũi tên. Hỏi thêm: khi mục ở giữa thay đổi, điều gì khác đổi theo?") }}{% endcall %}
-{% call p.in_app() %}{{ _('Mở một <a href="/systems">hệ thống</a> rồi trả lời hai câu hỏi, app vẽ mũi tên giúp bạn. App cũng tự tìm vòng lặp và xếp hạng chỗ nên bắt đầu.') }}{% endcall %}
+{% call p.in_app() %}{{ _('Mở một <a href="/systems">hệ thống</a> rồi trả lời hai câu hỏi, app vẽ mũi tên giúp bạn. App cũng tự tìm vòng lặp và gợi ý chỗ nên thử trước.') }}{% endcall %}

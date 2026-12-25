@@ -125,7 +125,9 @@ def test_naming_an_item_again_closes_the_loop(journal: Journal, maps: Maps) -> N
 def test_map_page(client: TestClient) -> None:
     pid = client.post("/api/problems", json={"title": "x"}).json()["id"]
     url = f"/problems/{pid}/map"
-    assert "Bạn muốn thứ gì thay đổi?" in client.get(url).text
+    first = client.get(url).text
+    assert "Nhìn vào đâu là biết chuyện này đang đỡ?" in first
+    assert "Bước 2 trong 4: tìm nguyên nhân" in first
     page = client.post(f"{url}/nodes", data={"name": "Tiết kiệm", "stock": "true"}).text
     assert "anime-map" in page
     assert "Cái gì làm “Tiết kiệm” thay đổi?" in page
@@ -135,24 +137,32 @@ def test_map_page(client: TestClient) -> None:
     again = client.post(f"{url}/nodes", data={"name": "tiết kiệm"})
     assert (again.status_code, "Hệ thống này đã có mục “Tiết kiệm”" in again.text) == (409, True)
     form = {"name": "Nợ", "relation": "less", "other_id": savings}
-    assert "Chưa có đường nào quay về" in client.post(f"{url}/ties", data=form).text
+    # Nối xong một chiều thì hỏi luôn chiều còn lại: đường ngắn nhất để thấy một vòng.
+    page = client.post(f"{url}/ties", data=form).text
+    assert "Thế ngược lại thì sao?" in page
+    assert "“Tiết kiệm” tăng thì “Nợ” có đổi theo không?" in page
+    assert "Cái gì làm “Tiết kiệm” thay đổi?" not in page
     # Trái luật thì ô đang gõ còn nguyên, ở đúng câu hỏi đó.
     wrong = client.post(f"{url}/ties", data=form | {"outward": "true", "name": "Tiết kiệm"})
     assert (wrong.status_code, wrong.text.count('value="Tiết kiệm" placeholder')) == (409, 1)
     page = client.post(
         f"{url}/ties", data=form | {"outward": "true", "name": "nợ", "delayed": "true"}
     ).text
-    chain = re.search(r'<span class="chain">.*?</span>\n', page, re.DOTALL)
+    assert "Bạn vừa tìm ra một vòng lặp!" in page
+    chain = re.search(r'<p class="reinforcing">(<span class="chain">.*?</span>)</p>', page)
     assert chain
-    words = re.sub(r"<[^>]*>", "", chain[0])
-    assert " ".join(words.split()) == "Tiết kiệm ▲ → Nợ ▼ → Tiết kiệm ▲"
+    assert re.sub(r"<[^>]*>", "", chain[1]) == "Tiết kiệm ▲ → Nợ ▼ → Tiết kiệm ▲"
+    assert "“Tiết kiệm” đã tăng thì vòng này đẩy nó tăng thêm" in page
     debt = client.get(f"/api{url}").json()["system"]["nodes"][1]["id"]
     ends = {"source_id": savings, "target_id": debt}
     page = client.post(f"{url}/links", data=ends | {"relation": "flow"}).text
     assert "Tiết kiệm chảy vào Nợ" in page
     assert client.get(f"{url}?loop=0").text.count('class="arrow reinforcing less on"') == 2
     assert client.get(f"{url}?loop=9&node=zz").status_code == 200
-    assert "Xóa cùng mũi tên" in client.get(f"{url}?node={debt}").text
+    # Xóa mất cả mũi tên, nên phải hỏi lại một lần.
+    item = client.get(f"{url}?node={debt}").text
+    assert f'popovertarget="xoa-{debt}"' in item
+    assert "mất cả các mũi tên nối với nó" in item
     renamed = client.post(f"{url}/nodes/{debt}", data={"name": "<b>Nợ thẻ"})
     assert "&lt;b&gt;Nợ thẻ" in renamed.text
     link = client.get(f"/api{url}").json()["system"]["links"][0]["id"]
@@ -255,7 +265,7 @@ def test_systems_page(client: TestClient) -> None:
     assert ("Vẽ một hệ thống mới" in page, "Xem một ví dụ làm sẵn" in page) == (True, True)
     client.post("/problems", data={"title": "Chưa vẽ gì"})
     page = client.post("/systems", data={"title": "Ngủ muộn"})
-    assert "Bạn muốn thứ gì thay đổi?" in page.text
+    assert "Nhìn vào đâu là biết chuyện này đang đỡ?" in page.text
     # Vẽ trước thì chưa có lần nào xảy ra.
     assert "Chưa ghi lần nào" in client.get("/").text
     client.post(f"{page.url.path}/sample", data={"key": "tom"})
@@ -268,17 +278,32 @@ def test_systems_page(client: TestClient) -> None:
 
 def test_the_example_walks_the_whole_way(client: TestClient) -> None:
     page = client.post("/example").text
-    assert "Việc tiếp theo: thử một thay đổi nhỏ" in page
+    # Đủ cả bốn chặng, tới tận lúc thấy có tác dụng.
+    assert "Có tác dụng rồi." in page
+    assert page.count('<li class="done">') == 4
     assert "6 mục, 1 vòng lặp" in page
     assert "quẹt thẻ" in page
     saved = client.get("/api/export").json()
-    assert [len(saved[k]) for k in ("problems", "events", "notes", "pins")] == [1, 2, 1, 1]
+    parts = ("problems", "events", "interventions", "check_ins", "notes", "pins")
+    assert [len(saved[part]) for part in parts] == [1, 2, 1, 1, 1, 1]
+    # Chuyện đã qua thì nằm trong quá khứ, và lần gần nhất xảy ra trước ngày bắt đầu thử.
+    [change] = saved["interventions"]
+    last = max(event["occurred_at"] for event in saved["events"])
+    assert last[:10] < change["started_on"] < change["review_on"] < "2026-01-01"
 
 
 def test_sample_map_page(client: TestClient) -> None:
     pid = client.post("/api/problems", json={"title": "x"}).json()["id"]
-    page = client.post(f"/problems/{pid}/map/sample", data={"key": "tom"}).text
-    assert "Kéo mọi thứ về mức cũ" in page
+    client.post(f"/problems/{pid}/map/sample", data={"key": "tom"})
+    look = client.get(f"/problems/{pid}/map?loop=0").text
+    assert "Vòng lặp: Cân bằng" in look
+    assert "hễ tăng là bị kéo xuống" in look
+    # Từ vòng này đi thẳng tới một thay đổi cho đúng vòng này, kèm chỗ nên thử.
+    assert f'href="/problems/{pid}?change=now&loop=0#tiep"' in look.replace("&amp;", "&")
+    fix_it = client.get(f"/problems/{pid}?change=now&loop=0").text
+    assert "trước, vì nó nằm trong vòng lặp." in fix_it
+    # Có bản bằng chữ của mọi mũi tên, cho người nghe trang thay vì nhìn.
+    assert '<ul class="unseen" aria-label="Mọi mũi tên (5)">' in look
 
 
 def test_scene_for_3d_matches_the_flat_map(client: TestClient) -> None:

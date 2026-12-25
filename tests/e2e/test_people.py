@@ -1,71 +1,51 @@
-"""App có đăng nhập, dùng qua trình duyệt thật: đăng ký, ai đang ở đây, nhắn admin, rời đi.
+"""App có đăng nhập, dùng qua trình duyệt thật: thử trước, đăng ký, ai đang ở đây, rời đi.
 
 Máy chủ chạy ngay trong test, để đọc được mã trong hộp thư giả và tự đẩy đồng hồ.
 """
 
-from collections.abc import Callable, Iterator
+import re
 from datetime import timedelta
 
-import pytest
-from playwright.sync_api import Browser, Page, expect
+from playwright.sync_api import expect
 
-from tests.e2e.steps import ASK
+from tests.e2e.conftest import SignUp, Visit
+from tests.e2e.steps import BEFORE, give_email
 from tests.support import OWNER_EMAIL, Site
 
-FRIEND = "ban@example.com"
-type Open = Callable[[str], Page]
+FRIEND, OTHER = "ban@example.com", "khac@example.com"
+# HTMX tự nhớ địa chỉ trang đang mở, không kèm chữ nào của người dùng.
+REMEMBERED = "() => Object.keys(sessionStorage).filter((key) => !key.startsWith('htmx'))"
 
 
-@pytest.fixture
-def visit(browser: Browser, address: str) -> Iterator[Callable[[], Page]]:
-    """Mỗi lần gọi là một khách mới, trên một trình duyệt riêng cỡ điện thoại."""
-    contexts, errors = [], []
-
-    def open_app() -> Page:
-        context = browser.new_context(
-            base_url=address,
-            viewport={"width": 390, "height": 780},
-            reduced_motion="reduce",
-            locale="vi-VN",
-        )
-        contexts.append(context)
-        page = context.new_page()
-        page.on("pageerror", lambda error: errors.append(str(error)))
-        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-        page.goto("/")
-        return page
-
-    yield open_app
-    for context in contexts:
-        context.close()
-    assert [error for error in errors if "409" not in error] == []
+def test_two_taps_show_what_the_app_is_about(visit: Visit) -> None:
+    page = visit()
+    demo = page.locator("loop-demo")
+    for _ in range(2):
+        demo.get_by_role("button", name="Uống thêm một ly").click()
+    expect(demo.get_by_role("status")).to_contain_text("cái vòng này đang chạy")
+    demo.get_by_role("button", name="Thôi uống sau 2 giờ chiều").click()
+    expect(demo.get_by_role("status")).to_contain_text("Cắt đúng một mũi tên")
+    expect(demo.locator(".arrow.gone")).to_have_count(1)
+    demo.get_by_role("button", name="Tìm vòng của bạn").click()
+    expect(page.get_by_label("Chuyện gì cứ lặp lại với bạn?")).to_be_focused()
 
 
-def give_email(site: Site, page: Page, email: str) -> None:
-    """Đăng ký và đăng nhập là một."""
-    page.get_by_label("Vào bằng email của bạn").fill(email)
-    page.get_by_role("button", name="Gửi mã cho tôi").click()
-    code = page.get_by_label("Mã 8 số")
-    expect(code).to_be_focused()
-    expect(page.get_by_text(f"Mở hộp thư {email}")).to_be_visible()
-    assert site.mailer.sent[-1][0] == email
-    code.fill(site.mailer.sent[-1][1])
-    page.get_by_role("button", name="Vào", exact=True).click()
+def test_a_story_told_before_signing_in_is_kept(site: Site, visit: Visit) -> None:
+    page = visit()
+    page.get_by_label("Chuyện gì cứ lặp lại với bạn?").fill("Hết tiền trước kỳ lương")
+    page.get_by_role("button", name="Bắt đầu").click()
+    expect(page.locator("[data-told]")).to_contain_text("Hết tiền trước kỳ lương")
+    # Chữ của người dùng không bao giờ nằm trong địa chỉ trang.
+    expect(page).to_have_url(re.compile("/login$"))
+    give_email(site, page, FRIEND)
+    expect(page.get_by_role("heading", level=1)).to_have_text("Hết tiền trước kỳ lương")
+    expect(page.get_by_label(BEFORE)).to_be_visible()
+    page.goto("/")
+    expect(page.locator(".problem")).to_have_count(1)
+    expect(page.locator("#title")).to_have_value("")
 
 
-@pytest.fixture
-def sign_up(site: Site, visit: Callable[[], Page]) -> Open:
-    def open_app(email: str) -> Page:
-        page = visit()
-        page.get_by_role("link", name="Đăng nhập").first.click()
-        give_email(site, page, email)
-        expect(page.get_by_label(ASK)).to_be_visible()
-        return page
-
-    return open_app
-
-
-def test_read_first_and_sign_in_only_to_write(site: Site, visit: Callable[[], Page]) -> None:
+def test_read_first_and_sign_in_only_to_write(site: Site, visit: Visit) -> None:
     page = visit()
     page.get_by_role("link", name="Đọc bài đầu tiên").click()
     page.get_by_role("link", name="Bài sau").click()
@@ -80,7 +60,7 @@ def test_read_first_and_sign_in_only_to_write(site: Site, visit: Callable[[], Pa
     expect(page.locator(".note")).to_contain_text("Ở chỗ làm")
 
 
-def test_a_typo_in_the_email_is_easy_to_fix(site: Site, visit: Callable[[], Page]) -> None:
+def test_a_typo_in_the_email_is_easy_to_fix(site: Site, visit: Visit) -> None:
     page = visit()
     page.get_by_role("link", name="Đăng nhập").first.click()
     page.get_by_label("Vào bằng email của bạn").fill("bann@example.com")
@@ -90,12 +70,80 @@ def test_a_typo_in_the_email_is_easy_to_fix(site: Site, visit: Callable[[], Page
     # Sửa chữ vừa gõ, không phải gõ lại từ đầu.
     expect(page.get_by_label("Vào bằng email của bạn")).to_have_value("bann@example.com")
     give_email(site, page, FRIEND)
-    expect(page.get_by_label(ASK)).to_be_visible()
+    expect(page.locator("#title")).to_be_visible()
     # Vào được rồi thì máy này không giữ email đó nữa.
     assert page.evaluate("sessionStorage.getItem('email')") is None
 
 
-def test_visitors_are_counted_live(site: Site, sign_up: Open, visit: Callable[[], Page]) -> None:
+def test_an_expired_session_loses_no_words(site: Site, sign_up: SignUp) -> None:
+    page = sign_up(FRIEND)
+    page.goto("/notes/new")
+    page.get_by_label("Viết ghi chú").fill("Viết dở thì hết phiên")
+    site.clock.skip(31)
+    page.get_by_role("button", name="Lưu", exact=True).click()
+    expect(page.get_by_role("alert")).to_contain_text("chữ vừa viết vẫn còn")
+    give_email(site, page, FRIEND)
+    # Vào lại đúng trang đang viết, chữ còn nguyên.
+    expect(page).to_have_url(re.compile("/notes/new$"))
+    expect(page.get_by_label("Viết ghi chú")).to_have_value("Viết dở thì hết phiên")
+    page.get_by_role("button", name="Lưu", exact=True).click()
+    expect(page.locator(".prose").first).to_have_text("Viết dở thì hết phiên")
+
+
+def test_signing_out_leaves_nothing_behind(sign_up: SignUp) -> None:
+    page = sign_up(FRIEND)
+    page.goto("/notes")
+    page.locator("main textarea").fill("Máy dùng chung")
+    page.goto("/account")
+    # Nói trước là còn chữ chưa lưu, vì đăng xuất thì chữ đó mất.
+    expect(page.get_by_text("Thẻ này còn chữ viết dở chưa lưu.")).to_be_visible()
+    page.get_by_role("button", name="Đăng xuất máy này").click()
+    expect(page.get_by_label("Vào bằng email của bạn")).to_be_visible()
+    assert page.evaluate(REMEMBERED) == []
+
+
+def test_words_of_one_person_never_reach_the_next(site: Site, sign_up: SignUp) -> None:
+    page = sign_up(FRIEND)
+    page.goto("/notes/new")
+    page.get_by_label("Viết ghi chú").fill("Của riêng tôi")
+    # Hết phiên chứ không bấm đăng xuất, rồi người khác vào trên cùng máy.
+    page.context.clear_cookies()
+    page.goto("/login")
+    give_email(site, page, OTHER)
+    page.goto("/notes/new")
+    expect(page.get_by_label("Viết ghi chú")).to_have_value("")
+    assert [key for key in page.evaluate(REMEMBERED) if key.startswith("nhap:")] == []
+
+
+def test_an_old_tab_cannot_write_into_another_account(site: Site, sign_up: SignUp) -> None:
+    old = sign_up(FRIEND)
+    old.goto("/notes/new")
+    old.get_by_label("Viết ghi chú").fill("Chữ của người thứ nhất")
+    new = old.context.new_page()
+    new.goto("/account")
+    new.get_by_role("button", name="Đăng xuất máy này").click()
+    give_email(site, new, OTHER)
+    # Thẻ cũ vẫn mở trang của người trước, nhưng trình duyệt giờ là của người sau.
+    old.get_by_role("button", name="Lưu", exact=True).click()
+    expect(old.get_by_text("Trình duyệt này đã đăng nhập tài khoản khác")).to_be_visible()
+    expect(old.get_by_label("Viết ghi chú")).to_have_value("Chữ của người thứ nhất")
+    new.goto("/notes")
+    expect(new.get_by_text("Chưa có ghi chú nào.")).to_be_visible()
+
+
+def test_days_follow_the_place_you_are_in(site: Site, visit: Visit) -> None:
+    """Ở California lúc này vẫn còn là hôm trước, dù máy chủ đặt ở đâu."""
+    page = visit(zone="America/Los_Angeles")
+    assert site.clock.current.isoformat().startswith("2026-01-01T05:00")
+    page.get_by_label("Chuyện gì cứ lặp lại với bạn?").fill("Ngủ muộn")
+    page.get_by_role("button", name="Bắt đầu").click()
+    give_email(site, page, FRIEND)
+    page.get_by_label(BEFORE).fill("Xem phim")
+    page.get_by_role("button", name="Lưu và đi tiếp").click()
+    expect(page.locator(".timeline summary")).to_contain_text("21:00, 31/12/2025")
+
+
+def test_visitors_are_counted_live(site: Site, sign_up: SignUp, visit: Visit) -> None:
     owner = sign_up(OWNER_EMAIL)
     owner.clock.install()
     owner.goto("/admin")
@@ -115,7 +163,7 @@ def test_visitors_are_counted_live(site: Site, sign_up: Open, visit: Callable[[]
     expect(guests).to_have_text("0")
 
 
-def test_the_dashboard_follows_who_is_here(site: Site, sign_up: Open) -> None:
+def test_the_dashboard_follows_who_is_here(site: Site, sign_up: SignUp) -> None:
     owner = sign_up(OWNER_EMAIL)
     owner.clock.install()
     owner.goto("/admin")
@@ -149,27 +197,29 @@ def test_the_dashboard_follows_who_is_here(site: Site, sign_up: Open) -> None:
     expect(owner.locator("[data-live]")).not_to_contain_text(FRIEND)
 
 
-def test_a_new_person_finds_their_way(site: Site, sign_up: Open) -> None:
+def test_a_new_person_finds_their_way(site: Site, sign_up: SignUp) -> None:
     page = sign_up(FRIEND)
-    expect(page.get_by_role("heading", name="Bốn chặng, làm từng chặng một")).to_be_visible()
+    # Trang đầu tiên sau khi vào chỉ hỏi một câu.
+    expect(page.get_by_role("heading", level=1)).to_have_text("Chuyện gì cứ lặp lại với bạn?")
+    # Ví dụ đã đi hết cả bốn chặng, để thấy trước là sẽ tới đâu.
     page.get_by_role("button", name="Xem một ví dụ làm sẵn").click()
-    expect(page.locator(".path [aria-current]")).to_have_text("Thử thay đổi")
+    expect(page.locator(".path .done")).to_have_count(4)
+    expect(page.get_by_role("heading", name="Có tác dụng rồi.")).to_be_visible()
     page.get_by_role("link", name="Vấn đề", exact=True).click()
-    page.get_by_label(ASK).fill("Hết tiền")
-    page.get_by_role("button", name="Ghi lại").click()
-    page.get_by_role("link", name="Tiếp: nhìn chuyện ngay trước đó").click()
-    page.get_by_label("Ngay trước lần gần nhất có chuyện gì?").fill("Đi ăn với bạn")
+    page.get_by_label("Còn chuyện gì khác cứ lặp lại?").fill("Hết tiền")
+    page.get_by_role("button", name="Bắt đầu", exact=True).click()
+    page.get_by_label(BEFORE).fill("Đi ăn với bạn")
     page.get_by_role("button", name="Lưu và đi tiếp").click()
-    expect(page.locator(".path [aria-current]")).to_have_text("Vẽ hệ thống")
+    expect(page.locator(".path [aria-current]")).to_have_text("Tìm nguyên nhân")
 
     page.get_by_role("link", name="Nhắn admin").click()
     page.get_by_label("Bạn gặp chuyện gì").fill("Chào admin")
     page.get_by_role("button", name="Gửi").click()
-    expect(page.get_by_role("status")).to_contain_text("Đã gửi")
+    expect(page.locator("main").get_by_role("status")).to_contain_text("Đã gửi")
     assert [reply_to for reply_to, _ in site.mailer.letters] == [FRIEND]
 
 
-def test_leave_for_good(site: Site, sign_up: Open) -> None:
+def test_leave_for_good(site: Site, sign_up: SignUp) -> None:
     page = sign_up(FRIEND)
     page.goto("/account")
     page.get_by_text("Xóa tài khoản", exact=True).click()

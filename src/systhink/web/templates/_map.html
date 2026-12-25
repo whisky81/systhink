@@ -1,0 +1,28 @@
+{# Hình của một hệ thống, vẽ từ đúng bản mô tả mà lớp 3D dùng, nên hai bản luôn nói cùng một chuyện. #}
+{% macro drawing(picture, picked=False) %}
+<script type="application/json">{{ picture | tojson }}</script>
+<svg viewBox="{{ picture.left }} {{ picture.top }} {{ picture.width }} {{ picture.height }}" width="{{ picture.width }}" height="{{ picture.height }}" {% if picked %}class="focus"{% endif %}>
+  <defs>
+    {% for name in ["plain", "reinforcing", "balancing"] %}
+    <marker id="tip-{{ name }}" class="tip {{ name }}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z"/></marker>
+    {% endfor %}
+  </defs>
+  {% for a in picture.arrows %}
+  <g class="arrow {{ a.loop }} {{ a.relation }} {% if a.on %}on{% endif %}" data-link="{{ a.id }}" aria-hidden="true">
+    <title>{{ a.title }}</title>
+    <path d="M{{ a.x1 }} {{ a.y1 }}Q{{ a.cx }} {{ a.cy }} {{ a.x2 }} {{ a.y2 }}" marker-end="url(#tip-{{ a.loop }})"/>
+    {% if a.relation != "flow" %}
+    <circle cx="{{ a.mx }}" cy="{{ a.my }}" r="12"/>
+    <text x="{{ a.mx }}" y="{{ a.my }}">{{ "+" if a.relation == "more" else "−" }}</text>
+    {% endif %}
+    {% if a.delayed %}<text class="late" x="{{ a.mx }}" y="{{ a.my + 26 }}">{{ _("trễ") }}</text>{% endif %}
+  </g>
+  {% endfor %}
+  {% for spot in picture.nodes %}
+  {% set shape %}<foreignObject x="{{ spot.x - 85 }}" y="{{ spot.y - 34 }}" width="170" height="68"><div class="box"><span>{{ spot.name }}</span></div></foreignObject>{% endset %}
+  {% set look = "node" ~ (" stock" if spot.stock else "") ~ (" on" if spot.on else "") %}
+  {% if spot.url %}<a href="{{ spot.url }}" data-peek="{{ spot.peek }}" class="{{ look }}" data-node="{{ spot.id }}">{{ shape }}</a>
+  {% else %}<g class="{{ look }}" data-node="{{ spot.id }}">{{ shape }}</g>{% endif %}
+  {% endfor %}
+</svg>
+{% endmacro %}

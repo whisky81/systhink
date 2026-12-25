@@ -86,7 +86,7 @@ def start(new: Intervention, existing: Sequence[Intervention]) -> Intervention:
         )
     advice = advise_level([i for i in existing if i.problem_id == new.problem_id])
     if new.level < advice.minimum:
-        raise RuleViolationError("Cấp độ này đã thất bại hai lần. Hãy chọn cấp mạnh hơn.")
+        raise RuleViolationError("Bậc này đã hỏng hai lần. Hãy chọn bậc mạnh hơn.")
     return new
 
 
@@ -101,7 +101,17 @@ def review(
             "Chưa hết độ trễ. Đến {day} mới đánh giá được, giờ chỉ ghi là có làm hay không.",
             day=intervention.review_on,
         )
-    return replace(intervention, outcome=outcome, learned=learned)
+    # Từ đây ngày hẹn là ngày chấm thật. Chuyện xảy ra trước lúc chấm thì người chấm đã biết rồi.
+    day = intervention.review_on if outcome is Outcome.ABANDONED else today
+    return replace(intervention, outcome=outcome, learned=learned, review_on=day)
+
+
+def restart(intervention: Intervention, today: date) -> Intervention:
+    """Tới hẹn mà chưa làm thì chưa có gì để chấm, nên tính lại từ hôm nay."""
+    if not intervention.running:
+        raise RuleViolationError("Thay đổi này đã kết thúc.")
+    length = intervention.review_on - intervention.started_on
+    return replace(intervention, started_on=today, review_on=today + length)
 
 
 @dataclass(frozen=True, slots=True)

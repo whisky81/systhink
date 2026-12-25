@@ -292,12 +292,13 @@ class NoteSky extends HTMLElement {
     pen.stroke();
   }
 
-  /** Sao nối nhiều được hiện tên trước. Tên nào đè lên tên khác thì ẩn, chạm vào sao vẫn mở được. */
+  /** Sao nối nhiều được hiện tên trước, rồi tới ghi chú mới hơn: vừa viết xong thì phải thấy nó trên trời. Tên nào đè
+      lên tên khác thì ẩn, chạm vào sao vẫn mở được. */
   label(wide, high, lit) {
     const first = (star) => (star === this.watched ? 1e6 : 0) + (star.center ? 1e5 : 0) + (this.watched?.near.has(star) ? 1e4 : 0) + star.links;
     // Chừa chỗ cho hai nút ở góc.
     const taken = [[wide - 125, high - 75, wide, high]];
-    for (const star of [...this.stars].sort((a, b) => first(b) - first(a) || a.seed - b.seed)) {
+    for (const star of [...this.stars].sort((a, b) => first(b) - first(a) || b.seed - a.seed)) {
       star.width ??= star.name.offsetWidth;
       star.height ??= star.name.offsetHeight;
       const x = clamp(star.sx, star.width / 2 + 4, wide - star.width / 2 - 4), away = star.size + 6 + star.height / 2;

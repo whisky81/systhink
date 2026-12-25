@@ -151,7 +151,8 @@ def test_a_visitor_only_reaches_the_public_part(report: Report) -> None:
         if one.who == "khách" and one.address.path not in public:
             expected = 401 if one.address.is_json else 303
             assert one.status == expected, one
-            assert one.headers.get("location", "/login") == "/login"
+            place = "/login" if one.address.reads else "/login?lost=1"
+            assert one.headers.get("location", place) == place
             assert one.after == report.before, one
 
 

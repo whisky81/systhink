@@ -13,7 +13,7 @@ from systhink.domain.note import LESSONS
 from systhink.ports import MailError
 from systhink.services.access import (
     CODE_LIFE,
-    SESSION,
+    LONGEST_SESSION,
     Access,
     Person,
     WaitingError,
@@ -102,10 +102,14 @@ def network_of(request: Request, ip_header: str | None) -> str:
     return str(address)
 
 
-def turn_away(request: Request) -> Response:
+def turn_away(request: Request, *, away: bool = False) -> Response:
+    """away: trình duyệt vẫn giữ một phiên, nhưng phiên đó đã hết."""
     if request.url.path.startswith("/api/"):
         return JSONResponse({"detail": say("Chưa đăng nhập.")}, 401)
-    return go("/login")
+    if away and request.method == "GET":
+        return go("/login?away=1")
+    # Đang lưu mà hết phiên thì phải nói là chưa lưu được. Chữ vừa viết còn trong thẻ đang mở.
+    return go("/login" if request.method == "GET" else "/login?lost=1")
 
 
 def shower(templates: Jinja2Templates) -> Callable[..., HTMLResponse]:
@@ -128,8 +132,14 @@ def signed_out(*, secure: bool) -> Response:
 
 
 def make_login(
-    access: Access, templates: Jinja2Templates, *, secure: bool, ip_header: str | None
+    access: Access,
+    templates: Jinja2Templates,
+    begin: Callable[[str], str],
+    *,
+    secure: bool,
+    ip_header: str | None,
 ) -> APIRouter:
+    """begin: ghi lại chuyện mà khách đã gõ ở trang đầu, rồi trả về trang của nó."""
     login = APIRouter(include_in_schema=False)
     session_cookie, asked_cookie = (cookie_name(name, secure=secure) for name in (COOKIE, ASKED))
 
@@ -144,8 +154,9 @@ def make_login(
         response.delete_cookie(name, httponly=True, secure=secure, samesite="lax")
 
     @login.get("/login")
-    def login_page(request: Request, lesson: str = "") -> Response:
-        return show(request, "login.html", lesson=lesson_of(lesson))
+    def login_page(request: Request, lesson: str = "", lost: str = "", away: str = "") -> Response:
+        told = {"lost": bool(lost), "away": bool(away)}
+        return show(request, "login.html", lesson=lesson_of(lesson), **told)
 
     @login.post("/login")
     def ask_for_code(
@@ -174,7 +185,11 @@ def make_login(
         request: Request,
         code: Annotated[str, Form()] = "",
         lesson: Annotated[str, Form()] = "",
+        story: Annotated[str, Form()] = "",
+        back: Annotated[str, Form()] = "",
     ) -> Response:
+        """story: chuyện đã gõ trước khi có tài khoản. back: trang đang mở lúc hết phiên. Cả hai do
+        trình duyệt giữ và chỉ gửi ở bước này."""
         lesson = lesson_of(lesson)
         asked = request.cookies.get(asked_cookie, "")
         try:
@@ -186,9 +201,12 @@ def make_login(
         if session is None:
             values = {"error": say("Mã không đúng hoặc đã hết hạn."), "lesson": lesson}
             return show(request, "code.html", 401, **values)
-        goto = f"/lessons/{lesson}#ghi-chu" if lesson else "/"
+        goto = f"/lessons/{lesson}#ghi-chu" if lesson else back or "/"
+        if story.strip() and (person := access.person_of(session)):
+            with acting_as(person.user_id):
+                goto = begin(story)
         response = go(goto)
-        remember(response, session_cookie, session, SESSION.total_seconds())
+        remember(response, session_cookie, session, LONGEST_SESSION.total_seconds())
         forget(response, asked_cookie)
         return response
 

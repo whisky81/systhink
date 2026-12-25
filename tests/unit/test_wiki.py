@@ -10,6 +10,7 @@ from systhink.domain.note import Note
 from systhink.domain.wiki import (
     BRIEF,
     CONTEXT,
+    HEADLINE,
     MAX_RAYS,
     MAX_STARS,
     RESERVED,
@@ -63,7 +64,9 @@ def test_keys_ignore_case_and_spacing_but_not_accents() -> None:
         ("", "> - _Nợ_ snake_case, COVID-19 #tiền [[A#x|b]].", "Nợ snake_case, COVID-19 #tiền b."),
         ("", "```", "…"),
         ("", "a" * SHORT, "a" * SHORT),
-        ("", "a" * (SHORT + 1), "a" * (SHORT - 1) + "…"),
+        ("", "a" * (SHORT + 1), "a" * SHORT + "…"),
+        # Cắt ở khoảng trắng, để tên không dừng giữa một từ.
+        ("", "chữ " * 30, "chữ " * 14 + "chữ…"),
     ],
 )
 def test_names(title: str, body: str, name: str) -> None:
@@ -77,7 +80,9 @@ def test_names(title: str, body: str, name: str) -> None:
         # Không có tên thì dòng đầu đứng làm tên, nên không nhắc lại.
         ("", "một\nhai", "hai"),
         ("", "một", ""),
-        ("", "a" * (SHORT + 1), "a" * (SHORT + 1)),
+        # Tên bị cắt thì đọc tiếp từ đúng chỗ đó.
+        ("", "a" * (HEADLINE + 1), "…a"),
+        ("", "chữ " * 35 + "hết", "…hết"),
         ("Tên", "chữ " * 99, "chữ " * 54 + "chữ…"),
     ],
 )
@@ -85,11 +90,23 @@ def test_the_first_lines(title: str, body: str, lines: str) -> None:
     assert brief(note("n", title, body)) == lines
 
 
-@given(MESSY.filter(str.strip))
-def test_the_first_lines_are_one_short_line(body: str) -> None:
-    lines = brief(note("n", "Tên", body))
+def test_a_search_shows_the_lines_that_match() -> None:
+    deep = note("n", "Tên", "mở đầu " * 40 + "chỗ này có Nợ Thẻ nằm sâu " + "kết " * 80)
+    assert "Nợ Thẻ" not in brief(deep)
+    found = brief(deep, "the no")
+    assert found.startswith("…")
+    assert "chỗ này có Nợ Thẻ nằm sâu kết" in found
+    # Chữ đã thấy ngay ở mấy dòng đầu, hoặc không có, thì vẫn đọc từ đầu.
+    assert brief(deep, "đầu") == brief(deep, "xyz") == brief(deep)
+    # Một từ dài hơn cả đoạn trích thì đọc từ đầu từ đó.
+    assert brief(note("n", "Tên", "a" * 300 + "b"), "b").startswith("a")
+
+
+@given(MESSY.filter(str.strip), st.text(max_size=5))
+def test_the_first_lines_are_one_short_line(body: str, query: str) -> None:
+    lines = brief(note("n", "Tên", body), query)
     assert "\n" not in lines
-    assert len(lines) <= BRIEF + 1
+    assert len(lines) <= BRIEF + 2
 
 
 @pytest.mark.parametrize(
@@ -169,6 +186,7 @@ def test_hostile_notes_do_not_freeze_the_app(piece: str) -> None:
     links_in(body)
     tags_in(body)
     retarget(body, {"a": "b"})
+    brief(note("n", "", body), "a [")
     assert process_time() - start < 5
 
 
@@ -218,6 +236,9 @@ def test_a_big_graph_keeps_the_most_connected_notes() -> None:
     graph = graph_of(notes)
     assert (len(graph.notes), graph.hidden) == (MAX_STARS, 5)
     assert {n.id for n in notes[MAX_STARS + 1 :]} <= {n.id for n in graph.notes}
+    # Cùng ít nối như nhau thì ghi chú cũ nhường chỗ cho ghi chú mới.
+    assert {n.id for n in notes} - {n.id for n in graph.notes} == {"n0", "n1", "n2", "n3", "n4"}
+    assert [n.id for n in graph.notes[4:7]] == ["n5", "n6", "n7"]
     # Bốn ghi chú nối với tất cả, trừ chính nó.
     assert len(graph.links) == 4 * (MAX_STARS - 1)
     assert len(graph_of([note(n, n, everyone) for n in names]).links) == MAX_RAYS

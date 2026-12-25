@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% set tab = "admin" %}
 {% block title %}{{ _("Quản trị") }} · systhink{% endblock %}
-{% macro person(row, action, label, kind="") %}
+{% macro account_row(row, action, label, kind="") %}
 {% set member = row.member %}
 <li><span><strong>{{ member.email }}</strong> <a class="mail" href="mailto:{{ member.email }}" title="{{ _("Gửi email") }}" aria-label="{{ _("Gửi email cho {email}", email=member.email) }}"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M2 2h16v12H2zl8 7 8-7"/></svg></a><br><span class="meta">
     {{ _("Từ {when}", when=member.added_at | luc) }}{% if member.seen_at %}, {{ _("dùng gần nhất {when}", when=member.seen_at | luc) }}{% endif %}
@@ -33,7 +33,7 @@
   <h2>{{ _("Đang chờ bạn duyệt ({n})", n=waiting | length) }}</h2>
   <ul class="uses">
     {% for row in waiting %}
-    {% call person(row, "block", _("Từ chối"), "link") %}<form method="post" action="/admin/people/{{ row.member.id }}/approve"><button>{{ _("Duyệt") }}</button></form>{% endcall %}
+    {% call account_row(row, "block", _("Từ chối"), "link") %}<form method="post" action="/admin/people/{{ row.member.id }}/approve"><button>{{ _("Duyệt") }}</button></form>{% endcall %}
     {% endfor %}
   </ul>
 </section>
@@ -41,13 +41,13 @@
 <section>
   <h2>{{ _("Mọi tài khoản") }}</h2>
   <ul class="uses">
-    {% for row in active %}{{ person(row, "block", _("Khóa"), "link") }}{% else %}<li>{{ _("Chưa có ai ngoài bạn.") }}</li>{% endfor %}
+    {% for row in active %}{{ account_row(row, "block", _("Khóa"), "link") }}{% else %}<li>{{ _("Chưa có ai ngoài bạn.") }}</li>{% endfor %}
   </ul>
 </section>
 {% if blocked %}
 <section>
   <h2>{{ _("Đã khóa") }}</h2>
-  <ul class="uses">{% for row in blocked %}{{ person(row, "approve", _("Mở khóa"), "link") }}{% endfor %}</ul>
+  <ul class="uses">{% for row in blocked %}{{ account_row(row, "approve", _("Mở khóa"), "link") }}{% endfor %}</ul>
 </section>
 {% endif %}
 <p class="meta">{{ _("Khóa có tác dụng ngay. Dữ liệu của họ được giữ, và trở lại khi bạn mở khóa.") }}</p>

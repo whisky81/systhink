@@ -1,22 +1,8 @@
 {% extends "base.html" %}{% set tab = "lessons" %}
-{% block title %}{% if is_guest() %}systhink: {{ _("tìm ra thứ khiến chuyện cũ cứ quay lại") }}{% else %}{{ _("Bài học") }} · systhink{% endif %}{% endblock %}
-{% block hero %}
-{% if is_guest() %}
-<section class="hero">
-  <anime-hero>{% include "_scene.html" %}</anime-hero>
-  {% include "_motto.html" %}
-  <div class="card capture">
-    <h1>{{ _("Chuyện cũ cứ quay lại?") }}</h1>
-    <p>{{ _("17 bài học ngắn, hình nào cũng kéo thử được, để bạn tìm ra thứ đang tạo ra nó. Không cần tài khoản.") }}</p>
-    <p class="row"><a class="button" href="/lessons/1">{{ _("Đọc bài đầu tiên") }}</a> <a class="button quiet" href="/simulate">{{ _("Chạy mô phỏng") }}</a></p>
-  </div>
-</section>
-{% endif %}
-{% endblock %}
+{% block title %}{{ _("Bài học") }} · systhink{% endblock %}
 {% block main %}
-<header class="page">
-  {% if is_guest() %}<h2>{{ _("17 bài học") }}</h2>{% else %}<h1>{{ _("17 bài học") }}</h1> <a class="button quiet" href="/simulate">{{ _("Mô phỏng") }}</a>{% endif %}
-</header>
+<h1>{{ _("17 bài học") }}</h1>
+<p class="lead">{{ _("Mỗi bài vài phút, hình nào cũng kéo thử được. Đọc bài nào trước cũng được.") }}</p>
 <lesson-trail>
 {% for title, numbers in PARTS %}
 <h2>{{ _(title) }}</h2>
@@ -24,19 +10,13 @@
   {% for number in numbers %}
   <li data-lesson="{{ number }}"><a href="/lessons/{{ number }}">
     <span class="number">{{ number }}</span>
-    <strong>{{ _(LESSONS[number]) }}</strong>
-    <span class="hook">{{ _(HOOKS[number]) }}</span>
+    <strong>{{ _(HOOKS[number]) }}</strong>
+    <span class="hook">{{ _(LESSONS[number]) }}</span>
     {% if written[number] %}<span class="tag">{{ _("{n} ghi chú", n=written[number]) }}</span>{% endif %}
   </a></li>
   {% endfor %}
 </ol>
 {% endfor %}
 </lesson-trail>
-{% if is_guest() %}
-<section class="card">
-  <h2>{{ _("Có một chuyện cứ lặp lại với bạn?") }}</h2>
-  <p>{{ _("Khi muốn ghi nó lại, vẽ thành một hệ thống và thử một thay đổi, bạn đăng nhập bằng email. Không cần mật khẩu, và dữ liệu chỉ mình bạn thấy trong app.") }}</p>
-  <a class="button quiet" href="/login">{{ _("Đăng nhập") }}</a>
-</section>
-{% endif %}
+<p class="row"><a class="button {% if not is_guest() %}quiet{% endif %}" href="/">{{ _("Áp dụng vào chuyện của bạn") }}</a> <a class="button quiet" href="/simulate">{{ _("Thử với số của bạn") }}</a></p>
 {% endblock %}

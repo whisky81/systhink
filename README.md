@@ -1,20 +1,29 @@
 # systhink
 
-Web app cá nhân để thực hành systems thinking trên vấn đề thật: ghi sự kiện, vẽ hệ thống, chọn một thay đổi, chờ hết độ trễ rồi mới đánh giá.
+Tháng nào cũng hết tiền, đêm nào cũng ngủ muộn? systhink giúp tìm ra thứ khiến chuyện cũ cứ quay lại, rồi thử một thay đổi nhỏ xem có đỡ không.
 
-Hiện tại ghi được vấn đề và sự kiện, thử một thay đổi rồi chấm nó, theo dõi cách sửa nhanh, viết ghi chú nối với nhau kiểu Obsidian (`[[liên kết]]`, liên kết ngược, `#thẻ`, bầu trời ghi chú, ghi chú hằng ngày, xuất và nhập file `.md`), tìm nhanh bằng Ctrl+K và không cần dấu, xuất và nhập dữ liệu. Mỗi vấn đề có một hệ thống: trả lời hai câu hỏi là vẽ thêm được một mũi tên, app tự xếp chỗ, tìm vòng lặp và gợi ý nơi bắt đầu.
+Một chuyện đi qua bốn chặng, và mỗi trang chỉ hỏi một câu:
+
+1. **Ghi lại** từng lần nó xảy ra, và ngay trước đó có gì.
+2. **Tìm nguyên nhân**: trả lời vài câu là app vẽ ra cái vòng làm nó lặp lại.
+3. **Thử một thay đổi nhỏ** trong hai tuần. Mỗi ngày chỉ trả lời Có hay Không.
+4. **Chấm kết quả**, có số lần trước và sau khi thử để nhìn, chứ không phải nhớ lại bằng cảm giác.
+
+Khách gõ được chuyện của mình ngay ở trang đầu, rồi mới đăng nhập, và chuyện đó đã chờ sẵn ở trong. Chữ viết dở không mất khi tải lại trang, mất mạng hay hết phiên đăng nhập.
+
+Ghi chú nối với nhau kiểu Obsidian: `[[liên kết]]`, liên kết ngược, `#thẻ`, bầu trời ghi chú, ghi chú hằng ngày, xuất và nhập file `.md`. Ctrl+K tìm trong mọi ghi chú và vấn đề, không cần gõ dấu.
 
 Ghi chú và hệ thống là hai thứ khác nhau. Tia sáng giữa hai ghi chú chỉ nói "ghi chú này nhắc tới ghi chú kia". Mũi tên giữa hai mục nói "cái này tăng thì cái kia tăng hoặc giảm". Cầu nối giữa hai bên là gắn một ghi chú vào một mục.
 
 Đang viết ghi chú mà gõ `[[` thì danh sách ghi chú hiện ra ngay tại con trỏ. Ghi chú nào vừa được nhắc tên mà chưa nối thì đứng đầu hàng gợi ý bên dưới ô viết. Trang Ghi chú chia trang, mỗi ghi chú chỉ hiện vài dòng đầu, bấm vào thì đọc được cả bài.
 
-Trang Mô phỏng vẽ mức nước theo tháng, có và không có một thay đổi.
+Trang Mô phỏng vẽ số tiền còn lại theo tháng, có và không có một thay đổi.
 
 Trang Bài học có 17 bài đầy đủ, mỗi bài có hình tự vẽ và một hình kéo thử được. Ai cũng đọc được bài học và chạy mô phỏng mà không cần đăng nhập.
 
 App nói 9 thứ tiếng: Việt, Anh, Trung (chữ giản thể), Đức, Tây Ban Nha, Pháp, Bồ Đào Nha, Nhật và Hàn. Nút hình quả địa cầu đổi tiếng bất cứ lúc nào. Người mở lần đầu thấy tiếng của nước họ đang ở, hoặc tiếng của trình duyệt khi không biết nước ([cách chọn](docs/vercel.md#app-chọn-ngôn-ngữ-nào)).
 
-Nút hình bảng màu đổi màu cả trang: tám bộ màu có sẵn, sáng hoặc tối, hoặc tự chọn màu nền và màu nút. App tự chỉnh màu chữ cho đủ rõ. Lựa chọn nằm trong trình duyệt của mỗi người.
+Nút hình bảng màu đổi màu cả trang: sáu bộ màu có sẵn, sáng hoặc tối, hoặc tự chọn màu nền và màu nút. App tự chỉnh màu chữ cho đủ rõ. Lựa chọn nằm trong trình duyệt của mỗi người.
 
 ## Chạy
 
@@ -22,7 +31,7 @@ Nút hình bảng màu đổi màu cả trang: tám bộ màu có sẵn, sáng h
 docker compose up --build
 ```
 
-Mở http://127.0.0.1:8000. Dữ liệu nằm trong volume `systhink-data`, không nằm trong repo. Trang Dữ liệu cho tải bản JSON để sao lưu, và nhập lại vào một app đang trống. Ngày "hôm nay" tính theo `SYSTHINK_TZ`, mặc định `Asia/Ho_Chi_Minh`.
+Mở http://127.0.0.1:8000. Dữ liệu nằm trong volume `systhink-data`, không nằm trong repo. Trang Dữ liệu cho tải bản JSON để sao lưu, và nhập lại vào một app đang trống. Ngày và giờ tính theo múi giờ của trình duyệt. Lần mở đầu tiên app chưa biết múi giờ đó, nên dùng `SYSTHINK_TZ`, mặc định `Asia/Ho_Chi_Minh`.
 
 Trên máy của bạn, app không đòi đăng nhập và chỉ nghe ở 127.0.0.1. Muốn mở từ điện thoại hoặc nơi khác thì làm theo [docs/vercel.md](docs/vercel.md) (không phải nuôi máy chủ) hoặc [docs/deploy.md](docs/deploy.md) (máy ảo của bạn). Ở đó, mọi người đăng nhập bằng mã gửi qua email, mỗi người có dữ liệu riêng. Ai có email cũng tự đăng ký được, trừ khi chủ app đổi sang duyệt từng người. Chủ app thấy ai đang mở app và họ lưu bao nhiêu, nhưng không thấy nội dung. App từ chối khởi động nếu mở ra ngoài mà chưa đặt đủ phần đăng nhập.
 
@@ -56,8 +65,8 @@ Cần [uv](https://docs.astral.sh/uv/) và Docker. Lớp fuzz và codeql cần L
 | integration | Sai SQL, migration lệch với code, route sai |
 | postgres | Chạy đúng trên SQLite nhưng hỏng trên Postgres |
 | fuzz | Request lạ làm app lỗi 500 hoặc trả về thứ không có trong mô tả API, chuỗi thao tác lách luật, file nhập hỏng, ghi chú chèn được script |
-| screens | Chữ tràn, cụt, bị bẻ giữa từ, đè lên nhau, nút quá nhỏ, chữ khó đọc: mọi trạng thái của mọi trang, 9 thứ tiếng, 5 cỡ màn hình, 21 bộ màu |
-| e2e | Image không chạy được, trang hỏng trên trình duyệt thật, chữ trong hình bài học tràn hoặc đè lên nhau, bấm đúp thành ghi hai lần, mất mạng mà app im lặng, bản máy chủ (Caddy, HTTPS, đăng nhập) hỏng, không khôi phục được trên máy sạch |
+| screens | Chữ tràn, cụt, bị bẻ giữa từ, đè lên nhau, nút quá nhỏ, chữ khó đọc: mọi trạng thái của mọi trang, 9 thứ tiếng, 5 cỡ màn hình, 17 bộ màu |
+| e2e | Image không chạy được, trang hỏng trên trình duyệt thật, chữ trong hình bài học tràn hoặc đè lên nhau, bấm đúp thành ghi hai lần, mất mạng mà app im lặng, chữ viết dở bị mất hoặc lộ sang người khác, bàn phím bị lạc chỗ, bản máy chủ (Caddy, HTTPS, đăng nhập) hỏng, không khôi phục được trên máy sạch |
 
 Quy tắc của gate: cùng một commit thì luôn cùng kết quả. Vì vậy không có retry, và fuzz dừng theo số ca chứ không theo thời gian. Việc phụ thuộc vào ngày hoặc may rủi (seed mới, mutation test, quét lỗ hổng) nằm ở `scripts/nightly.sh`.
 

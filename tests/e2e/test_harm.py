@@ -72,7 +72,7 @@ def test_harmful_text_is_only_text(watched: Page, harm: str) -> None:
     star = watched.locator(f'note-sky a[href="/notes/{note}"]')
     expect(star).to_have_text(name)
     star.dispatch_event("click")
-    look = watched.get_by_role("dialog", name="Xem nhanh")
+    look = watched.locator("#xem-nhanh")
     expect(look.get_by_role("heading", level=2)).to_have_text(name)
     clean(watched)
 

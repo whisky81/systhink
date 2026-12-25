@@ -159,6 +159,7 @@ SAMPLES = {
             ("Việc làm thêm", _MORE, "Tiền tiết kiệm", False),
             ("Tiền thuê nhà", _LESS, "Tiền tiết kiệm", False),
             ("Ăn ngoài", _LESS, "Tiền tiết kiệm", False),
+            ("Ăn ngoài", _MORE, "Nợ thẻ", False),
             ("Nợ thẻ", _LESS, "Tiền tiết kiệm", False),
             ("Tiền tiết kiệm", _LESS, "Nợ thẻ", True),
         ),

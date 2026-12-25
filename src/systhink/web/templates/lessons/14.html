@@ -14,7 +14,7 @@
 <h2>{{ _("Đi xuống ba tầng") }}</h2>
 <p>{{ _("<strong>Sự kiện:</strong> cuối tháng này tài khoản trống. <strong>Khuôn mẫu:</strong> tháng nào cũng trống, dù lương 3.000 hay 3.600. Riêng dòng này đã đủ loại bỏ lời giải “kiếm thêm là xong”.") }}</p>
 <p>{{ _("<strong>Cấu trúc:</strong> một vòng lặp cân bằng. Còn dư tiền thì thấy mua được, mua thì hết dư. Mức đặt sẵn của nó là số dư bằng không.") }}</p>
-{% call p.figure(196, _("Vòng lặp: tiền dư làm tăng cảm giác mua được, cảm giác đó làm tăng chi tiêu, chi tiêu làm giảm tiền dư."), _("Thu nhập tăng chỉ đổ thêm nước vào vòng này, không đổi được vòng.")) %}
+{% call p.figure(196, _("Vòng lặp: tiền dư làm tăng cảm giác mua được, cảm giác đó làm tăng chi tiêu, chi tiêu làm giảm tiền dư."), _("Dấu + là làm tăng, dấu − là làm giảm. Thu nhập tăng chỉ đổ thêm nước vào vòng này, không đổi được vòng.")) %}
 <rect class="o f-go" x="128" y="12" width="104" height="36" rx="10"/><text class="on-go" x="180" y="30">{{ _("Tiền dư") }}</text>
 <rect class="o f-card" x="224" y="132" width="124" height="36" rx="10"/><text x="286" y="150">{{ _("Thấy mua được") }}</text>
 <rect class="o f-card" x="22" y="132" width="104" height="36" rx="10"/><text x="74" y="150">{{ _("Chi tiêu") }}</text>

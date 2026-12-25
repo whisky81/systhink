@@ -3,200 +3,244 @@
 {% import "_steps.html" as steps with context %}
 {% import "_writer.html" as writing with context %}
 {% set p, step = view.problem, view.step.value %}
+{# Ngày đầu tiên chỉ có một câu hỏi. Các phần khác hiện ra khi đã có gì để cho vào đó. #}
+{% set fresh = step == "look" and view.events | length == 1 and not view.notes %}
+{% set lacking = view.events | rejectattr("just_before") | list %}
+{% set several = view.events | length > 1 %}
+{% set failed = view.changes | selectattr("intervention.outcome.value", "equalto", "failed") | list %}
 {% block title %}{{ p.title }} · systhink{% endblock %}
+
+{# Vì sao nên thử ở mục này trước. Chỉ nói lý do nào đúng. #}
+{% macro start_hint() %}
+{% if start_at %}<p>
+  {%- if start_at.in_loop %}{{ _("Có thể thử ở “{name}” trước, vì nó nằm trong vòng lặp.", name=start_at.name) }}
+  {%- elif start_at.moves > 1 %}{{ _("Có thể thử ở “{name}” trước, vì nó kéo theo {n} thứ khác.", name=start_at.name, n=start_at.moves) }}
+  {%- else %}{{ _("Có thể thử ở “{name}” trước.", name=start_at.name) }}{% endif %}
+  <a href="/problems/{{ p.id }}/map">{{ _("Xem hình") }}</a></p>{% endif %}
+{% endmacro %}
+
+{% macro plan() %}
+{% set again = view.changes[0].intervention if view.returned else none %}
+<form method="post" action="/problems/{{ p.id }}/changes">
+  <label>{{ _("Bạn sẽ thay đổi điều gì?") }} <input name="action" maxlength="{{ MAX_TITLE_LENGTH }}" required value="{{ form.action or (again.action if again) or '' }}" placeholder="{{ _("Ví dụ: 10 giờ tối tắt máy") }}"></label>
+  <label class="check"><input type="checkbox" name="one_time" value="true" {% if form.one_time or (again and again.one_time) %}checked{% endif %}> {{ _("Chỉ cần làm một lần rồi nó tự chạy, như lệnh tự chuyển tiền") }}</label>
+  <label class="short">{{ _("Bạn thử trong bao nhiêu ngày?") }} <input type="number" name="review_after_days" min="1" max="{{ MAX_DELAY_DAYS }}" value="{{ form.days or 14 }}" required aria-describedby="du-lau"></label>
+  <p class="meta" id="du-lau">{{ _("Đủ lâu để chuyện này kịp xảy ra lại. Chuyện cuối tháng thì thử 30 ngày.") }}</p>
+  <details {% if form.when or form.easier or form.slack %}open{% endif %}>
+    <summary>{{ _("Cho dễ làm hơn, không bắt buộc") }}</summary>
+    <label>{{ _("Làm lúc nào trong ngày?") }} <input name="when" maxlength="{{ MAX_TEXT }}" value="{{ form.when or '' }}"></label>
+    <label>{{ _("Bớt được bước nào để dễ bắt đầu?") }} <input name="easier" maxlength="{{ MAX_TEXT }}" value="{{ form.easier or '' }}"></label>
+    <label>{{ _("Hôm có chuyện bất ngờ thì sao?") }} <input name="slack" maxlength="{{ MAX_TEXT }}" value="{{ form.slack or '' }}"></label>
+  </details>
+  <button>{{ _("Bắt đầu thử") }}</button>
+</form>
+{% endmacro %}
+
+{% macro learned() %}
+<label>{{ _("Học được gì?") }} <textarea name="learned" rows="2" maxlength="{{ MAX_TEXT }}" placeholder="{{ _("Để trống cũng được") }}"></textarea></label>
+{% endmacro %}
+
+{# Có số để nhìn thì mới chấm được, thay vì nhớ lại bằng cảm giác. #}
+{% macro times_in(spell) %}<dd><strong>{{ _("xảy ra {n} lần", n=spell.times) if spell.times else _("không xảy ra lần nào") }}</strong></dd>{% endmacro %}
+{% macro evidence(change) %}
+{# Có người làm đủ mà quên bấm. Vì vậy chỉ hỏi lại, chứ không chặn. #}
+{% if not change.days_done %}<p>{{ _("App chưa thấy ngày nào bạn làm. Nếu đúng là chưa làm thì kết quả chưa nói lên gì, bạn cứ thử lại.") }}</p>
+{% elif not change.intervention.one_time %}<p>{{ _("Bạn đã làm {n} trong {days} ngày.", n=change.days_done, days=change.days_planned) }}</p>{% endif %}
+{{ parts.days(change) }}
+<dl class="proof">
+  <dt>{{ _("{n} ngày vừa rồi", n=view.since.days) }}</dt>{{ times_in(view.since) }}
+  {% if view.before %}<dt>{{ _("{n} ngày trước khi thử", n=view.before.days) }}</dt>{{ times_in(view.before) }}{% endif %}
+</dl>
+{% endmacro %}
+
+{% block alert %}{% if error and not late %}<p role="alert">{{ error }}</p>{% endif %}{% endblock %}
+
 {% block main %}
 <header class="page">
   <h1>{{ p.title }}</h1>
-  <form method="post" action="/problems/{{ p.id }}/again"><button class="quiet">{{ _("Lại xảy ra") }}</button></form>
+  {% if not fresh and not noted %}<form method="post" action="/problems/{{ p.id }}/again"><button class="quiet">{{ _("Lại xảy ra") }}</button></form>{% endif %}
 </header>
 {% if p.closed_at %}
 <p class="hint">{{ _("Đã đóng {when}. Ghi thêm một lần xảy ra thì nó tự mở lại.", when=p.closed_at | luc) }}</p>
+<form method="post" action="/problems/{{ p.id }}/open"><button class="quiet">{{ _("Mở lại") }}</button></form>
 {% else %}
 {{ steps.path(view.step) }}
-<section class="card next" id="tiep">
-  {% if step == "look" %}
-  {% set last = view.events[0] %}
-  <h2>{{ _("Việc tiếp theo: nhìn chuyện ngay trước đó") }}</h2>
-  <p>{{ _("Manh mối thường không nằm trong sự kiện, mà nằm ngay trước nó. Cứ ghi điều bạn nhớ, kể cả khi thấy không liên quan.") }}</p>
-  <form method="post" action="/problems/{{ p.id }}/events/{{ last.id }}">
-    <input type="hidden" name="what" value="{{ last.what }}">
-    <label>{{ _("Ngay trước lần gần nhất có chuyện gì?") }}
-      <textarea name="just_before" rows="2" maxlength="{{ MAX_TEXT }}" required placeholder="{{ _("Ví dụ: vừa đi ăn với bạn về") }}"></textarea></label>
-    <button>{{ _("Lưu và đi tiếp") }}</button>
+<section class="card next" id="tiep" data-stay="#tiep">
+  {% if noted %}
+  {# Vừa bấm "Lại xảy ra": câu cần hỏi nhất lúc này, khi người ta còn nhớ. #}
+  <h2 data-start>{{ _("Đã ghi lúc {when}", when=noted.occurred_at | luc) }}</h2>
+  <form method="post" action="/problems/{{ p.id }}/events/{{ noted.id }}">
+    <input type="hidden" name="what" value="{{ noted.what }}">
+    <label>{{ _("Ngay trước đó có gì?") }} <textarea name="just_before" rows="2" maxlength="{{ MAX_TEXT }}" required placeholder="{{ _("Ví dụ: vừa đi ăn với bạn về") }}">{{ noted.just_before }}</textarea></label>
+    <div class="row save"><button>{{ _("Lưu") }}</button> <a class="button quiet" href="/problems/{{ p.id }}">{{ _("Để sau") }}</a>
+      <button class="link" formaction="/problems/{{ p.id }}/events/{{ noted.id }}/delete" formnovalidate>{{ _("Bấm nhầm, xóa lần này") }}</button></div>
   </form>
-  {% elif step == "draw" %}
-  <h2>{{ _("Việc tiếp theo: vẽ thứ tạo ra nó") }}</h2>
-  <p>{{ _("Cái gì làm chuyện này nặng hơn, cái gì làm nó nhẹ đi? Trả lời vài câu là app vẽ ra giúp bạn, khoảng ba phút.") }}</p>
-  <p class="row"><a class="button" href="/problems/{{ p.id }}/map">{{ _("Vẽ hệ thống") }}</a> <a class="button quiet" href="/problems/{{ p.id }}?change=now#thay-doi">{{ _("Để sau, thử thay đổi luôn") }}</a></p>
-  {% elif step == "worked" %}
-  <h2>{{ _("Có tác dụng rồi!") }}</h2>
-  <p>{{ _("Cứ giữ như vậy. Chuyện không quay lại nữa thì đóng nó. Nếu nó quay lại, bấm “{again}” rồi thử thêm một thay đổi.", again=_("Lại xảy ra")) }}</p>
-  <div class="row">
-    <form method="post" action="/problems/{{ p.id }}/close"><button>{{ _("Đóng vấn đề") }}</button></form>
-    <a class="button quiet" href="/problems/{{ p.id }}?change=now#thay-doi">{{ _("Thử thêm một thay đổi") }}</a>
-  </div>
-  {% elif step == "try" %}
-  {% if view.changes and view.changes[0].intervention.outcome.value == "failed" %}
-  <h2>{{ _("Lần trước không tác dụng, thử chỗ khác") }}</h2>
-  <p>{{ _("Đó cũng là một manh mối: thứ tạo ra chuyện này nằm ở nơi khác. Nhìn lại hệ thống rồi chọn một mục khác, hoặc một cấp cao hơn.") }}</p>
-  {% else %}
-  <h2>{{ _("Việc tiếp theo: thử một thay đổi nhỏ") }}</h2>
-  <p>{{ _("Chọn một chỗ trên hệ thống rồi đổi một điều thôi. Đổi nhiều thứ cùng lúc thì không biết cái nào có tác dụng.") }}</p>
-  {% endif %}
-  <p><a class="button" href="#thay-doi">{{ _("Chọn thay đổi") }}</a></p>
-  {% else %}
+  {% elif step in ["keep", "judge"] %}
   {% set change = view.running %}{% set i = change.intervention %}
-  <h2>{% if step == "judge" %}{{ _("Tới hẹn rồi: có tác dụng không?") }}{% else %}{{ _("Đang thử: {what}", what=i.action) }}{% endif %}</h2>
-  {% if step == "judge" %}
-  <p>{{ _("Bạn đã làm {n} ngày từ {day}.", n=change.days_done, day=i.started_on | ngay) }}</p>
-  <p><a class="button" href="#thay-doi">{{ _("Chấm kết quả") }}</a></p>
-  {% else %}
-  {{ parts.check_in(change, today) }}
-  <p class="meta">{{ _("Thay đổi cần thời gian mới có tác dụng, nên từ {day} mới chấm. Giờ chỉ cần giữ nhịp.", day=i.review_on | ngay) }}</p>
-  {% endif %}
-  {% endif %}
-</section>
-{% endif %}
-
-<section id="su-kien" data-stay="#su-kien">
-  <h2>{{ _("Những lần đã xảy ra ({n})", n=view.events | length) }}</h2>
-  {% if view.pattern.missing_just_before and view.events | length > 1 %}
-  <p class="hint">{{ _("Chuyện này đã lặp lại {n} lần. Đừng chỉ sửa nó nữa: điền điều gì xảy ra ngay trước mỗi lần rồi so chúng với nhau.", n=view.events | length) }}</p>
-  {% endif %}
-  <ul class="timeline">
-    {% for event in view.events %}
-    <li class="card">
-      <details>
-      <summary><span class="meta">{{ event.occurred_at | luc }}</span> {{ event.just_before or _("chưa ghi chuyện ngay trước đó") }}</summary>
-      <form method="post" action="/problems/{{ p.id }}/events/{{ event.id }}">
-        <label>{{ _("Ngay trước đó có chuyện gì?") }}
-          <textarea name="just_before" rows="2" maxlength="{{ MAX_TEXT }}">{{ event.just_before }}</textarea></label>
-        <label>{{ _("Chuyện đã xảy ra") }}
-          <textarea name="what" rows="1" maxlength="{{ MAX_TEXT }}">{{ event.what }}</textarea></label>
-        <div class="row save">
-          <button>{{ _("Lưu") }}</button>
-          <button class="link" formaction="/problems/{{ p.id }}/events/{{ event.id }}/delete">{{ _("Xóa") }}</button>
-        </div>
-      </form>
-      </details>
-    </li>
-    {% endfor %}
-  </ul>
+  {% if step == "keep" %}
+  <h2 data-start>{{ _("Đang thử: {what}", what=i.action) }}</h2>
+  {{ parts.check_in(change) }}
   <details>
-    <summary>{{ _("Ghi một lần đã xảy ra trước đây") }}</summary>
-    <form class="card" method="post" action="/problems/{{ p.id }}/events">
-      <label>{{ _("Lúc nào") }} <input type="datetime-local" name="occurred_at" required></label>
-      <label>{{ _("Ngay trước đó có chuyện gì?") }} <textarea name="just_before" rows="2" maxlength="{{ MAX_TEXT }}"></textarea></label>
-      <button>{{ _("Thêm") }}</button>
-    </form>
-  </details>
-</section>
-
-<section id="he-thong">
-  <h2>{{ _("Hệ thống tạo ra nó") }}</h2>
-  {% if map.system.nodes %}
-  <a class="card system" href="/problems/{{ p.id }}/map">{{ steps.thumb(map) }}<span class="meta">{{ steps.count_of(map) }}</span> <span class="button quiet">{{ _("Mở hệ thống") }}</span></a>
-  {% else %}
-  <p>{{ _("Chưa vẽ.") }} <a href="/problems/{{ p.id }}/map">{{ _("Vẽ hệ thống") }}</a></p>
-  {% endif %}
-</section>
-
-<section id="thay-doi">
-  <h2>{{ _("Thay đổi") }}</h2>
-  {% if view.running %}
-  {% set change = view.running %}{% set i = change.intervention %}
-  <article class="card running">
-    <p class="tag">{{ _("Cấp {n}: {name}", n=i.level.value, name=_(LEVELS[i.level][0])) }}</p>
-    <h3>{{ i.action }}</h3>
+    <summary>{{ _("Xem kỹ hơn, hoặc dừng") }}</summary>
     <dl>
       {% if i.when %}<dt>{{ _("Làm lúc") }}</dt><dd>{{ i.when }}</dd>{% endif %}
       {% if i.easier %}<dt>{{ _("Cho dễ bắt đầu") }}</dt><dd>{{ i.easier }}</dd>{% endif %}
       {% if i.slack %}<dt>{{ _("Khoảng dư") }}</dt><dd>{{ i.slack }}</dd>{% endif %}
-      {% if i.one_time %}<dt>{{ _("Loại") }}</dt><dd>{{ _("Làm một lần, tự chạy tiếp") }}</dd>{% endif %}
+      <dt>{{ _("Bắt đầu") }}</dt><dd>{{ i.started_on | ngay }}</dd>
       <dt>{{ _("Hẹn chấm") }}</dt><dd>{{ i.review_on | ngay }}</dd>
     </dl>
-    <p class="meta">{{ _("Đã làm {n} ngày từ {day}.", n=change.days_done, day=i.started_on | ngay) }}</p>
-    {# Chưa tới hẹn thì chỉ có thể bỏ. Nút đó nằm kín, để không ai tưởng phải bấm nó mỗi ngày. #}
-    {% if not change.can_review %}<details><summary>{{ _("Dừng thay đổi này") }}</summary>{% endif %}
     <form method="post" action="/problems/{{ p.id }}/changes/{{ i.id }}/review">
-      <label>{{ _("Học được gì?") }} <textarea name="learned" rows="2" maxlength="{{ MAX_TEXT }}" placeholder="{{ _("Để trống cũng được") }}"></textarea></label>
-      <div class="row">
-        {% for outcome, name in OUTCOMES.items() if change.can_review or outcome.value == "abandoned" %}
-        <button {% if outcome.value != "worked" %}class="quiet"{% endif %} name="outcome" value="{{ outcome.value }}">{{ _(name) }}</button>
-        {% endfor %}
-      </div>
+      {{ learned() }}
+      <button class="quiet" name="outcome" value="abandoned">{{ _("Dừng thay đổi này") }}</button>
     </form>
-    {% if not change.can_review %}</details>{% endif %}
-  </article>
-  {% elif not p.closed_at %}
-  {% if view.advice.rewrite_purpose %}
-  <p class="hint">{{ _("Đã thử hai lần ở cấp mạnh nhất. Có lẽ chính mục đích cần viết lại trước.") }}</p>
-  {% elif view.advice.minimum.value > 1 %}
-  <p class="hint">{{ _("Các cấp thấp hơn đã thất bại hai lần. Lần này bắt đầu từ cấp {n}: {name}.", n=view.advice.minimum.value, name=_(LEVELS[view.advice.minimum][0])) }}</p>
-  {% endif %}
-  {% set early = step in ["look", "draw", "worked"] and not trying %}
-  {% if early %}<details><summary>{% if step == "worked" %}{{ _("Thử thêm một thay đổi") }}{% else %}{{ _("Thử một thay đổi luôn, chưa cần vẽ") }}{% endif %}</summary>{% endif %}
-  <form class="card" method="post" action="/problems/{{ p.id }}/changes">
-    <label>{{ _("Bạn sẽ thay đổi điều gì?") }} <input name="action" maxlength="{{ MAX_TITLE_LENGTH }}" required value="{{ form.action or '' }}" placeholder="{{ _("Ví dụ: 10 giờ tối tắt máy") }}"></label>
-    <fieldset class="stairs">
-      <legend>{{ _("Nó tác động ở cấp nào? Càng cao càng mạnh.") }}</legend>
-      <div class="steps">
-      {% for level, (name, what) in LEVELS.items() %}
-      <label class="step step-{{ level.value }}">
-        <input type="radio" name="level" value="{{ level.value }}" {% if level < view.advice.minimum %}disabled{% endif %} {% if level == view.advice.minimum %}checked{% endif %}>
-        <strong>{{ _(name) }}</strong><span>{{ _(what) }}</span>
-      </label>
-      {% endfor %}
-      </div>
-    </fieldset>
-    <label>{{ _("Sau bao nhiêu ngày thì đáng để chấm?") }} <input type="number" name="review_after_days" min="1" max="{{ MAX_DELAY_DAYS }}" value="14" required></label>
-    <details {% if form.when or form.easier or form.slack %}open{% endif %}>
-      <summary>{{ _("Cho dễ làm hơn, không bắt buộc") }}</summary>
-      <label>{{ _("Làm lúc nào trong ngày?") }} <input name="when" maxlength="{{ MAX_TEXT }}" value="{{ form.when or '' }}"></label>
-      <label>{{ _("Bớt được bước nào để dễ bắt đầu?") }} <input name="easier" maxlength="{{ MAX_TEXT }}" value="{{ form.easier or '' }}"></label>
-      <label>{{ _("Hôm có chuyện bất ngờ thì sao?") }} <input name="slack" maxlength="{{ MAX_TEXT }}" value="{{ form.slack or '' }}"></label>
-      <label class="check"><input type="checkbox" name="one_time" value="true"> {{ _("Làm một lần rồi nó tự chạy tiếp") }}</label>
-    </details>
-    <button>{{ _("Bắt đầu") }}</button>
+  </details>
+  {% else %}
+  <h2 data-start>{{ _("Tới hẹn rồi: có tác dụng không?") }}</h2>
+  <p><strong>{{ i.action }}</strong></p>
+  {{ evidence(change) }}
+  <form method="post" action="/problems/{{ p.id }}/changes/{{ i.id }}/review">
+    {# Ba câu trả lời ngang nhau: app không được mớm câu nào. #}
+    <div class="row">
+      <button class="quiet" name="outcome" value="worked">{{ _("Có tác dụng") }}</button>
+      <button class="quiet" name="outcome" value="failed">{{ _("Không tác dụng") }}</button>
+      <button class="quiet" formaction="/problems/{{ p.id }}/changes/{{ i.id }}/restart">{{ _("Chưa làm, thử lại từ hôm nay") }}</button>
+    </div>
+    <details><summary>{{ _("Ghi điều học được trước khi chấm") }}</summary>{{ learned() }}</details>
   </form>
-  {% if early %}</details>{% endif %}
   {% endif %}
-  {% set past = view.changes | rejectattr("intervention.running") | list %}
-  {% if past %}
-  <h3>{{ _("Đã thử") }}</h3>
+  {% elif step == "worked" and not trying %}
+  <h2 data-start>{{ _("Có tác dụng rồi.") }}</h2>
+  <p>{{ _("Cứ làm tiếp như vậy. Yên hẳn thì đóng. Nếu nó quay lại, bấm “{again}”.", again=_("Lại xảy ra")) }}</p>
+  <div class="row">
+    <form method="post" action="/problems/{{ p.id }}/close"><button>{{ _("Đóng vấn đề") }}</button></form>
+    <a class="button quiet" href="/problems/{{ p.id }}?change=now#tiep">{{ _("Thử thêm một thay đổi") }}</a>
+  </div>
+  {% elif step == "try" or trying %}
+  {% set last = view.changes[0].intervention if view.changes else none %}
+  {% if view.returned %}
+  <h2 data-start>{{ _("Nó quay lại rồi") }}</h2>
+  <p>{{ _("Lần trước “{action}” có tác dụng. Làm lại việc đó, hoặc viết một việc khác.", action=last.action) }}</p>
+  {% elif last and last.outcome.value == "failed" %}
+  <h2 data-start>{{ _("Lần trước không tác dụng, thử chỗ khác") }}</h2>
+  <p>{{ _("Không sao, vậy là bớt được một khả năng.") }}
+    {% if failed | length > 1 %}{{ _('Đã {n} lần chưa đỡ thì cố hơn thường không phải cách. Thử đổi một quy tắc, như để điện thoại ngoài phòng ngủ. <a href="/lessons/17">Vì sao?</a>', n=failed | length) }}{% endif %}</p>
+  {% if not map.system.links %}<p>{{ _("Vẽ ra nguyên nhân thì dễ thấy chỗ khác để thử.") }} <a href="/problems/{{ p.id }}/map">{{ _("Bắt đầu vẽ") }}</a></p>{% endif %}
+  {% else %}
+  <h2 data-start>{{ _("Việc tiếp theo: thử một thay đổi nhỏ") }}</h2>
+  <p>{{ _("Đổi một điều thôi. Đổi nhiều thứ cùng lúc thì không biết cái nào có tác dụng.") }}</p>
+  {% endif %}
+  {% if not view.returned %}{{ start_hint() }}{% endif %}
+  {{ plan() }}
+  {% elif step == "look" %}
+  {% set last = view.events[0] %}
+  <h2 data-start><label for="truoc">{{ _("Lần gần nhất, ngay trước đó có gì?") }}</label></h2>
+  <p>{{ _("Có gì khác mọi khi không? Nhớ gì ghi nấy, thấy không liên quan cũng ghi.") }}</p>
+  <form method="post" action="/problems/{{ p.id }}/events/{{ last.id }}">
+    <input type="hidden" name="what" value="{{ last.what }}">
+    <textarea id="truoc" name="just_before" rows="2" maxlength="{{ MAX_TEXT }}" required placeholder="{{ _("Ví dụ: vừa đi ăn với bạn về") }}"></textarea>
+    <label class="short">{{ _("Hôm nào?") }} <input type="date" name="on" value="{{ (last.occurred_at | o_gio)[:10] }}" max="{{ today }}"></label>
+    <div class="row"><button>{{ _("Lưu và đi tiếp") }}</button> <a class="button quiet" href="/problems/{{ p.id }}/map">{{ _("Không nhớ, đi tiếp") }}</a></div>
+  </form>
+  {% else %}
+  <h2 data-start>{{ _("Việc tiếp theo: vẽ ra nguyên nhân") }}</h2>
+  <p>{{ _("Cái gì làm chuyện này nặng hơn, cái gì làm nó nhẹ đi? Trả lời vài câu là app vẽ ra giúp bạn, khoảng ba phút.") }}</p>
+  <p class="row"><a class="button" href="/problems/{{ p.id }}/map">{{ _("Vẽ tiếp") if map.system.nodes else _("Bắt đầu vẽ") }}</a> <a class="button quiet" href="/problems/{{ p.id }}?change=now#tiep">{{ _("Để sau, thử thay đổi luôn") }}</a></p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if not fresh %}
+<section id="su-kien" data-stay="#su-kien">
+  <h2>{{ _("Những lần đã xảy ra ({n})", n=view.events | length) }}</h2>
+  {% if several and lacking and not noted %}
+  <p class="hint">{{ _("Đã {n} lần rồi. Ghi nốt ngay trước mỗi lần có gì, rồi xem chỗ nào giống nhau.", n=view.events | length) }}</p>
+  {% endif %}
+  {% macro times(events) %}
+  <ul class="timeline">
+    {% for event in events %}
+    <li class="card">
+      <details>
+      <summary><span class="meta">{{ event.occurred_at | luc }}</span> {{ event.just_before or _("chưa ghi ngay trước đó có gì") }}</summary>
+      <form method="post" action="/problems/{{ p.id }}/events/{{ event.id }}">
+        <label>{{ _("Ngay trước đó có gì?") }}
+          <textarea name="just_before" rows="2" maxlength="{{ MAX_TEXT }}">{{ event.just_before }}</textarea></label>
+        <label>{{ _("Chuyện đã xảy ra") }}
+          <textarea name="what" rows="1" maxlength="{{ MAX_TEXT }}" placeholder="{{ _("Để trống cũng được") }}">{{ event.what }}</textarea></label>
+        <label class="short">{{ _("Lúc nào") }} <input type="datetime-local" name="occurred_at" value="{{ event.occurred_at | o_gio }}" max="{{ today }}T23:59"></label>
+        <div class="row save">
+          <button>{{ _("Lưu") }}</button>
+          {{ parts.asker("xoa-lan-" ~ event.id, _("Xóa lần này")) }}
+        </div>
+      </form>
+      {{ parts.sure("xoa-lan-" ~ event.id, "/problems/" ~ p.id ~ "/events/" ~ event.id ~ "/delete", event.just_before or event.occurred_at | luc) }}
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endmacro %}
+  {{ times(view.events[:5]) }}
+  {% if view.events | length > 5 %}<details><summary>{{ _("Xem {n} lần cũ hơn", n=view.events | length - 5) }}</summary>{{ times(view.events[5:]) }}</details>{% endif %}
+  <details {% if late %}open{% endif %}>
+    <summary>{{ _("Ghi một lần đã xảy ra trước đây") }}</summary>
+    <form class="card" method="post" action="/problems/{{ p.id }}/events">
+      {% if late %}<p role="alert">{{ error }}</p>{% endif %}
+      <label>{{ _("Lúc nào") }} <input type="datetime-local" name="occurred_at" required max="{{ today }}T23:59" {% if late and late.occurred_at %}value="{{ late.occurred_at.isoformat()[:16] }}"{% endif %}></label>
+      <label>{{ _("Ngay trước đó có gì?") }} <textarea name="just_before" rows="2" maxlength="{{ MAX_TEXT }}">{{ late.just_before if late }}</textarea></label>
+      <button>{{ _("Thêm") }}</button>
+    </form>
+  </details>
+</section>
+{% endif %}
+
+{% if map.system.nodes %}
+<section id="he-thong">
+  <h2>{{ _("Hệ thống tạo ra nó") }}</h2>
+  <a class="card system short" href="/problems/{{ p.id }}/map">{{ steps.thumb(map) }}<span><strong>{{ _("Mở hệ thống") }}</strong> <span class="meta">{{ steps.count_of(map) }}</span></span></a>
+</section>
+{% endif %}
+
+{% set past = view.changes | rejectattr("intervention.running") | list %}
+{% if past %}
+<section id="thay-doi">
+  <h2>{{ _("Đã thử") }}</h2>
   <ul class="past">
     {% for change in past %}{% set i = change.intervention %}
     <li>
       <span class="tag {{ i.outcome.value }}">{{ _(OUTCOMES[i.outcome]) }}</span>
-      {{ i.action }} <span class="meta">{{ _("cấp {n}, làm {days} ngày", n=i.level.value, days=change.days_done) }}</span>
+      {{ i.action }} {% if not i.one_time %}<span class="meta">{{ _("làm {n} ngày", n=change.days_done) }}</span>{% endif %}
       {% if i.learned %}<p>{{ i.learned }}</p>{% endif %}
     </li>
     {% endfor %}
   </ul>
-  {% endif %}
 </section>
+{% endif %}
 
+{% if not fresh %}
 <section id="ghi-chu" data-stay="#ghi-chu">
   <h2>{{ _("Ghi chú") }}</h2>
+  <details {% if view.notes %}open{% endif %}>
+  <summary>{{ _("Viết điều bạn vừa nhận ra") }}</summary>
   <form class="card" method="post" action="/notes">
     <input type="hidden" name="problem_id" value="{{ p.id }}">
     {{ writing.writer(rows=2, label=_("Bạn nhận ra điều gì?")) }}
-    <button>{{ _("Lưu ghi chú") }}</button>
+    <button class="quiet">{{ _("Lưu ghi chú") }}</button>
   </form>
+  </details>
   {{ parts.few_notes(view.notes, note_finder(), {}, "/notes?problem=" ~ p.id) }}
 </section>
+{% endif %}
 
 <section class="extra">
-<details id="sua-nhanh" data-stay="#sua-nhanh" {% if view.quick_fix_uses %}open{% endif %}>
-  <summary>{{ _("Đếm số lần chữa cháy ({n})", n=view.quick_fix_uses | length) }}</summary>
+{% macro fixes() %}
+  <h3>{{ _("Đếm số lần chữa cháy") }}</h3>
   {% if view.alarm.ringing %}
   <p class="hint hot">
-    {%- if view.alarm.more_often and view.alarm.larger %}{{ _("Bạn cần cách chữa cháy này ngày càng dày và ngày càng nhiều. Giờ nó đã là một phần của vấn đề.") }}
-    {%- elif view.alarm.more_often %}{{ _("Bạn cần cách chữa cháy này ngày càng dày. Giờ nó đã là một phần của vấn đề.") }}
-    {%- else %}{{ _("Bạn cần cách chữa cháy này ngày càng nhiều. Giờ nó đã là một phần của vấn đề.") }}{% endif -%}
+    {%- if view.alarm.more_often and view.alarm.larger %}{{ _("Bạn phải chữa cháy ngày càng dày và ngày càng nhiều. Có thể chính cách đó đang nuôi vấn đề.") }}
+    {%- elif view.alarm.more_often %}{{ _("Bạn phải chữa cháy ngày càng dày. Có thể chính cách đó đang nuôi vấn đề.") }}
+    {%- else %}{{ _("Bạn phải chữa cháy ngày càng nhiều. Có thể chính cách đó đang nuôi vấn đề.") }}{% endif -%}
   </p>
   {% else %}
-  <p>{{ _("Có những cách cứu ngay lúc đó mà không sửa được gốc, như quẹt thẻ khi hết tiền. Ghi mỗi lần bạn dùng, app báo khi nó dày lên hoặc nhiều lên.") }}</p>
+  <p>{{ _("Chữa cháy là đỡ được lúc đó thôi, như quẹt thẻ khi hết tiền. Dùng lần nào ghi lần đó, app báo khi nó tăng dần.") }}</p>
   {% endif %}
   <form class="inline" method="post" action="/problems/{{ p.id }}/quick-fixes">
     <label>{{ _("Ngày") }} <input type="date" name="used_on" value="{{ today }}" max="{{ today }}" required></label>
@@ -211,22 +255,36 @@
     {% endfor %}
   </ul>
   {% endif %}
-</details>
-<details id="muc-dich" data-stay="#muc-dich" {% if p.purpose or view.advice.rewrite_purpose %}open{% endif %}>
-  <summary>{{ _("Hết chuyện này thì bạn được gì?") }}</summary>
+{% endmacro %}
+{% macro purpose() %}
+  <h3>{{ _("Hết chuyện này thì bạn được gì?") }}</h3>
   <form method="post" action="/problems/{{ p.id }}/purpose">
     <label>{{ _("Mục đích của bạn") }} <textarea name="purpose" rows="2" maxlength="{{ MAX_TEXT }}">{{ p.purpose }}</textarea></label>
     <button class="quiet">{{ _("Lưu mục đích") }}</button>
   </form>
+{% endmacro %}
+{# Hai công cụ này có ích cho ít người, nên gộp vào một dòng cho tới khi có người dùng tới. #}
+{% if view.quick_fix_uses %}<section id="sua-nhanh" data-stay="#sua-nhanh">{{ fixes() }}</section>{% endif %}
+{% if p.purpose %}<section id="muc-dich" data-stay="#muc-dich">{{ purpose() }}</section>{% endif %}
+{% if several and not (view.quick_fix_uses and p.purpose) %}
+<details id="dao-sau">
+  <summary>{{ _("Đào sâu hơn, không bắt buộc") }}</summary>
+  {% if not p.purpose %}{{ purpose() }}{% endif %}
+  {% if not view.quick_fix_uses %}{{ fixes() }}{% endif %}
 </details>
+{% endif %}
 <details>
-  <summary>{{ _("Đóng hoặc xóa") }}</summary>
+  <summary>{{ _("Đổi tên, đóng hoặc xóa") }}</summary>
+  <form method="post" action="/problems/{{ p.id }}/title">
+    <label>{{ _("Tên vấn đề") }} <input name="title" maxlength="{{ MAX_TITLE_LENGTH }}" required value="{{ p.title }}"></label>
+    <button class="quiet">{{ _("Đổi tên") }}</button>
+  </form>
   {% if not p.closed_at %}
-  <p>{{ _("Đóng khi chuyện không còn quay lại. Mọi thứ vẫn giữ nguyên để xem lại.") }}</p>
+  <p class="apart">{{ _("Đóng khi chuyện không còn quay lại, hoặc khi bạn không muốn theo nữa. Mọi thứ vẫn giữ nguyên để xem lại.") }}</p>
   <form method="post" action="/problems/{{ p.id }}/close"><button class="quiet">{{ _("Đóng vấn đề") }}</button></form>
   {% endif %}
-  <p class="apart">{{ _("Xóa thì mất các lần đã xảy ra, hệ thống và thay đổi của vấn đề này, và <strong>không lấy lại được</strong>. Ghi chú được giữ lại.") }}</p>
-  <form method="post" action="/problems/{{ p.id }}/delete"><button class="quiet hot">{{ _("Xóa vĩnh viễn") }}</button></form>
+  <p class="apart">{{ parts.asker("xoa-van-de", _("Xóa vấn đề này"), look="quiet hot") }}</p>
+  {{ parts.sure("xoa-van-de", "/problems/" ~ p.id ~ "/delete", p.title, _("Xóa thì mất các lần đã xảy ra, hệ thống và thay đổi của vấn đề này, và <strong>không lấy lại được</strong>. Ghi chú được giữ lại.")) }}
 </details>
 </section>
 {% endblock %}

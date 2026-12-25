@@ -1,7 +1,10 @@
 {# Mọi thứ về một mục của hệ thống. Trang hệ thống và ô xem nhanh dùng chung mảnh này. #}
+{% import "_parts.html" as parts with context %}
+{% import "_writer.html" as writing with context %}
 {% macro panel(problem, chosen, view, names, notes, dialog=False) %}
 {% set page = "/problems/" ~ problem.id ~ "/map" %}
 {% set at = page ~ "/nodes/" ~ chosen.id %}
+{% set ask = ("xoa-nhanh-" if dialog else "xoa-") ~ chosen.id %}
 <header class="page">
   <h2>{{ chosen.name }}</h2>
   {% if dialog %}<button type="button" class="quiet" data-close autofocus>{{ _("Đóng") }}</button>{% endif %}
@@ -10,11 +13,11 @@
 {% set out = view.system.links | selectattr("source_id", "equalto", chosen.id) | list %}
 <div class="effects">
   <div>
-    <h3>{{ _("Thứ tác động tới nó") }}</h3>
+    <h3>{{ _("Cái gì làm nó thay đổi") }}</h3>
     <ul>{% for link in into %}<li class="{{ link.relation.value }}">{{ names[link.source_id] }} <span class="meta">{{ _(RELATIONS[link.relation]) }}{% if link.delayed %}, {{ _("có trễ") }}{% endif %}</span></li>{% else %}<li class="meta">{{ _("Chưa có") }}</li>{% endfor %}</ul>
   </div>
   <div>
-    <h3>{{ _("Thứ nó tác động tới") }}</h3>
+    <h3>{{ _("Nó làm cái gì thay đổi") }}</h3>
     <ul>{% for link in out %}<li class="{{ link.relation.value }}"><span class="meta">{{ _(RELATIONS[link.relation]) }}</span> {{ names[link.target_id] }}{% if link.delayed %}<span class="meta">, {{ _("có trễ") }}</span>{% endif %}</li>{% else %}<li class="meta">{{ _("Chưa có") }}</li>{% endfor %}</ul>
   </div>
 </div>
@@ -30,8 +33,8 @@
 </ul>
 {% endif %}
 <form method="post" action="{{ at }}/notes">
-  <label>{{ _("Viết một ghi chú về “{name}”", name=chosen.name) }} <textarea name="body" rows="2" maxlength="{{ MAX_NOTE }}" required placeholder="{{ _("Ví dụ: tuần nào về muộn cũng ăn ngoài") }}"></textarea></label>
-  <button>{{ _("Lưu và gắn vào đây") }}</button>
+  {{ writing.writer(rows=2, label=_("Viết một ghi chú về “{name}”", name=chosen.name), small=True) }}
+  <button {% if dialog %}class="quiet"{% endif %}>{{ _("Lưu và gắn vào đây") }}</button>
 </form>
 {% set taken = pinned | map(attribute="note.id") | list %}
 {% set free = notes | rejectattr("id", "in", taken) | list %}
@@ -50,9 +53,10 @@
     <label>{{ _("Tên mục") }} <input name="name" maxlength="{{ MAX_NAME }}" required value="{{ chosen.name }}"></label>
     <label class="check"><input type="checkbox" name="stock" value="true" {% if chosen.stock %}checked{% endif %}> {{ _("Tích lũy theo thời gian, như tiền tiết kiệm") }}</label>
     <div class="row save">
-      <button>{{ _("Lưu mục") }}</button>
-      <button class="link" formaction="{{ at }}/delete" formnovalidate>{{ _("Xóa cùng mũi tên") }}</button>
+      <button class="quiet">{{ _("Lưu mục") }}</button>
+      {{ parts.asker(ask, _("Xóa mục này")) }}
     </div>
   </form>
+  {{ parts.sure(ask, at ~ "/delete", chosen.name, _("Xóa thì mất cả các mũi tên nối với nó, và <strong>không lấy lại được</strong>. Ghi chú được giữ lại.")) }}
 </details>
 {% endmacro %}

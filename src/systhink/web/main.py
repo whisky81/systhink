@@ -15,6 +15,7 @@ from systhink.adapters.system import SystemClock, UuidGenerator, random_code, ra
 from systhink.services.access import ACCOUNTS, GUESTS, Access
 from systhink.services.journal import Journal
 from systhink.web.app import create_app
+from systhink.web.hours import zone_or
 from systhink.web.login import current_user
 from systhink.web.place import NEW, address_of, place_of
 
@@ -87,7 +88,7 @@ def build(settings: Mapping[str, str] = os.environ) -> FastAPI:
         raise RuntimeError(f"Chưa đặt đủ phần đăng nhập, còn thiếu: {', '.join(missing)}.")
     engine, clock, ids = make_engine(database_of(settings)), SystemClock(), UuidGenerator()
     access = None if missing else make_access(settings, engine)
-    journal = Journal(SqlStore(engine, current_user), clock, ids, zone)
+    journal = Journal(SqlStore(engine, current_user), clock, ids, zone_or(zone))
     # Có đăng nhập thì luôn đòi HTTPS. Không suy từ tên miền, vì đoán sai là cookie đi trần.
     # Vercel tự ghi đè header này. Ở nơi khác khách có thể tự bịa ra nó, nên không được tin.
     ip_header = "x-real-ip" if settings.get("VERCEL") else None
@@ -98,5 +99,6 @@ def build(settings: Mapping[str, str] = os.environ) -> FastAPI:
         https=access is not None,
         ip_header=ip_header,
         country_header="x-vercel-ip-country" if settings.get("VERCEL") else None,
+        zone_header="x-vercel-ip-timezone" if settings.get("VERCEL") else None,
         place=place_of(settings),
     )

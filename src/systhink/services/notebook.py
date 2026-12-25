@@ -17,7 +17,7 @@ from systhink.domain.wiki import (
     mentions_of,
     name_from,
 )
-from systhink.services.journal import Journal, NoteDraft
+from systhink.services.journal import Journal, NoteDraft, latest
 from systhink.services.lookup import NotFoundError
 from systhink.words import say
 
@@ -45,6 +45,8 @@ class Listing:
     tags: tuple[Tag, ...]
     # Tên thẻ đang xem.
     tag: str = ""
+    # Có ghi chú nào đang nối tới ghi chú khác.
+    linked: bool = False
 
     @property
     def pages(self) -> int:
@@ -83,13 +85,14 @@ class Notebook:
         tag = name_from(code, everything) if code else ""
         found = [
             note
-            for note in everything
+            for note in latest(everything)
             if matches(query, note.title, note.body)
             and lesson in {None, note.lesson}
             and problem_id in {None, note.problem_id}
             and (tag == "" or (tag is not None and has_tag(note, tag)))
         ]
-        whole = Listing(found, len(found), 1, count_tags(everything), tag or "")
+        linked = any("[[" in note.body for note in everything)
+        whole = Listing(found, len(found), 1, count_tags(everything), tag or "", linked)
         page = max(1, min(page, whole.pages))
         return replace(whole, notes=found[(page - 1) * PER_PAGE : page * PER_PAGE], page=page)
 
@@ -99,18 +102,21 @@ class Notebook:
     def graph(self) -> Graph:
         return graph_of(self.journal.notes()[::-1])
 
-    def named(self, query: str) -> Sequence[Note]:
-        """Ghi chú có tên khớp. Tên bắt đầu bằng đúng chữ đang gõ đứng trước."""
-        found = [n for n in self.journal.notes() if n.title and matches(query, n.title)]
-        return sorted(found, key=lambda n: not key(n.title).startswith(key(query)))[:FOUND]
+    def find(self, query: str) -> Sequence[Note]:
+        """Tìm cả tên lẫn nội dung. Tên bắt đầu bằng đúng chữ đang gõ đứng trước, rồi tới tên có
+        chứa nó, rồi mới tới nội dung."""
 
-    def open_today(self) -> Note:
-        """Ghi chú của hôm nay. Chưa có thì tạo với ba câu hỏi gợi ý."""
+        def far(note: Note) -> int:
+            if not matches(query, note.title):
+                return 2
+            return 0 if key(note.title).startswith(key(query)) else 1
+
+        return sorted(self.journal.notes(query), key=far)[:FOUND]
+
+    def today(self) -> Note | NoteDraft:
+        """Ghi chú của hôm nay. Chưa có thì là một bản nháp với ba câu hỏi gợi ý. Lưu mới có thật,
+        nên mở ra rồi bỏ đi thì không để lại một ghi chú rỗng."""
         title = daily_title(self.journal.today())
         known = next((n for n in self.journal.notes() if key(n.title) == title), None)
-        return known or self.journal.write_note(NoteDraft(_daily(), title=title))
-
-
-def _daily() -> str:
-    asked = (say("Chuyện gì xảy ra:"), say("Ngay trước đó:"), say("Mình nhận ra:"))
-    return "\n\n".join(f"**{question}**" for question in asked)
+        asked = (say("Chuyện gì xảy ra:"), say("Ngay trước đó:"), say("Mình nhận ra:"))
+        return known or NoteDraft("\n\n".join(asked), title=title)

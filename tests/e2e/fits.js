@@ -7,8 +7,9 @@ async () => {
   const found = new Set(), slack = 1, styles = new Map();
   // Hộp đang mở nằm trên cùng, và che phần trang phía sau là đúng ý. Nên chỉ soi trong hộp đó.
   const root = [...document.querySelectorAll("dialog[open], [popover]:popover-open")].at(-1) ?? document.body;
-  // Tranh vẽ và cảnh 3D có bài kiểm riêng. Dòng báo mất mạng thì cố ý nổi lên trên trang.
-  const SKIP = "svg, .stars, .stage, .shared, .twin, .toast, script, style, template, noscript, option, datalist, [popover]:not(:popover-open), dialog:not([open])";
+  // Tranh vẽ và cảnh 3D có bài kiểm riêng. Dòng báo mất mạng thì cố ý nổi lên trên trang, còn .unseen là chữ chỉ
+  // dành cho trình đọc màn hình.
+  const SKIP = "svg, .stars, .stage, .shared, .twin, .toast, .unseen, script, style, template, noscript, option, datalist, [popover]:not(:popover-open), dialog:not([open])";
   const PARTS = "button, .button, input, select, textarea, .card, .tag, .pill, .round, .hint, article, table, output";
   const PRESSED = "button, a.button, input:not([type=radio], [type=checkbox]), select, textarea";
   const hasSpaces = !["ja", "zh"].includes(document.documentElement.lang.slice(0, 2));
@@ -17,10 +18,12 @@ async () => {
   const short = (words) => words.trim().replace(/\s+/g, " ").slice(0, 60);
   const shown = (el) => !el.closest(SKIP) && el.type !== "hidden" && el.checkVisibility({ visibilityProperty: true });
   const called = (el) => [el.localName, ...el.classList].join(".");
+  // Cùng một kiểu chữ mà mỗi máy vẽ rộng hẹp khác nhau vài phần trăm. Tính dư ra thì máy nào soi cũng ra một kết quả.
+  const SPARE = 1.05;
   const widthOf = (words, font) => {
     const pen = document.createElement("canvas").getContext("2d");
     pen.font = font;
-    return pen.measureText(words).width;
+    return pen.measureText(words).width * SPARE;
   };
   const isFramed = (el) => {
     const style = look(el);
@@ -75,7 +78,7 @@ async () => {
     if (box.width > 1 && box.height > 1) items.push({ el, box, words: short(el.textContent || el.placeholder || el.name || "") });
     // 24 là cỡ nhỏ nhất mà WCAG 2.2 cho phép.
     if (el.matches(PRESSED) && Math.min(whole.width, whole.height) < 24) found.add(`nhỏ quá, khó bấm trúng: ${called(el)} ${short(el.textContent)}`);
-    if (el.matches("input") && el.placeholder && !el.value && widthOf(el.placeholder, getComputedStyle(el, "::placeholder").font) > room + slack) found.add(`gợi ý trong ô bị cụt: ${el.placeholder}`);
+    if (el.matches("input") && el.placeholder && !el.value && widthOf(el.placeholder, getComputedStyle(el, "::placeholder").font) > room) found.add(`gợi ý trong ô bị cụt: ${el.placeholder}`);
     // Mũi tên của ô chọn chiếm 16 pixel.
     if (el.matches("select") && !isCutOnPurpose(el) && widthOf(el.selectedOptions[0]?.textContent ?? "", style.font) > room - 16) found.add(`chữ trong ô chọn bị cụt: ${el.selectedOptions[0].textContent}`);
   }
@@ -95,8 +98,16 @@ async () => {
     }
   }
 
-  // Danh sách gợi ý khi gõ [[ nổi lên trên chữ bên dưới nó là đúng ý.
-  const flat = items.filter(({ el, isText }) => (isText || el.matches(PRESSED)) && !el.closest(".names")).sort((a, b) => a.box.top - b.box.top);
+  // Trên điện thoại, thanh mục nằm đè lên mép dưới là đúng ý. Nhưng cuộn hết trang thì không chữ nào còn khuất sau nó.
+  const bar = root.querySelector(".tabs"), pinned = bar && look(bar).position === "fixed";
+  if (pinned) {
+    const end = Math.max(...items.filter(({ el }) => !bar.contains(el)).map(({ box }) => box.bottom + scrollY));
+    if (end > document.documentElement.scrollHeight - bar.offsetHeight + slack) found.add("thanh dưới che mất cuối trang");
+  }
+
+  // Danh sách gợi ý khi gõ [[ nổi lên trên chữ bên dưới nó là đúng ý. Nút Lưu luôn dính ở mép dưới cũng vậy, và cuộn
+  // tới cuối ô viết thì nó về đúng chỗ của nó.
+  const flat = items.filter(({ el, isText }) => (isText || el.matches(PRESSED)) && !el.closest(".names, .bar") && !(pinned && bar.contains(el))).sort((a, b) => a.box.top - b.box.top);
   flat.forEach((one, place) => {
     for (let next = place + 1; next < flat.length && flat[next].box.top < one.box.bottom; next += 1) {
       const other = flat[next];

@@ -1,26 +1,27 @@
 """Mọi thao tác của người dùng. Mỗi thao tác là một transaction: đọc, áp luật, rồi mới ghi."""
 
-from collections.abc import Container, Mapping, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, tzinfo
 
 from systhink.domain import intervention as changes
 from systhink.domain import problem as problems
 from systhink.domain.errors import RuleViolationError
-from systhink.domain.guide import Step, next_step
+from systhink.domain.guide import Step, came_back, next_step
 from systhink.domain.intervention import CheckIn, Intervention, Level, LevelAdvice, Outcome
 from systhink.domain.note import Note, Pin
-from systhink.domain.pattern import Event, PatternCheck, check_pattern
+from systhink.domain.pattern import Event, Spell, before_and_since
 from systhink.domain.problem import Problem
 from systhink.domain.quick_fix import QuickFixAlarm, QuickFixUse, check_quick_fix
 from systhink.domain.snapshot import Snapshot, times_of, verify
 from systhink.domain.system_map import MapLink, MapNode
-from systhink.domain.text import MAX_TITLE_LENGTH, clean_text, matches
+from systhink.domain.text import MAX_TITLE_LENGTH, clean_text, clean_title, matches
 from systhink.domain.wiki import clean_note_title, key, retarget
 from systhink.ports import Clock, Entity, IdGenerator, Store, Transaction
 from systhink.services.lookup import need, pick
 
 EARLIEST = date(1970, 1, 1)
+DAY = timedelta(days=1)
 LATEST_YEAR = 9000
 MAX_SAME_NAME = 1000
 
@@ -28,26 +29,54 @@ MAX_SAME_NAME = 1000
 @dataclass(frozen=True, slots=True)
 class ChangeView:
     intervention: Intervention
-    check_ins: tuple[CheckIn, ...]
+    # Từng ngày đã trả lời, và hôm đó có làm hay không.
+    answers: Mapping[date, bool]
     can_review: bool
-    done_today: bool | None
+    today: date
 
     @property
     def days_done(self) -> int:
-        return sum(check.done for check in self.check_ins)
+        return sum(self.answers.values())
+
+    @property
+    def days_planned(self) -> int:
+        return (self.intervention.review_on - self.intervention.started_on).days
+
+    @property
+    def settled(self) -> bool:
+        """Việc chỉ cần làm một lần, và đã làm. Hỏi thêm mỗi ngày thì vô nghĩa."""
+        return self.intervention.one_time and self.days_done > 0
+
+    @property
+    def missed_yesterday(self) -> date | None:
+        """Hôm qua có thử mà quên trả lời. Đây là ngày duy nhất được hỏi lại: xa hơn thì khó ai nhớ
+        chắc."""
+        day = self.today - DAY
+        asked = day >= self.intervention.started_on and day not in self.answers
+        return day if asked and not self.settled else None
+
+    @property
+    def days(self) -> Sequence[tuple[date, bool | None]]:
+        """Cả chặng thử, từng ngày một. None là chưa trả lời."""
+        first = self.intervention.started_on
+        return [(day := first + i * DAY, self.answers.get(day)) for i in range(self.days_planned)]
 
 
 @dataclass(frozen=True, slots=True)
 class ProblemView:
     problem: Problem
     events: tuple[Event, ...]
-    pattern: PatternCheck
     changes: tuple[ChangeView, ...]
     advice: LevelAdvice
     quick_fix_uses: tuple[QuickFixUse, ...]
     alarm: QuickFixAlarm
     notes: tuple[Note, ...]
     step: Step
+    # Có tác dụng rồi, nhưng sau đó chuyện lại xảy ra.
+    returned: bool = False
+    # Số lần xảy ra trước khi thử và từ khi thử, của thay đổi đang chạy.
+    before: Spell | None = None
+    since: Spell | None = None
 
     @property
     def running(self) -> ChangeView | None:
@@ -56,10 +85,11 @@ class ProblemView:
 
 @dataclass(frozen=True, slots=True)
 class ChangePlan:
-    """Những gì người dùng điền khi bắt đầu một thay đổi."""
+    """Những gì người dùng điền khi bắt đầu một thay đổi. Không chọn cấp thì lấy cấp nhẹ nhất còn
+    mở."""
 
     action: str
-    level: Level
+    level: Level | None
     review_after_days: int
     one_time: bool = False
     when: str = ""
@@ -78,16 +108,32 @@ class NoteDraft:
     node_id: str | None = None
 
 
+class EditedElsewhereError(Exception):
+    """Ghi chú đã được sửa ở nơi khác từ lúc trang này mở ra. Ghi đè thì mất bản kia."""
+
+
+@dataclass(frozen=True, slots=True)
+class Found:
+    """Một vấn đề khớp với chữ đang tìm."""
+
+    problem: Problem
+    # Dòng khớp, nếu không phải chính cái tên.
+    line: str = ""
+    # Dòng đó là một mục trong hình.
+    on_map: bool = False
+
+
 @dataclass(frozen=True, slots=True)
 class Journal:
     store: Store
     clock: Clock
     ids: IdGenerator
-    # "Hôm nay" là ngày của người dùng. Tính theo UTC thì 6 giờ sáng ở Việt Nam vẫn là hôm qua.
-    zone: tzinfo
+    # "Hôm nay" là ngày của người dùng. Tính theo UTC thì 6 giờ sáng ở Việt Nam vẫn là hôm qua. Mỗi
+    # người ở một nơi, nên phải hỏi lại mỗi lần.
+    zone: Callable[[], tzinfo]
 
     def today(self) -> date:
-        return self.clock.now().astimezone(self.zone).date()
+        return self.clock.now().astimezone(self.zone()).date()
 
     def wipe(self) -> None:
         with self.store.transaction() as tx:
@@ -104,6 +150,12 @@ class Journal:
                 tx.add(Event(self.ids.new_id(), problem.id, now))
         return problem
 
+    def rename_problem(self, problem_id: str, title: str) -> Problem:
+        with self.store.transaction() as tx:
+            renamed = replace(need(tx, Problem, problem_id), title=clean_title(title))
+            tx.replace(renamed)
+        return renamed
+
     def set_purpose(self, problem_id: str, purpose: str) -> Problem:
         with self.store.transaction() as tx:
             updated = replace(need(tx, Problem, problem_id), purpose=clean_text(purpose))
@@ -112,14 +164,14 @@ class Journal:
 
     def close_problem(self, problem_id: str) -> Problem:
         with self.store.transaction() as tx:
-            closed = problems.close(
-                need(tx, Problem, problem_id),
-                _of(tx, Event, problem_id),
-                _of(tx, Intervention, problem_id),
-                self.clock.now(),
-            )
+            tried = [i for i in tx.all(Intervention) if i.problem_id == problem_id]
+            closed = problems.close(need(tx, Problem, problem_id), tried, self.clock.now())
             tx.replace(closed)
         return closed
+
+    def reopen_problem(self, problem_id: str) -> None:
+        with self.store.transaction() as tx:
+            tx.replace(replace(need(tx, Problem, problem_id), closed_at=None))
 
     def delete_problem(self, problem_id: str) -> None:
         """Xóa vấn đề cùng hệ thống của nó. Ghi chú là thứ riêng nên được giữ lại."""
@@ -153,11 +205,7 @@ class Journal:
         self, problem_id: str, what: str, just_before: str = "", occurred_at: datetime | None = None
     ) -> Event:
         now = self.clock.now()
-        moment = now if occurred_at is None else occurred_at
-        if moment > now:
-            raise RuleViolationError("Sự kiện chưa xảy ra thì chưa ghi được.")
-        if moment.replace(tzinfo=None) < datetime.combine(EARLIEST, datetime.min.time()):
-            raise RuleViolationError("Thời điểm này quá xa trong quá khứ.")
+        moment = _past(now if occurred_at is None else occurred_at, now)
         happened = Event(
             self.ids.new_id(), problem_id, moment, clean_text(what), clean_text(just_before)
         )
@@ -169,10 +217,21 @@ class Journal:
                 tx.replace(replace(problem, closed_at=None))
         return happened
 
-    def explain_event(self, event_id: str, what: str, just_before: str) -> Event:
+    def explain_event(
+        self, event_id: str, what: str, just_before: str, occurred_at: datetime | None = None
+    ) -> Event:
+        """occurred_at là None thì giữ nguyên lúc đã ghi."""
         with self.store.transaction() as tx:
             event = need(tx, Event, event_id)
-            updated = replace(event, what=clean_text(what), just_before=clean_text(just_before))
+            moment = event.occurred_at
+            if occurred_at is not None:
+                moment = _past(occurred_at, self.clock.now())
+            updated = replace(
+                event,
+                what=clean_text(what),
+                just_before=clean_text(just_before),
+                occurred_at=moment,
+            )
             tx.replace(updated)
         return updated
 
@@ -184,21 +243,22 @@ class Journal:
 
     def start_change(self, problem_id: str, plan: ChangePlan) -> Intervention:
         today = self.today()
-        new = Intervention(
-            id=self.ids.new_id(),
-            problem_id=problem_id,
-            level=plan.level,
-            started_on=today,
-            review_on=today + timedelta(days=plan.review_after_days),
-            action=clean_text(plan.action),
-            one_time=plan.one_time,
-            when=clean_text(plan.when),
-            easier=clean_text(plan.easier),
-            slack=clean_text(plan.slack),
-        )
         with self.store.transaction() as tx:
             if need(tx, Problem, problem_id).closed_at is not None:
                 raise RuleViolationError("Vấn đề này đã đóng.")
+            tried = [i for i in tx.all(Intervention) if i.problem_id == problem_id]
+            new = Intervention(
+                id=self.ids.new_id(),
+                problem_id=problem_id,
+                level=plan.level or changes.advise_level(tried).minimum,
+                started_on=today,
+                review_on=today + timedelta(days=plan.review_after_days),
+                action=clean_text(plan.action),
+                one_time=plan.one_time,
+                when=clean_text(plan.when),
+                easier=clean_text(plan.easier),
+                slack=clean_text(plan.slack),
+            )
             tx.add(changes.start(new, tx.all(Intervention)))
         return new
 
@@ -213,6 +273,12 @@ class Journal:
                     return checked
             tx.add(checked)
         return checked
+
+    def restart_change(self, intervention_id: str) -> Intervention:
+        with self.store.transaction() as tx:
+            again = changes.restart(need(tx, Intervention, intervention_id), self.today())
+            tx.replace(again)
+        return again
 
     def review_change(self, intervention_id: str, outcome: Outcome, learned: str) -> Intervention:
         with self.store.transaction() as tx:
@@ -262,11 +328,21 @@ class Journal:
         return note
 
     def rewrite_note(
-        self, note_id: str, body: str, lesson: int | None, title: str | None = None
+        self,
+        note_id: str,
+        body: str,
+        lesson: int | None,
+        title: str | None = None,
+        seen: datetime | None = None,
     ) -> Note:
-        """Đổi tên thì mọi liên kết tới nó đổi theo. title là None thì giữ tên cũ."""
+        """Đổi tên thì mọi liên kết tới nó đổi theo. title là None thì giữ tên cũ.
+
+        seen: lần sửa cuối mà người viết đã thấy. Sau đó có ai sửa nữa thì không ghi đè.
+        """
         with self.store.transaction() as tx:
             note = need(tx, Note, note_id)
+            if seen not in {None, note.updated_at}:
+                raise EditedElsewhereError
             name = note.title if title is None else clean_note_title(title)
             updated = replace(
                 note,
@@ -285,6 +361,10 @@ class Journal:
                         tx.replace(replace(other, body=moved))
             tx.replace(updated)
         return updated
+
+    def free_name(self, title: str) -> str:
+        """Tên chưa ghi chú nào dùng: chính nó, hoặc thêm số phía sau."""
+        return _free_title(title.strip(), {key(note.title) for note in self.notes()})
 
     def import_notes(self, drafts: Sequence[NoteDraft]) -> int:
         """Không ghi đè: trùng tên thì thêm số phía sau. Trả về số ghi chú đã thêm."""
@@ -328,33 +408,62 @@ class Journal:
         data = self.store.everything()
         return self._view(data, pick(data.problems, problem_id))
 
+    def find(self, query: str) -> Sequence[Found]:
+        """Vấn đề có chữ đang tìm ở tên, ở những lần xảy ra, ở thay đổi đã thử, hoặc ở hình."""
+        data = self.store.everything()
+        found = []
+        for problem in reversed(data.problems):
+            events = (e for e in data.events if e.problem_id == problem.id)
+            tried = (i for i in data.interventions if i.problem_id == problem.id)
+            lines = [
+                *(text for event in events for text in (event.just_before, event.what)),
+                *(text for change in tried for text in (change.action, change.learned)),
+                problem.purpose,
+            ]
+            names = [node.name for node in data.map_nodes if node.problem_id == problem.id]
+            if matches(query, problem.title):
+                found.append(Found(problem))
+            elif line := next((one for one in lines if matches(query, one)), ""):
+                found.append(Found(problem, line))
+            elif name := next((one for one in names if matches(query, one)), ""):
+                found.append(Found(problem, name, on_map=True))
+        return found
+
     def titles(self) -> Mapping[str, str]:
         """Tên của từng vấn đề, theo mã."""
         return {problem.id: problem.title for problem in self.store.everything().problems}
 
     def _view(self, data: Snapshot, problem: Problem) -> ProblemView:
-        today = self.today()
+        today, zone = self.today(), self.zone()
         mine = [i for i in data.interventions if i.problem_id == problem.id]
         events = [e for e in data.events if e.problem_id == problem.id]
         uses = [u for u in data.quick_fix_uses if u.problem_id == problem.id]
-        days = [e.occurred_at.astimezone(self.zone).date() for e in events]
+        days = [e.occurred_at.astimezone(zone).date() for e in events]
+        last_seen = max(days, default=None)
+        running = next((i for i in mine if i.running), None)
+        known_from = min((*days, problem.created_at.astimezone(zone).date()))
+        spells = before_and_since(days, known_from, running.started_on, today) if running else ()
+        before, since = spells or (None, None)
+        worked = bool(mine) and mine[-1].outcome is Outcome.WORKED
         return ProblemView(
             problem=problem,
             events=tuple(sorted(events, key=lambda e: e.occurred_at, reverse=True)),
-            pattern=check_pattern(events),
             changes=tuple(_change(i, data.check_ins, today) for i in reversed(mine)),
             advice=changes.advise_level(mine),
             quick_fix_uses=tuple(sorted(uses, key=lambda u: u.used_on, reverse=True)),
             alarm=check_quick_fix(uses),
-            notes=tuple(n for n in reversed(data.notes) if n.problem_id == problem.id),
+            notes=tuple(latest(n for n in data.notes if n.problem_id == problem.id)),
             step=next_step(
                 problem,
                 events,
                 mine,
                 drawn=any(link.problem_id == problem.id for link in data.map_links),
                 today=today,
-                last_seen=max(days, default=None),
+                last_seen=last_seen,
             ),
+            returned=worked and came_back(mine[-1], last_seen),
+            before=before,
+            since=since,
         )
 
     # Xuất và nhập
@@ -388,8 +497,17 @@ class Journal:
                     tx.add(entity)
 
 
-def _of[T: (Event, Intervention)](tx: Transaction, kind: type[T], problem_id: str) -> Sequence[T]:
-    return [item for item in tx.all(kind) if item.problem_id == problem_id]
+def latest(notes: Iterable[Note]) -> Sequence[Note]:
+    """Vừa sửa thì đứng đầu, vì danh sách ghi giờ sửa cạnh từng ghi chú."""
+    return sorted(notes, key=lambda note: note.updated_at, reverse=True)
+
+
+def _past(moment: datetime, now: datetime) -> datetime:
+    if moment > now:
+        raise RuleViolationError("Sự kiện chưa xảy ra thì chưa ghi được.")
+    if moment.replace(tzinfo=None) < datetime.combine(EARLIEST, datetime.min.time()):
+        raise RuleViolationError("Thời điểm này quá xa trong quá khứ.")
+    return moment
 
 
 def _check_links(tx: Transaction, note: Note) -> None:
@@ -421,13 +539,14 @@ def _free_title(title: str, taken: Container[str]) -> str:
 
 
 def _change(intervention: Intervention, checks: Sequence[CheckIn], today: date) -> ChangeView:
-    mine = sorted((c for c in checks if c.intervention_id == intervention.id), key=lambda c: c.day)
-    return ChangeView(
-        intervention=intervention,
-        check_ins=tuple(mine),
-        can_review=intervention.running and today >= intervention.review_on,
-        done_today=next((c.done for c in mine if c.day == today), None),
-    )
+    # Làm lại từ đầu thì những ngày trước đó không tính nữa.
+    mine = {
+        check.day: check.done
+        for check in checks
+        if check.intervention_id == intervention.id and check.day >= intervention.started_on
+    }
+    can_review = intervention.running and today >= intervention.review_on
+    return ChangeView(intervention, mine, can_review, today)
 
 
 def _read(tx: Transaction) -> Snapshot:

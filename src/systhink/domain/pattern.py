@@ -1,10 +1,11 @@
-"""R1: từ lần thứ hai thì đừng chỉ sửa, hãy nhìn điều xảy ra ngay trước đó (bài 01)."""
+"""Những lần chuyện đó xảy ra, và so chúng trước với sau một thay đổi (bài 01, 17)."""
 
-from collections.abc import Sequence
+from collections.abc import Collection
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
-PATTERN_FROM = 2
+# Ghi được ít ngày hơn thế trước khi thử thì so sánh dễ làm người ta hiểu nhầm.
+ENOUGH_DAYS = 7
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,18 +18,25 @@ class Event:
 
 
 @dataclass(frozen=True, slots=True)
-class PatternCheck:
-    is_pattern: bool
-    missing_just_before: tuple[str, ...]
+class Spell:
+    """Một quãng thời gian, và số lần chuyện đó xảy ra trong quãng ấy."""
 
-    @property
-    def can_close(self) -> bool:
-        return not self.missing_just_before
+    days: int
+    times: int
 
 
-def check_pattern(events: Sequence[Event]) -> PatternCheck:
-    if len(events) < PATTERN_FROM:
-        return PatternCheck(is_pattern=False, missing_just_before=())
-    ordered = sorted(events, key=lambda event: (event.occurred_at, event.id))
-    missing = tuple(event.id for event in ordered if not event.just_before.strip())
-    return PatternCheck(is_pattern=True, missing_just_before=missing)
+def before_and_since(
+    seen: Collection[date], known_from: date, started_on: date, today: date
+) -> tuple[Spell | None, Spell]:
+    """seen: ngày của từng lần xảy ra. known_from: từ ngày nào thì có ghi.
+
+    Quãng trước dài tối đa bằng quãng sau, để hai con số so được với nhau. Ngày bắt đầu thử tính vào
+    quãng trước, vì người ta thường thử ngay sau khi chuyện vừa xảy ra.
+    """
+    length = (today - started_on).days
+    since = Spell(length, sum(started_on < day <= today for day in seen))
+    first = max(known_from, started_on - timedelta(days=length))
+    days = (started_on - first).days
+    if days == 0 or days < min(ENOUGH_DAYS, length):
+        return None, since
+    return Spell(days, sum(first < day <= started_on for day in seen)), since

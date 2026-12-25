@@ -4,7 +4,6 @@ from datetime import datetime
 
 from systhink.domain.errors import RuleViolationError
 from systhink.domain.intervention import Intervention
-from systhink.domain.pattern import Event, check_pattern
 from systhink.domain.text import clean_title
 
 
@@ -25,16 +24,12 @@ def new_problem(problem_id: str, raw_title: str, now: datetime) -> Problem:
     return Problem(id=problem_id, title=clean_title(raw_title), created_at=now)
 
 
-def close(
-    problem: Problem, events: Sequence[Event], interventions: Sequence[Intervention], now: datetime
-) -> Problem:
-    """R1: đã thành khuôn mẫu thì phải nhìn điều xảy ra ngay trước mỗi lần rồi mới được đóng."""
+def close(problem: Problem, interventions: Sequence[Intervention], now: datetime) -> Problem:
+    """Đóng lúc nào cũng được, kể cả khi chưa hiểu vì sao: bỏ cuộc cũng là quyền của người dùng."""
     if problem.closed_at is not None:
         raise RuleViolationError("Vấn đề này đã đóng rồi.")
     if any(i.running for i in interventions):
-        raise RuleViolationError("Còn một thay đổi đang chạy. Đánh giá hoặc bỏ nó trước khi đóng.")
-    if not check_pattern(events).can_close:
         raise RuleViolationError(
-            "Vấn đề này đã lặp lại. Hãy ghi điều gì xảy ra ngay trước mỗi lần rồi mới đóng."
+            "Bạn đang thử dở một thay đổi. Chấm hoặc dừng nó trước, rồi hãy đóng."
         )
     return replace(problem, closed_at=now)
