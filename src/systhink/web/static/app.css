@@ -151,6 +151,8 @@ textarea.tall { min-height: 9rem; }
 .demo > .card { position: relative; max-width: 30rem; margin: .25rem auto 0; padding: .7rem 1rem; text-align: center; } .demo .card .row { justify-content: center; }
 /* Hình chơi thử không cần dấu cộng trừ: chưa ai giải thích chúng nghĩa là gì. */
 .demo .arrow :is(circle, text), .demo .sign3d { display: none; }
+/* Hình co theo khung và chữ co theo hình, nên chữ phải lớn sẵn. */
+.demo .box { font-size: 1.15rem; }
 .demo .node { transform: scale(var(--size, 1)); transform-box: fill-box; transform-origin: center; } .demo .name3d { pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) { .demo .node { transition: transform .6s ease-out; } }
 .body:has(> .three) { max-width: 74rem; } .three { list-style: none; counter-reset: buoc; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: .9rem 1.5rem; margin: 0 0 2rem; padding: 0; }
@@ -332,8 +334,9 @@ anime-hero .toggle { bottom: auto; top: 1rem; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 45%), 1fr)); gap: .25rem .9rem; align-items: end; }
 .fields label { line-height: 1.35; } .fields + details > summary { margin: .25rem 0 0; } .fields + details[open] > summary { margin-bottom: .9rem; }
 
-.plot { overflow-x: auto; } .plot svg { display: block; width: 100%; min-width: 34rem; height: auto; }
-.plot text { font-size: 13px; dominant-baseline: central; fill: var(--ink); } .plot .tick { fill: var(--soft); }
+/* Số tiền dài thì nhãn lấn sang lề của khung, chứ không cụt mất dấu trừ. */
+.plot { overflow-x: auto; margin-bottom: .6rem; margin-inline: -1.1rem; padding-inline: 1.1rem; } .plot svg { display: block; width: 100%; min-width: 34rem; height: auto; overflow: visible; }
+.plot text { font-size: 14px; dominant-baseline: central; fill: var(--ink); } .plot .tick { fill: var(--soft); }
 .plot .value { font-weight: 800; }
 .grid { stroke: light-dark(#e3e6f2, #343d75); } .base { stroke: var(--soft); } .cross { stroke: var(--soft); }
 .line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
@@ -346,7 +349,7 @@ anime-hero .toggle { bottom: auto; top: 1rem; }
 .legend { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; list-style: none; padding: 0; margin: 0 0 .5rem; }
 .key { display: inline-block; width: 1.2rem; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: .5rem; }
 .key.changed { background: var(--changed); } .key.unchanged { background: var(--unchanged); }
-.numbers { overflow-wrap: normal; border-collapse: collapse; font-variant-numeric: tabular-nums; } .numbers th, .numbers td { text-align: right; padding: .25rem clamp(.3rem, 1.6vw, .9rem); border-top: 1.5px solid var(--soft); }
+.numbers { display: block; overflow-x: auto; overflow-wrap: normal; border-collapse: collapse; font-variant-numeric: tabular-nums; } .numbers th, .numbers td { text-align: right; padding: .25rem clamp(.3rem, 1.6vw, .9rem); border-top: 1.5px solid var(--soft); }
 
 /* Hình trong bài học. Mọi màu là biến, nên hình tự đổi theo nền sáng và nền tối. */
 .shared { position: absolute; }
@@ -428,7 +431,7 @@ html:has(.bar) { scroll-padding-bottom: 4.5rem; }
 
 @media (max-width: 36rem) {
   /* Cả biểu đồ vừa một màn hình. Chữ lớn lên để bù lại, còn từng con số thì xem ở bảng. */
-  .plot svg { min-width: 0; } .plot .tick { font-size: 22px; } .plot .line { stroke-width: 5; } .tip-box { display: none; }
+  .plot svg { min-width: 0; } .plot .tick { font-size: 24px; } .plot .line { stroke-width: 5; } .tip-box { display: none; }
   /* Điện thoại: bốn trang chính nằm ở mép dưới, ngay tầm ngón cái. */
   .top { gap: .3rem .4rem; padding-inline: .75rem; } .top nav a { padding-inline: .4rem; } .side { gap: 0; } .pill { padding-inline: .6rem; margin-right: .1rem; } .round { width: 2.25rem; } .brand { font-size: 1.15rem; }
   .tabs { position: fixed; z-index: 8; inset: auto 0 0; display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 0 !important; padding: .25rem .25rem calc(.25rem + env(safe-area-inset-bottom)); background: var(--card); border-top: var(--line); }
@@ -446,7 +449,7 @@ html:has(.bar) { scroll-padding-bottom: 4.5rem; }
   .pick button { flex: 1 1 7rem; padding-inline: .4rem; }
   .star { max-width: 7.5rem; font-size: .75rem; }
   .inline span { flex-basis: 100%; }
-  anime-map .stage { height: clamp(15rem, 40vh, 26rem); } .demo .stage { height: 15rem; } .few .stage { height: 13rem; }
+  anime-map .stage { height: clamp(15rem, 40vh, 26rem); } .demo .stage { height: 15rem; } .demo .box { font-size: 1.4rem; } .few .stage { height: 13rem; }
   .name3d { max-width: 6rem; font-size: .75rem; padding: .1rem .4rem; }
   .sign3d { width: 1.2rem; height: 1.2rem; border-width: 2px; font-size: .8rem; }
 }

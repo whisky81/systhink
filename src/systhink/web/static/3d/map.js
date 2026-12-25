@@ -78,7 +78,9 @@ export function build(host, moving) {
   const center = place(data.left + data.width / 2, data.top + data.height / 2, 0);
   const probe = new Object3D(), point = new Vector3();
   // Các điểm phải nằm trong khung: hai bên, đáy, nhãn của mỗi đảo, và chỗ cong nhất của mỗi mũi tên.
-  const reach = bends.concat(islands.flatMap(({ position: p }) => [[-1.6, 0, 0], [1.6, 0, 0], [0, -2.1, 0], [0, 2.1, 0]].map(([x, y, z]) => p.clone().add(new Vector3(x, y, z)))));
+  // Đảo của vòng lặp chơi thử còn lớn lên, nên phải chừa thêm bên dưới.
+  const floor = host.hasAttribute("data-plain") ? -2.7 : -2.1;
+  const reach = bends.concat(islands.flatMap(({ position: p }) => [[-1.6, 0, 0], [1.6, 0, 0], [0, floor, 0], [0, 2.1, 0]].map(([x, y, z]) => p.clone().add(new Vector3(x, y, z)))));
   const aim = (distance, angle) => {
     const { camera } = world;
     camera.position.set(Math.sin(angle) * 0.82, 0.57, Math.cos(angle) * 0.82).multiplyScalar(distance).add(center);
