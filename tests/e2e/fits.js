@@ -38,8 +38,10 @@ async () => {
       const style = look(up);
       if (style.display === "inline") continue;
       if (style.overflowX !== "visible") {
-        const frame = up.getBoundingClientRect(), lost = Math.max(frame.left - left, right - frame.right);
-        if (["hidden", "clip"].includes(style.overflowX) && lost > slack && !isCutOnPurpose(up)) found.add(`cụt ${Math.round(lost)} pixel trong ${called(up)}: ${short(el.textContent)}`);
+        // Khung cuộn được thì phần bên phải vẫn kéo tới được, còn phần lọt ra bên trái thì mất hẳn.
+        const frame = up.getBoundingClientRect(), hides = ["hidden", "clip"].includes(style.overflowX);
+        const lost = Math.max(up.scrollLeft ? 0 : frame.left - left, hides ? right - frame.right : 0);
+        if (lost > slack && !isCutOnPurpose(up)) found.add(`cụt ${Math.round(lost)} pixel trong ${called(up)}: ${short(el.textContent)}`);
         [left, right] = [Math.max(left, frame.left), Math.min(right, frame.right)];
         [top, bottom] = [Math.max(top, frame.top), Math.min(bottom, frame.bottom)];
       }
@@ -81,6 +83,18 @@ async () => {
     if (el.matches("input") && el.placeholder && !el.value && widthOf(el.placeholder, getComputedStyle(el, "::placeholder").font) > room) found.add(`gợi ý trong ô bị cụt: ${el.placeholder}`);
     // Mũi tên của ô chọn chiếm 16 pixel.
     if (el.matches("select") && !isCutOnPurpose(el) && widthOf(el.selectedOptions[0]?.textContent ?? "", style.font) > room - 16) found.add(`chữ trong ô chọn bị cụt: ${el.selectedOptions[0].textContent}`);
+  }
+
+  // Chữ trong hình co theo hình, nên cỡ ghi trong CSS chưa phải cỡ nhìn thấy. 11 là cỡ nhỏ nhất Apple khuyên dùng. Trên
+  // máy hẹp hơn 390 thì hình nhỏ đi nữa, và người dùng phóng to được.
+  const all = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (innerWidth >= 390 && all.nextNode()) {
+    const el = all.currentNode.parentElement, words = short(all.currentNode.data);
+    if (!words || el.closest(".unseen, script, style, template, noscript, option, datalist") || !el.checkVisibility({ visibilityProperty: true })) continue;
+    if (el.closest("text")) visible(el, el.getBoundingClientRect(), el.parentElement);
+    const drawing = el.closest("foreignObject") ?? (el.closest("svg") && el);
+    const size = parseFloat(look(el).fontSize) * (drawing ? drawing.getScreenCTM().a : 1);
+    if (size < 11) found.add(`chữ nhỏ quá, ${size.toFixed(1)} pixel: ${words}`);
   }
 
   for (const { el, box, words, isText } of items) {

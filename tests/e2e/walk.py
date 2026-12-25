@@ -107,6 +107,11 @@ def guest(walker: Walker) -> Iterator[str]:
     for path in ("/khong-co", "/lessons", "/lessons/3", "/simulate", *asked, "/"):
         page.goto(path)
         yield f"khách ở {path}"
+    page.goto("/simulate")
+    page.locator("[name=spending]").fill("350000000")
+    page.locator(".tick", has_text="−").first.wait_for()
+    yield "mô phỏng, chi quá tay nên nợ tiền tỷ"
+    page.goto("/")
     demo = page.locator("loop-demo button")
     for name in ("uống một ly", "uống hai ly", "thôi uống"):
         demo.first.click()

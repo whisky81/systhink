@@ -85,6 +85,29 @@ def test_going_back_does_not_leave_a_second_scene(moving: Page) -> None:
     expect(moving.locator(".toggle")).to_have_count(1)
 
 
+# Cho các đảo lớn hết cỡ, rồi đếm những chấm của đảo nằm ngay mép dưới khung vẽ. Mây thì trắng.
+CUT_OFF = """(map) => {
+  for (let i = 0; i < 90; i++) map.world.draw();
+  const canvas = map.querySelector("canvas"), row = document.createElement("canvas");
+  Object.assign(row, { width: canvas.width, height: 1 });
+  const pen = row.getContext("2d");
+  pen.drawImage(canvas, 0, 1 - canvas.height);
+  const { data } = pen.getImageData(0, 0, canvas.width, 1);
+  return data.filter((_, i) => i % 4 === 2 && data[i + 1] > 200 && data[i] < 200).length;
+}"""
+
+
+def test_the_growing_islands_stay_in_the_frame(moving: Page, address: str) -> None:
+    moving.set_viewport_size({"width": 1366, "height": 768})
+    moving.goto(address)
+    demo = moving.locator("loop-demo anime-map")
+    expect(demo).to_have_attribute("data-state", "3d")
+    for _ in range(2):
+        moving.get_by_role("button", name="Uống thêm một ly").click()
+    assert demo.evaluate("(map) => map.sizes") == [1.24, 1.32, 1.26]
+    assert demo.evaluate(CUT_OFF) == 0
+
+
 def test_the_first_page_is_alive_too(moving: Page, address: str) -> None:
     """Khách thấy cảnh trời ở trang đầu và một vòng lặp chơi thử, cả hai đều là 3D."""
     moving.goto(address)
