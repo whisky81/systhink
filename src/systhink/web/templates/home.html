@@ -4,7 +4,7 @@
 {% set running = problems | map(attribute="running") | select | list %}
 {% macro box() %}
 <div class="row">
-  <input id="title" name="title" data-story maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" required value="{{ form.title or '' }}" placeholder="{{ _("Ví dụ: hết tiền trước kỳ lương") }}">
+  <input id="title" name="title" data-story maxlength="{{ MAX_TITLE_LENGTH }}" autocomplete="off" required value="{{ form.title or '' }}" placeholder="{{ _("Ví dụ: hết tiền cuối tháng") }}">
   <button {% if problems %}class="quiet"{% endif %}>{{ _("Bắt đầu") }}</button>
 </div>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}

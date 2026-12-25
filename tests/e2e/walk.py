@@ -290,6 +290,8 @@ def boxes(walker: Walker) -> Iterator[str]:
     yield "hỏi lại trước khi xóa"
     page.goto("/")
     page.locator("[data-find]").first.click()
+    page.locator("#tim-nhanh .found li").first.wait_for()
+    yield "tìm nhanh, chưa gõ gì"
     page.locator("#tim-nhanh input").fill("vòng")
     page.locator("#tim-nhanh .found li").first.wait_for()
     yield "tìm nhanh"

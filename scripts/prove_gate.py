@@ -189,6 +189,14 @@ FAULTS = [
         "test_tap_a_star_to_read_it",
     ),
     Fault(
+        "bầu trời đông thì ghi chú vừa viết mất tên trước tiên",
+        "e2e",
+        f"{SRC}/web/static/sky.js",
+        "|| b.seed - a.seed",
+        "|| a.seed - b.seed",
+        "test_in_a_crowded_sky_the_newest_note_keeps_its_name",
+    ),
+    Fault(
         "câu trả lời tới muộn đè lên trang vừa mở",
         "e2e",
         f"{SRC}/web/templates/base.html",

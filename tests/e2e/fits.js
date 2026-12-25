@@ -18,10 +18,12 @@ async () => {
   const short = (words) => words.trim().replace(/\s+/g, " ").slice(0, 60);
   const shown = (el) => !el.closest(SKIP) && el.type !== "hidden" && el.checkVisibility({ visibilityProperty: true });
   const called = (el) => [el.localName, ...el.classList].join(".");
+  // Cùng một kiểu chữ mà mỗi máy vẽ rộng hẹp khác nhau vài phần trăm. Tính dư ra thì máy nào soi cũng ra một kết quả.
+  const SPARE = 1.05;
   const widthOf = (words, font) => {
     const pen = document.createElement("canvas").getContext("2d");
     pen.font = font;
-    return pen.measureText(words).width;
+    return pen.measureText(words).width * SPARE;
   };
   const isFramed = (el) => {
     const style = look(el);
@@ -76,7 +78,7 @@ async () => {
     if (box.width > 1 && box.height > 1) items.push({ el, box, words: short(el.textContent || el.placeholder || el.name || "") });
     // 24 là cỡ nhỏ nhất mà WCAG 2.2 cho phép.
     if (el.matches(PRESSED) && Math.min(whole.width, whole.height) < 24) found.add(`nhỏ quá, khó bấm trúng: ${called(el)} ${short(el.textContent)}`);
-    if (el.matches("input") && el.placeholder && !el.value && widthOf(el.placeholder, getComputedStyle(el, "::placeholder").font) > room + slack) found.add(`gợi ý trong ô bị cụt: ${el.placeholder}`);
+    if (el.matches("input") && el.placeholder && !el.value && widthOf(el.placeholder, getComputedStyle(el, "::placeholder").font) > room) found.add(`gợi ý trong ô bị cụt: ${el.placeholder}`);
     // Mũi tên của ô chọn chiếm 16 pixel.
     if (el.matches("select") && !isCutOnPurpose(el) && widthOf(el.selectedOptions[0]?.textContent ?? "", style.font) > room - 16) found.add(`chữ trong ô chọn bị cụt: ${el.selectedOptions[0].textContent}`);
   }

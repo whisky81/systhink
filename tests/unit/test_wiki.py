@@ -236,6 +236,9 @@ def test_a_big_graph_keeps_the_most_connected_notes() -> None:
     graph = graph_of(notes)
     assert (len(graph.notes), graph.hidden) == (MAX_STARS, 5)
     assert {n.id for n in notes[MAX_STARS + 1 :]} <= {n.id for n in graph.notes}
+    # Cùng ít nối như nhau thì ghi chú cũ nhường chỗ cho ghi chú mới.
+    assert {n.id for n in notes} - {n.id for n in graph.notes} == {"n0", "n1", "n2", "n3", "n4"}
+    assert [n.id for n in graph.notes[4:7]] == ["n5", "n6", "n7"]
     # Bốn ghi chú nối với tất cả, trừ chính nó.
     assert len(graph.links) == 4 * (MAX_STARS - 1)
     assert len(graph_of([note(n, n, everyone) for n in names]).links) == MAX_RAYS

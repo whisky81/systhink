@@ -117,7 +117,8 @@ def test_a_note_opens_before_the_server_answers(page: Page) -> None:
     expect(look.locator(".prose strong")).to_have_text("Có ngay")
     look.get_by_role("button", name="Đóng").click()
     expect(look).to_be_hidden()
-    page.goto("/notes/graph")
+    # Ngôi sao cũng vậy. Trời quanh ghi chú này chỉ có hai sao, dù các test trước viết bao nhiêu.
+    write(page, "Nhắc tới nó", "[[Đọc liền]]")
     page.locator(".star", has_text="Đọc liền").click()
     expect(look.locator(".prose strong")).to_have_text("Có ngay")
 
@@ -224,6 +225,29 @@ def test_tap_a_star_to_read_it(page: Page, width: int) -> None:
     page.mouse.up()
     expect(look).to_be_hidden()
     assert sky.evaluate("(it) => it.spot(it.stars[1].id)") != [x, y]
+
+
+# Dựng lại bầu trời với 150 ghi chú chưa nối với nhau, rồi đọc những cái tên còn thấy được.
+CROWD = """(sky) => {
+  const note = (_, i) => ({ id: `${i}`, name: `Ghi chú số ${i}`, url: "/", peek: "/" });
+  const crowd = { stars: Array.from({ length: 150 }, note), rays: [] };
+  sky.querySelector("script").textContent = JSON.stringify(crowd);
+  sky.replaceWith(sky);
+  const named = () => sky.stars.filter((star) => star.name.style.visibility === "visible");
+  return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(
+    () => done(named().map((star) => Number(star.id))),
+  )));
+}"""
+
+
+def test_in_a_crowded_sky_the_newest_note_keeps_its_name(page: Page) -> None:
+    write(page, "Trời đông", "x")
+    page.goto("/notes/graph")
+    named = page.locator("note-sky").evaluate(CROWD)
+    assert 149 in named
+    assert len(named) < 100
+    # Hết chỗ thì những ghi chú cũ nhường tên trước.
+    assert sum(named) / len(named) > 75
 
 
 # Số điểm sáng trên khung vẽ, để biết có vẽ ra thật chứ không phải một khung trống.

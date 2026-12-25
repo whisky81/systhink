@@ -98,7 +98,7 @@
   <p id="nguoi-khac" class="toast" role="alert" hidden>{{ _("Trình duyệt này đã đăng nhập tài khoản khác, nên chưa lưu gì cả. Chép chữ của bạn lại rồi tải lại trang.") }}</p>
   {% if not is_guest() %}
   <dialog id="tim-nhanh" aria-label="{{ _("Tìm nhanh") }}">
-    <input type="search" name="q" maxlength="200" autocomplete="off" aria-label="{{ _("Tìm nhanh") }}" placeholder="{{ _("Một chữ trong ghi chú hoặc vấn đề") }}" hx-post="/notes/find" hx-sync="this:replace" hx-trigger="input changed delay:120ms, open" hx-target="next ul">
+    <input type="search" name="q" maxlength="200" autocomplete="off" aria-label="{{ _("Tìm nhanh") }}" placeholder="{{ _("Tìm ghi chú và vấn đề") }}" hx-post="/notes/find" hx-sync="this:replace" hx-trigger="input changed delay:120ms, open" hx-target="next ul">
     <ul class="found"></ul>
     <p class="unseen" role="status"></p>
   </dialog>

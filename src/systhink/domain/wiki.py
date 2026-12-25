@@ -221,7 +221,7 @@ def _around(line: str, wanted: str) -> str:
 
 
 def graph_of(notes: Sequence[Note], center: Note | None = None) -> Graph:
-    """Có center thì chỉ gồm nó và các ghi chú nối thẳng với nó."""
+    """Ghi chú đưa vào xếp từ cũ tới mới. Có center thì chỉ gồm nó và những ghi chú nối với nó."""
     known = by_key(notes)
     links = [
         (note.id, known[target].id)
@@ -234,10 +234,14 @@ def graph_of(notes: Sequence[Note], center: Note | None = None) -> Graph:
         near = {center.id, *(end for link in links for end in link)}
         notes = [note for note in notes if note.id in near]
     degree = Counter(end for link in links for end in link)
-    order = {note.id: place for place, note in enumerate(notes)}
-    first = center.id if center else ""
-    ranked = sorted(notes, key=lambda n: (n.id != first, -degree[n.id], order[n.id]))
-    kept = ranked[:MAX_STARS]
+    middle = center.id if center else ""
+
+    def weight(note: Note) -> tuple[bool, int]:
+        return note.id == middle, degree[note.id]
+
+    # Không vẽ hết được thì bỏ những ghi chú ít nối, cũ trước. Phần còn lại vẫn xếp từ cũ tới mới,
+    # để viết thêm một ghi chú thì các sao khác gần như đứng yên.
+    kept = sorted(sorted(notes, key=weight)[-MAX_STARS:], key=weight, reverse=True)
     ids = {note.id for note in kept}
     drawn = [link for link in links if ids.issuperset(link)][:MAX_RAYS]
     return Graph(tuple(kept), tuple(drawn), len(notes) - len(kept))
