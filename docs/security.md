@@ -19,9 +19,9 @@ Tên test trong trang này là tên thật. Đổi tên hoặc xóa một test m
 
 **Kẻ phá:** đổi mã trên địa chỉ để mở ghi chú của người khác, mở trang Quản trị, dụ bạn bấm vào một trang lạ để nó gửi form thay bạn, hoặc nhờ máy chủ gọi hộ vào mạng nội bộ.
 
-**App:** khóa mọi trang, trừ danh sách ghi rõ từng địa chỉ. Quyền không nằm ở từng trang mà nằm ở `SqlTransaction`: mọi câu SQL đều kèm `user_id`, nên một trang quên kiểm quyền cũng chỉ thấy dữ liệu của chính người đang mở. Khóa ngoại của database cũng gồm `user_id`. Form gửi từ trang khác bị từ chối. App không gọi ra ngoài, trừ gửi thư.
+**App:** khóa mọi trang, trừ danh sách ghi rõ từng địa chỉ. Quyền không nằm ở từng trang mà nằm ở `SqlTransaction`: mọi câu SQL đều kèm `user_id`, nên một trang quên kiểm quyền cũng chỉ thấy dữ liệu của chính người đang mở. Khóa ngoại của database cũng gồm `user_id`. Form gửi từ trang khác bị từ chối. Một thẻ còn mở từ tài khoản trước không ghi nhầm được vào tài khoản mới, vì mỗi lần lưu trình duyệt nói rõ trang đó mở cho ai (header `X-Who`, một mã không đọc ngược ra người được). App không gọi ra ngoài, trừ gửi thư.
 
-**Test:** `test_nobody_else_sees_a_word_of_it`, `test_nobody_else_changes_a_thing`, `test_a_visitor_only_reaches_the_public_part`, `test_forms_on_other_sites_do_nothing`, `test_every_address_is_locked_unless_listed`, `test_nobody_can_reach_the_data_of_another`.
+**Test:** `test_nobody_else_sees_a_word_of_it`, `test_nobody_else_changes_a_thing`, `test_a_visitor_only_reaches_the_public_part`, `test_forms_on_other_sites_do_nothing`, `test_every_address_is_locked_unless_listed`, `test_nobody_can_reach_the_data_of_another`, `test_an_old_tab_cannot_save_into_another_account`.
 
 **Còn lại:** người giữ mật khẩu database đọc được mọi thứ. Trang Quản trị nói thẳng điều này.
 
@@ -59,7 +59,7 @@ Tên test trong trang này là tên thật. Đổi tên hoặc xóa một test m
 
 **Kẻ phá:** viết `<script>` vào tên ghi chú, viết SQL vào ô tìm, viết `{{ 7*7 }}` để mẫu trang chạy nó, viết xuống dòng để chèn header.
 
-**App:** SQL luôn dùng tham số. Jinja2 thoát mọi ký tự. Markdown đi qua `nh3`, chỉ giữ lại một số thẻ. JavaScript đặt chữ bằng `textContent`. Nếu vẫn có một đoạn script lọt vào trang thì CSP không cho trình duyệt chạy nó.
+**App:** SQL luôn dùng tham số. Tên múi giờ mà trình duyệt gửi lên chỉ dùng để tra trong danh sách có sẵn, không bao giờ thành đường dẫn file. Jinja2 thoát mọi ký tự. Markdown đi qua `nh3`, chỉ giữ lại một số thẻ. JavaScript đặt chữ bằng `textContent`. Nếu vẫn có một đoạn script lọt vào trang thì CSP không cho trình duyệt chạy nó.
 
 **Test:** `test_poison_never_runs_and_never_breaks_a_page` đổ hơn 50 kiểu dữ liệu độc vào mọi ô viết chữ của mọi form rồi mở lại mọi trang. `test_harmful_text_is_only_text` làm lại bằng trình duyệt thật, có cả cảnh 3D và bầu trời ghi chú. Thêm `test_poison_in_a_choice_never_breaks_a_page`, `test_strange_addresses_never_break_a_page`, `test_strange_headers_never_break_a_page`, và CodeQL.
 
@@ -79,19 +79,21 @@ Tên test trong trang này là tên thật. Đổi tên hoặc xóa một test m
 
 **Kẻ phá:** dò mã, dùng lại mã cũ, bịa phiên, giữ phiên sau khi bị khóa, hoặc thử xem email nào có tài khoản.
 
-**App:** không có mật khẩu nào để lộ. Mã có 8 chữ số, dùng một lần, hết hạn sau 10 phút, hỏng sau 5 lần sai, và chỉ dùng được trên trình duyệt đã xin nó. Phiên nằm trong database, nên đăng xuất hay khóa một người có tác dụng ngay ở request kế tiếp. Trang Tài khoản liệt kê các thiết bị đang đăng nhập.
+**App:** không có mật khẩu nào để lộ. Mã có 8 chữ số, dùng một lần, hết hạn sau 10 phút, hỏng sau 5 lần sai, và chỉ dùng được trên trình duyệt đã xin nó. Phiên nằm trong database, nên đăng xuất hay khóa một người có tác dụng ngay ở request kế tiếp. Phiên hết hạn sau 30 ngày không dùng tới, và sau 180 ngày dù ngày nào cũng dùng. Trang Tài khoản liệt kê các thiết bị đang đăng nhập.
 
-**Test:** `test_guessing_runs_out`, `test_a_code_works_once_and_only_for_ten_minutes`, `test_a_code_only_works_in_the_browser_that_asked`, `test_made_up_sessions_never_open`, `test_changing_one_character_breaks_a_session`, `test_removing_someone_locks_them_out_at_once_but_keeps_their_data`, `test_a_refused_person_gets_no_more_mail_and_is_not_told`.
+**Trình duyệt giữ gì:** chữ viết dở, chuyện gõ trước khi đăng nhập, chữ đang tìm và trang mở gần nhất, để hết phiên hay tải lại trang thì không mất. Tất cả nằm trong thẻ đang mở, đóng thẻ là hết. Chữ viết dở gắn với đúng người viết. Bấm đăng xuất thì xóa ngay.
 
-**Còn lại:** ai vào được hộp thư của bạn thì vào được app. Khi chủ app không nhận người lạ, app trả lời cùng một câu cho mọi email, nhưng trả lời nhanh hơn vì không gửi thư. Người đo thời gian có thể đoán ra email nào được phép.
+**Test:** `test_guessing_runs_out`, `test_a_code_works_once_and_only_for_ten_minutes`, `test_a_code_only_works_in_the_browser_that_asked`, `test_made_up_sessions_never_open`, `test_changing_one_character_breaks_a_session`, `test_a_session_lasts_while_it_is_used_but_not_forever`, `test_signing_out_leaves_nothing_behind`, `test_words_of_one_person_never_reach_the_next`, `test_removing_someone_locks_them_out_at_once_but_keeps_their_data`, `test_a_refused_person_gets_no_more_mail_and_is_not_told`.
+
+**Còn lại:** ai vào được hộp thư của bạn thì vào được app. Phiên kéo dài theo lần dùng cuối thì đỡ phải đăng nhập lại, đổi lại máy bị lấy mất vẫn vào được cho tới khi bạn bấm "Đăng xuất mọi thiết bị" từ máy khác. Khi chủ app không nhận người lạ, app trả lời cùng một câu cho mọi email, nhưng trả lời nhanh hơn vì không gửi thư. Người đo thời gian có thể đoán ra email nào được phép.
 
 ## A08 Tính toàn vẹn
 
 **Kẻ phá:** đưa cho bạn một file sao lưu đã sửa để bạn nhập vào, hoặc tráo code trong lúc phát hành.
 
-**App:** file nhập là JSON có mô tả chặt từng ô, không phải thứ chạy được, và phải qua đúng những luật như khi gõ tay. Chỉ code ở nhánh `main` lên bản thật, và chỉ sau khi gate xanh. Bản sao lưu được đọc thử ngay sau khi ghi.
+**App:** file nhập là JSON có mô tả chặt từng ô, không phải thứ chạy được, và phải qua đúng những luật như khi gõ tay. Chỉ code ở nhánh `main` lên bản thật, và chỉ sau khi gate xanh. Bản sao lưu được đọc thử ngay sau khi ghi. Hai máy cùng sửa một ghi chú thì bản lưu sau không ghi đè bản lưu trước, mà được giữ thành ghi chú riêng.
 
-**Test:** `test_json_as_deep_as_a_well`, `test_numbers_and_words_that_no_form_can_send`, `test_two_people_can_import_the_same_file`, và fuzz `scripts/gate.sh fuzz:import`.
+**Test:** `test_json_as_deep_as_a_well`, `test_numbers_and_words_that_no_form_can_send`, `test_two_people_can_import_the_same_file`, `test_a_note_edited_elsewhere_is_never_erased`, và fuzz `scripts/gate.sh fuzz:import`.
 
 **Còn lại:** GitHub chỉ chặn việc gộp khi gate đỏ nếu bạn đã bật ruleset đòi check tên `gate`.
 
