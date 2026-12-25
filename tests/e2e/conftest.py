@@ -17,9 +17,14 @@ type SignUp = Callable[[str], Page]
 
 @pytest.fixture(scope="session")
 def browser_type_launch_args(browser_type_launch_args: dict[str, Any]) -> dict[str, Any]:
-    # Máy CI không có card đồ họa, nên vẽ WebGL bằng CPU.
-    args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
-    return browser_type_launch_args | {"args": args}
+    # Máy CI không có card đồ họa, nên vẽ WebGL bằng CPU. Còn chữ thì vẽ như trên điện thoại.
+    # Mặc định là làm tròn từng chữ cái theo pixel, khiến cùng một câu lại rộng hẹp tùy máy.
+    drawing = [
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+        "--font-render-hinting=none",
+    ]
+    return browser_type_launch_args | {"args": drawing}
 
 
 @pytest.fixture(scope="session")
